@@ -2,25 +2,26 @@ import Image from "next/image";
 import { Logo } from "@/components/layout/logo";
 
 /**
- * Telas públicas (login e primeiro acesso): painel de marca à esquerda (só em telas grandes)
- * e formulário à direita. No celular, só o formulário, com a logo no topo.
+ * Telas públicas (login e primeiro acesso), com a tela dividida entre azul e branco:
+ * no computador, painel de marca à esquerda e formulário à direita; no celular, o painel de marca
+ * fica no topo e o formulário sobe sobre ele como uma folha branca de cantos arredondados.
  */
 export default function LayoutPublico({ children }: LayoutProps<"/">) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside
         aria-hidden="true"
-        className="relative hidden flex-col justify-between overflow-hidden bg-navy p-12 text-white lg:flex xl:p-16"
+        className="relative flex shrink-0 flex-col justify-between gap-10 overflow-hidden bg-navy px-7 pb-20 pt-9 text-white sm:px-10 lg:gap-0 lg:p-12 xl:p-16"
       >
         {/* Brilhos suaves e o símbolo ampliado como marca d'água. */}
-        <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-turquoise/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 right-0 h-[28rem] w-[28rem] rounded-full bg-petrol/30 blur-3xl" />
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-turquoise/20 blur-3xl lg:h-96 lg:w-96" />
+        <div className="pointer-events-none absolute -bottom-32 right-0 h-80 w-80 rounded-full bg-petrol/30 blur-3xl lg:h-[28rem] lg:w-[28rem]" />
         <Image
           src="/marca/atlas-simbolo-negativo-512.png"
           alt=""
           width={640}
           height={640}
-          className="pointer-events-none absolute -bottom-24 -right-24 w-[34rem] max-w-none opacity-[0.07]"
+          className="pointer-events-none absolute -bottom-14 -right-16 w-72 max-w-none opacity-[0.09] sm:w-80 lg:-bottom-24 lg:-right-24 lg:w-[34rem] lg:opacity-[0.07]"
         />
 
         <div className="relative">
@@ -28,27 +29,22 @@ export default function LayoutPublico({ children }: LayoutProps<"/">) {
         </div>
 
         <div className="relative max-w-md">
-          <p className="text-4xl font-semibold leading-tight tracking-tight">
+          <p className="text-[1.65rem] font-semibold leading-tight tracking-tight sm:text-3xl lg:text-4xl">
             Formação médica, organizada.
           </p>
-          <div className="mt-5 h-px w-16 bg-gold" />
-          <p className="mt-5 text-base leading-relaxed text-white/75">
+          <div className="mt-4 h-px w-14 bg-gold lg:mt-5 lg:w-16" />
+          <p className="mt-4 hidden text-base leading-relaxed text-white/75 sm:block lg:mt-5">
             Escalas, folgas e avisos da residência em um só lugar, com o login de cada pessoa.
           </p>
         </div>
 
-        <p className="relative text-xs uppercase tracking-[0.18em] text-white/50">
+        <p className="relative hidden text-xs uppercase tracking-[0.18em] text-white/50 lg:block">
           Plataforma Integrada de Formação Médica
         </p>
       </aside>
 
-      <main className="flex items-center justify-center px-6 py-10 sm:px-10">
-        <div className="w-full max-w-md animate-entrada">
-          <div className="mb-10 lg:hidden">
-            <Logo comSubtitulo />
-          </div>
-          {children}
-        </div>
+      <main className="relative z-10 -mt-9 flex flex-1 items-start justify-center rounded-t-[2rem] bg-bg px-6 pb-12 pt-10 shadow-[0_-12px_32px_-18px_rgb(23_50_77/0.45)] sm:px-10 lg:mt-0 lg:items-center lg:rounded-none lg:py-10 lg:shadow-none">
+        <div className="w-full max-w-md animate-entrada">{children}</div>
       </main>
     </div>
   );
