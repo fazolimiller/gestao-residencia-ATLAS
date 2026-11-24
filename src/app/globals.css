@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "../../brand/tokens.css";
+
+@theme inline {
+  --color-navy: var(--atlas-navy);
+  --color-petrol: var(--atlas-petrol);
+  --color-turquoise: var(--atlas-turquoise);
+  --color-gold: var(--atlas-gold);
+  --color-bg: var(--atlas-bg);
+  --color-surface: var(--atlas-surface);
+  --color-ink: var(--atlas-text);
+  --color-ink-secondary: var(--atlas-text-secondary);
+  --color-ink-muted: var(--atlas-text-muted);
+  --color-line: var(--atlas-border);
+  --color-active: var(--atlas-active-bg);
+  --color-danger: var(--atlas-danger);
+  --color-warning: var(--atlas-warning);
+  --color-success: var(--atlas-success);
+  --radius-md: var(--atlas-radius-md);
+  --radius-lg: var(--atlas-radius-lg);
+  --font-sans: var(--font-inter), var(--atlas-font-sans);
+}
+
+body {
+  background: var(--atlas-bg);
+  color: var(--atlas-text);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--atlas-turquoise);
+  outline-offset: 2px;
+}
