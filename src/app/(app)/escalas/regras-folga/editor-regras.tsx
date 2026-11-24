@@ -52,7 +52,7 @@ export function EditorRegras({ iniciais }: { iniciais: CelulaRegra[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-sm">
           <caption className="sr-only">Dias de folga por tipo de plantão e ano</caption>
           <thead className="border-b border-line text-ink-secondary">

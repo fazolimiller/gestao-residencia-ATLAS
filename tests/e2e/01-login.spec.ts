@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import { entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
+
+test.describe("Login e permissões por perfil", () => {
+  test("recusa senha errada com mensagem única", async ({ page }) => {
+    await irPara(page, "/login");
+    await page.getByLabel("E-mail").fill("admin@atlas.test");
+    await page.getByLabel("Senha").fill("senha-errada");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("alert")).toContainText("E-mail ou senha incorretos");
+    // O e-mail digitado não é apagado após o erro.
+    await expect(page.getByLabel("E-mail")).toHaveValue("admin@atlas.test");
+  });
+
+  test("rotas protegidas mandam para o login quando não há sessão", async ({ page }) => {
+    await page.goto("/escalas/mes");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("a coordenação entra e vê o menu de administração", async ({ page }) => {
+    await entrarComoAdmin(page);
+    const menu = page.getByRole("navigation", { name: "Principal" });
+    await expect(menu.getByRole("link", { name: "Usuários" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Auditoria" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Regras de folga" })).toBeVisible();
+  });
+
+  test("residente faz o primeiro acesso (senha + termo) e não vê a administração", async ({ page }) => {
+    await entrarComoResidente(page, "me1.1@atlas.test");
+    const menu = page.getByRole("navigation", { name: "Principal" });
+    await expect(menu.getByRole("link", { name: "Escala do mês" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Usuários" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Auditoria" })).toHaveCount(0);
+  });
+
+  test("residente que digita a URL da administração é barrado no servidor", async ({ page }) => {
+    await entrarComoResidente(page, "me1.1@atlas.test");
+    await page.goto("/admin/usuarios");
+    await expect(page).toHaveURL(/acesso=negado/);
+    await expect(page.getByRole("alert")).toContainText("não tem acesso");
+    await page.goto("/escalas/regras-folga");
+    await expect(page).toHaveURL(/acesso=negado/);
+  });
+
+  test("sair volta ao login e encerra a sessão", async ({ page }) => {
+    await entrarComoAdmin(page);
+    await page.getByRole("button", { name: "Sair" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});

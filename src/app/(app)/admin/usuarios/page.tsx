@@ -35,7 +35,7 @@ export default async function Usuarios() {
           Nova conta
         </Link>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[640px] text-left text-sm">
           <caption className="sr-only">Lista de usuários</caption>
           <thead className="border-b border-line text-ink-secondary">

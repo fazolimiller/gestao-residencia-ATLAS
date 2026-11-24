@@ -199,7 +199,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[1060px] table-fixed border-collapse text-left text-xs">
           <caption className="sr-only">Escala de {mes}</caption>
           <thead className="border-b border-line text-ink-secondary">

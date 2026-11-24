@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+import { dataEm, entrarComoAdmin, entrarComoResidente, formatoBr, irPara } from "./ajudantes";
+
+test("o residente pede folga, a coordenação aprova e o residente é avisado", async ({ browser }) => {
+  const nome = "Residente ME1 1";
+  const dataPedida = dataEm(40);
+  const [, mm, dd] = dataPedida.split("-");
+
+  const ctxAdmin = await browser.newContext();
+  const ctxResidente = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const residente = await ctxResidente.newPage();
+
+  // 1) Residente faz o pedido.
+  await entrarComoResidente(residente, "me1.1@atlas.test");
+  await irPara(residente, "/escalas/folgas");
+  await residente.getByLabel("Início").fill(dataPedida);
+  await residente.getByLabel("Justificativa (opcional)").fill("Consulta médica de rotina.");
+  await residente.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(residente.getByRole("status").filter({ hasText: "Pedido enviado" })).toBeVisible();
+  await expect(residente.getByText("Pendente").first()).toBeVisible();
+
+  // Pedido no passado é recusado, sem perder o que foi digitado.
+  await residente.getByLabel("Início").fill("2020-01-10");
+  await residente.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(residente.getByRole("alert")).toContainText("hoje ou em uma data futura");
+
+  // 2) A coordenação recebe a notificação e vê o pedido na fila.
+  await entrarComoAdmin(admin);
+  await expect(admin.getByRole("button", { name: /Notificações: \d+ não lida/ })).toBeVisible();
+  await irPara(admin, "/escalas/folgas");
+  const pedido = admin.getByRole("listitem").filter({ hasText: nome }).filter({ hasText: formatoBr(dataPedida) });
+  await expect(pedido).toContainText("Consulta médica de rotina.");
+
+  // Recusar exige motivo.
+  await pedido.getByRole("button", { name: "Recusar" }).click();
+  const recusa = admin.getByRole("dialog", { name: "Recusar pedido" });
+  await recusa.getByRole("button", { name: "Recusar" }).click();
+  await expect(recusa.getByRole("alert")).toContainText("explique o motivo");
+  await recusa.getByRole("button", { name: "Cancelar" }).click();
+
+  // 3) Aprova com observação.
+  await pedido.getByRole("button", { name: "Aprovar" }).click();
+  const aprovacao = admin.getByRole("dialog", { name: "Aprovar pedido" });
+  await aprovacao.getByLabel("Observação (opcional)").fill("Aprovado, bom descanso.");
+  await aprovacao.getByRole("button", { name: "Aprovar" }).click();
+  await expect(admin.getByRole("listitem").filter({ hasText: nome }).filter({ hasText: "Aprovado" }).first()).toBeVisible();
+
+  // 4) A folga aprovada aparece na coluna Folga da escala do mês.
+  await irPara(admin, `/escalas/mes?mes=${dataPedida.slice(0, 7)}`);
+  const linha = admin.getByRole("row").filter({ has: admin.getByRole("rowheader", { name: new RegExp(`^${dd}/${mm}`) }) });
+  await expect(linha).toContainText(nome);
+
+  // 5) O residente foi notificado e vê o status.
+  await irPara(residente, "/escalas/folgas");
+  await residente.getByRole("button", { name: /Notificações: \d+ não lida/ }).click();
+  await expect(residente.getByRole("region", { name: "Lista de notificações" })).toContainText("foi aprovado");
+  await residente.keyboard.press("Escape");
+  await expect(residente.getByText("Aprovado").first()).toBeVisible();
+  await expect(residente.getByText("Observação da coordenação: Aprovado, bom descanso.")).toBeVisible();
+
+  await ctxAdmin.close();
+  await ctxResidente.close();
+});

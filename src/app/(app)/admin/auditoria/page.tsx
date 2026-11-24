@@ -65,7 +65,7 @@ export default async function Auditoria({ searchParams }: PageProps<"/admin/audi
           Filtrar
         </button>
       </form>
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[640px] text-left text-sm">
           <caption className="sr-only">Registros de auditoria</caption>
           <thead className="border-b border-line text-ink-secondary">

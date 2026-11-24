@@ -177,7 +177,7 @@ export function QuadroRodizio({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
         <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
           <caption className="sr-only">Quadro de rodízio de {ano}</caption>
           <thead className="border-b border-line text-ink-secondary">
@@ -270,7 +270,7 @@ export function QuadroRodizio({
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-navy">
           Resumo: quantos residentes em cada serviço por mês
         </summary>
-        <div className="overflow-x-auto px-4 pb-4">
+        <div className="relative overflow-x-auto px-4 pb-4">
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="text-ink-secondary">
               <tr>
