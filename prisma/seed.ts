@@ -168,6 +168,32 @@ async function semearEscalas() {
   }
 }
 
+/** Pedidos de folga de demonstração (dois pendentes). */
+async function semearPedidos() {
+  if ((await db.leaveRequest.count({ where: { origin: "REQUESTED" } })) > 0) return;
+  const alvo = async (nome: string) =>
+    (await db.user.findFirst({ where: { name: nome, residentProfile: { isNot: null } }, select: { id: true } }))?.id;
+  const pedidos = [
+    { nome: "Residente ME1 1", ini: "2026-12-10", fim: "2026-12-11", tipo: "Congresso ou curso", motivo: "Congresso de anestesiologia." },
+    { nome: "Residente ME2 3", ini: "2026-12-18", fim: "2026-12-18", tipo: "Folga", motivo: null },
+  ];
+  for (const p of pedidos) {
+    const residentId = await alvo(p.nome);
+    if (!residentId) continue;
+    await db.leaveRequest.create({
+      data: {
+        residentId,
+        startDate: dia(p.ini),
+        endDate: dia(p.fim),
+        origin: "REQUESTED",
+        status: "PENDING",
+        leaveType: p.tipo,
+        justification: p.motivo,
+      },
+    });
+  }
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -224,6 +250,7 @@ async function main() {
   }
 
   await semearEscalas();
+  await semearPedidos();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).

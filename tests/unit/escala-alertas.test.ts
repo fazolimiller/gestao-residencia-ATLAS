@@ -209,3 +209,37 @@ describe("coberturaDiaria", () => {
     expect(alertas).toEqual([]);
   });
 });
+
+describe("coberturaDiaria com folgas", () => {
+  const locais = [{ id: "endo", nome: "Endoscopia", exigidos: 1 }];
+
+  it("residente de folga não cobre a escala diária", () => {
+    // 2026-12-07 é segunda-feira.
+    const alertas = coberturaDiaria({
+      inicio: "2026-12-07",
+      fim: "2026-12-07",
+      locais,
+      atribuicoes: [{ id: "d1", data: "2026-12-07", localId: "endo", residenteId: "r1" }],
+      periodos: [],
+      feriados: new Set<string>(),
+      folgas: [{ id: "f1", residenteId: "r1", inicio: "2026-12-07", fim: "2026-12-07" }],
+    });
+    expect(alertas.map((a) => a.codigo).sort()).toEqual(["FALTA_COBERTURA", "RESIDENTE_INDISPONIVEL"]);
+  });
+
+  it("folga de outro residente ou de outro dia não atrapalha", () => {
+    const alertas = coberturaDiaria({
+      inicio: "2026-12-07",
+      fim: "2026-12-07",
+      locais,
+      atribuicoes: [{ id: "d1", data: "2026-12-07", localId: "endo", residenteId: "r1" }],
+      periodos: [],
+      feriados: new Set<string>(),
+      folgas: [
+        { id: "f1", residenteId: "r2", inicio: "2026-12-07", fim: "2026-12-07" },
+        { id: "f2", residenteId: "r1", inicio: "2026-12-08", fim: "2026-12-08" },
+      ],
+    });
+    expect(alertas).toEqual([]);
+  });
+});

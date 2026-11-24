@@ -140,7 +140,7 @@ export function estagiosSobrepostos(periodos: Periodo[]): Alerta[] {
 
 /**
  * Escalas diárias: em todo dia útil, cada local com exigência precisa do mínimo de residentes,
- * e quem cobre não pode estar em estágio (interno ou externo) nem de férias.
+ * e quem cobre não pode estar em estágio (interno ou externo), de férias ou de folga.
  */
 export function coberturaDiaria(args: {
   inicio: Dia;
@@ -149,8 +149,10 @@ export function coberturaDiaria(args: {
   atribuicoes: AtribuicaoDiaria[];
   periodos: Periodo[];
   feriados: ReadonlySet<Dia>;
+  /** Folgas aprovadas ou planejadas: quem está de folga também não cobre. */
+  folgas?: Folga[];
 }): Alerta[] {
-  const { inicio, fim, locais, atribuicoes, periodos, feriados } = args;
+  const { inicio, fim, locais, atribuicoes, periodos, feriados, folgas = [] } = args;
   const alertas: Alerta[] = [];
 
   for (const dia of diasEntre(inicio, fim)) {
@@ -158,8 +160,10 @@ export function coberturaDiaria(args: {
 
     for (const local of locais) {
       const doDia = atribuicoes.filter((a) => a.data === dia && a.localId === local.id);
-      const indisponiveis = doDia.filter((a) =>
-        periodos.some((p) => p.residenteId === a.residenteId && dentroDoPeriodo(dia, p)),
+      const indisponiveis = doDia.filter(
+        (a) =>
+          periodos.some((p) => p.residenteId === a.residenteId && dentroDoPeriodo(dia, p)) ||
+          folgas.some((fo) => fo.residenteId === a.residenteId && dentroDoPeriodo(dia, fo)),
       );
 
       for (const a of indisponiveis) {

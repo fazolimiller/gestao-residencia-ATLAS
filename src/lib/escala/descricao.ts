@@ -62,6 +62,6 @@ export function descreverAlerta(a: Alerta, nomes: Nomes): string {
     case "FALTA_COBERTURA":
       return `${onde}: falta${(a.faltam ?? 1) > 1 ? "m" : ""} ${a.faltam ?? 1} residente${(a.faltam ?? 1) > 1 ? "s" : ""} em ${quando}.`;
     case "RESIDENTE_INDISPONIVEL":
-      return `${onde}: ${quem} está em estágio ou férias em ${quando} e não pode cobrir.`;
+      return `${onde}: ${quem} está em estágio, férias ou folga em ${quando} e não pode cobrir.`;
   }
 }

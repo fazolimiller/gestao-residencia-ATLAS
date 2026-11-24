@@ -38,7 +38,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
   const somentePublicado = coordenacao ? {} : { status: "PUBLISHED" as const };
 
-  const [locais, atribuicoesPlantao, diarias, feriadosDb, residentes, alertas, nomes, historico] = await Promise.all([
+  const [locais, atribuicoesPlantao, diarias, feriadosDb, residentes, alertas, nomes, historico, folgasDb] = await Promise.all([
     listarLocais("DAILY"),
     db.shiftAssignment.findMany({
       where: { shift: { date: intervalo }, ...somentePublicado },
@@ -70,6 +70,23 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     coordenacao
       ? db.schedulePublication.findMany({ where: { month: mes }, orderBy: { publishedAt: "desc" }, take: 5 })
       : Promise.resolve([]),
+    // Folgas aprovadas e planejadas. Folga planejada só aparece para todos depois de publicada a escala de origem.
+    db.leaveRequest.findMany({
+      where: {
+        status: "APPROVED",
+        startDate: { lte: intervalo.lte },
+        endDate: { gte: intervalo.gte },
+        ...(coordenacao ? {} : { OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" as const } }] }),
+      },
+      select: {
+        id: true,
+        startDate: true,
+        endDate: true,
+        origin: true,
+        residentId: true,
+        resident: { select: { user: { select: { name: true } } } },
+      },
+    }),
   ]);
 
   const colunas: Coluna[] = [
@@ -109,6 +126,13 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
       }));
   }
 
+  function folgasDoDia(d: string) {
+    return folgasDb
+      .filter((f) => diaIso(f.startDate) <= d && diaIso(f.endDate) >= d)
+      .filter((f) => !filtroResidente || f.residentId === filtroResidente)
+      .map((f) => ({ id: f.id, nome: f.resident.user.name, planejada: f.origin === "PLANNED" }));
+  }
+
   const rascunhos =
     atribuicoesPlantao.filter((x) => x.status === "DRAFT").length + diarias.filter((x) => x.status === "DRAFT").length;
 
@@ -116,7 +140,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     if (!filtroResidente) return true;
     return (
       atribuicoesPlantao.some((x) => diaIso(x.shift.date) === d && x.residentId === filtroResidente) ||
-      diarias.some((x) => diaIso(x.date) === d && x.residentId === filtroResidente)
+      diarias.some((x) => diaIso(x.date) === d && x.residentId === filtroResidente) ||
+      folgasDb.some((f) => f.residentId === filtroResidente && diaIso(f.startDate) <= d && diaIso(f.endDate) >= d)
     );
   });
 
@@ -163,11 +188,12 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
       )}
 
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-xs">
+        <table className="w-full min-w-[1060px] table-fixed border-collapse text-left text-xs">
           <caption className="sr-only">Escala de {mes}</caption>
           <thead className="border-b border-line text-ink-secondary">
             <tr>
               <th scope="col" className="w-24 px-3 py-2.5 font-medium">Dia</th>
+              <th scope="col" className="w-40 px-3 py-2.5 font-medium">De folga</th>
               {colunas.map((c) => (
                 <th key={c.id} scope="col" className="px-3 py-2.5 font-medium">{c.rotulo}</th>
               ))}
@@ -175,7 +201,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           </thead>
           <tbody>
             {dias.length === 0 && (
-              <tr><td colSpan={colunas.length + 1} className="px-3 py-6 text-center text-ink-muted">Nenhum dia encontrado.</td></tr>
+              <tr><td colSpan={colunas.length + 2} className="px-3 py-6 text-center text-ink-muted">Nenhum dia encontrado.</td></tr>
             )}
             {dias.map((d) => {
               const util = ehDiaUtil(d, feriadosSet);
@@ -186,6 +212,20 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                     {dataCurta(d).slice(0, 5)} <span className="text-xs font-normal capitalize text-ink-muted">{SEMANA[diaDaSemanaNumero(d)]}</span>
                     {feriado && <div className="text-[11px] font-normal text-danger">{feriado}</div>}
                   </th>
+                  <td className="px-3 py-2">
+                    {folgasDoDia(d).length === 0 ? (
+                      <span className="text-ink-muted" aria-label="Ninguém de folga">—</span>
+                    ) : (
+                      <ul className="flex flex-col gap-1">
+                        {folgasDoDia(d).map((f) => (
+                          <li key={f.id} className="truncate text-success" title={`${f.nome} — ${f.planejada ? "folga planejada" : "folga aprovada"}`}>
+                            {f.nome}
+                            <span className="ml-1 text-[10px] text-ink-muted">{f.planejada ? "planejada" : "aprovada"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
                   {colunas.map((c) => {
                     const aplicavel = colunaAplicavel(c.tipo, d, feriadosSet);
                     const itens = itensDaCelula(c, d);

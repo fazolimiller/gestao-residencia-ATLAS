@@ -152,6 +152,7 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
       atribuicoes: diarias,
       periodos,
       feriados,
+      folgas,
     }),
   ];
 }

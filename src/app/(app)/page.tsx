@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth/sessao";
+import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { formatarDiaCalendario } from "@/lib/datas";
 import { ROTULO_TIPO_PLANTAO } from "@/lib/escala/descricao";
@@ -10,7 +12,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const usuario = await exigirUsuario();
   const hoje = paraDate(new Date().toISOString().slice(0, 10));
 
-  const [plantoes, estagioAtual] = await Promise.all([
+  const [plantoes, estagioAtual, pedidosPendentes] = await Promise.all([
     db.shiftAssignment.findMany({
       where: { residentId: usuario.id, status: "PUBLISHED", shift: { date: { gte: hoje } } },
       orderBy: { shift: { date: "asc" } },
@@ -21,6 +23,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       where: { residentId: usuario.id, startDate: { lte: hoje }, endDate: { gte: hoje } },
       select: { type: true, endDate: true, site: { select: { name: true } } },
     }),
+    // Coordenação: pedidos aguardando decisão. Residente: os próprios pedidos pendentes.
+    podeFazer(usuario.perfil, "folga.decidir")
+      ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
+      : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
   ]);
 
   return (
@@ -57,7 +63,13 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             : "Sem estágio ou férias em andamento."}
         </Cartao>
         <Cartao titulo="Folgas pendentes">
-          Nenhuma folga aguardando decisão.
+          {pedidosPendentes === 0 ? (
+            "Nenhuma folga aguardando decisão."
+          ) : (
+            <Link href="/escalas/folgas" className="font-medium text-petrol underline-offset-2 hover:underline">
+              {pedidosPendentes} pedido{pedidosPendentes > 1 ? "s" : ""} aguardando decisão
+            </Link>
+          )}
         </Cartao>
         <Cartao titulo="Avisos não lidos">
           Você não tem avisos novos.

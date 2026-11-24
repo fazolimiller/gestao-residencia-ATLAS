@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Logo, LogoSimbolo } from "./logo";
+import { Sino, type ItemNotificacao } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
 import { ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
@@ -25,9 +26,11 @@ function filtrarMenu(perfil: Perfil): ItemMenu[] {
 export function AppShell({
   children,
   usuario,
+  notificacoes,
 }: {
   children: React.ReactNode;
   usuario: { nome: string; perfil: Perfil };
+  notificacoes: { itens: ItemNotificacao[]; naoLidas: number };
 }) {
   const pathname = usePathname();
   const [recolhido, setRecolhido] = useState(false);
@@ -144,15 +147,18 @@ export function AppShell({
       {/* Barra superior (celular) */}
       <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
         <Logo />
-        <button
-          type="button"
-          aria-label="Abrir menu"
-          aria-expanded={abertoMobile}
-          onClick={() => setAbertoMobile(true)}
-          className="rounded-md p-2 text-navy hover:bg-bg"
-        >
-          <Menu aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-2">
+          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} />
+          <button
+            type="button"
+            aria-label="Abrir menu"
+            aria-expanded={abertoMobile}
+            onClick={() => setAbertoMobile(true)}
+            className="rounded-md p-2 text-navy hover:bg-bg"
+          >
+            <Menu aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Menu em gaveta (celular) */}
@@ -219,6 +225,9 @@ export function AppShell({
       </aside>
 
       <main id="conteudo" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <div className="mb-4 hidden justify-end lg:flex">
+          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} />
+        </div>
         {children}
       </main>
     </div>

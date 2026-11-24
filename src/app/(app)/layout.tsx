@@ -1,7 +1,43 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { exigirUsuario } from "@/lib/auth/sessao";
+import { db } from "@/lib/db";
+
+const FORMATO = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const usuario = await exigirUsuario();
-  return <AppShell usuario={{ nome: usuario.nome, perfil: usuario.perfil }}>{children}</AppShell>;
+
+  const [recentes, naoLidas] = await Promise.all([
+    db.notification.findMany({
+      where: { userId: usuario.id },
+      orderBy: { createdAt: "desc" },
+      take: 15,
+      select: { id: true, message: true, link: true, readAt: true, createdAt: true },
+    }),
+    db.notification.count({ where: { userId: usuario.id, readAt: null } }),
+  ]);
+
+  return (
+    <AppShell
+      usuario={{ nome: usuario.nome, perfil: usuario.perfil }}
+      notificacoes={{
+        naoLidas,
+        itens: recentes.map((n) => ({
+          id: n.id,
+          mensagem: n.message,
+          link: n.link,
+          lida: n.readAt !== null,
+          quando: FORMATO.format(n.createdAt),
+        })),
+      }}
+    >
+      {children}
+    </AppShell>
+  );
 }

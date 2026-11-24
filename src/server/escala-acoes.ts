@@ -7,6 +7,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import { nomeDoMes } from "@/lib/escala/descricao";
+import { idsPorPerfil, notificar } from "@/lib/notificacoes";
 import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } from "@/lib/escala/regras";
 import {
   diaIso,
@@ -361,6 +362,12 @@ export async function publicarMes(mes: string): Promise<EstadoEscala> {
     acao: "escala.publicada",
     entidade: "schedule",
     resumo: { mes, plantoes: plantoes.count, diarias: diarias.count },
+  });
+  const destinatarios = (await idsPorPerfil(["COORDINATOR", "PRECEPTOR", "RESIDENT"])).filter((id) => id !== ator.id);
+  await notificar(destinatarios, {
+    tipo: "SCHEDULE_PUBLISHED",
+    mensagem: `A escala de ${nomeDoMes(mes)} foi publicada.`,
+    link: `/escalas/mes?mes=${mes}`,
   });
   revalidarEscalas();
   return {

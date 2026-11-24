@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Bell } from "lucide-react";
+import { marcarLida, marcarTodasLidas } from "@/server/notificacoes-acoes";
+
+export type ItemNotificacao = {
+  id: string;
+  mensagem: string;
+  link: string | null;
+  lida: boolean;
+  quando: string;
+};
+
+/** Sino de notificações dentro do sistema: contador de não lidas e lista das mais recentes. */
+export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: number }) {
+  const [aberto, setAberto] = useState(false);
+  const [pendente, iniciar] = useTransition();
+  const raiz = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!aberto) return;
+    function fora(e: MouseEvent) {
+      if (raiz.current && !raiz.current.contains(e.target as Node)) setAberto(false);
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") setAberto(false);
+    }
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+
+  function abrirItem(item: ItemNotificacao) {
+    iniciar(async () => {
+      if (!item.lida) await marcarLida(item.id);
+      setAberto(false);
+      if (item.link) router.push(item.link);
+    });
+  }
+
+  return (
+    <div ref={raiz} className="relative">
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+        aria-haspopup="true"
+        aria-label={naoLidas > 0 ? `Notificações: ${naoLidas} não lida${naoLidas > 1 ? "s" : ""}` : "Notificações"}
+        className="relative rounded-md border border-line bg-surface p-2 text-navy hover:bg-bg"
+      >
+        <Bell size={20} strokeWidth={1.5} aria-hidden="true" />
+        {naoLidas > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white">
+            {naoLidas > 9 ? "9+" : naoLidas}
+          </span>
+        )}
+      </button>
+
+      {aberto && (
+        <div
+          role="region"
+          aria-label="Lista de notificações"
+          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface shadow-lg"
+        >
+          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+            <h2 className="text-sm font-semibold text-navy">Notificações</h2>
+            {naoLidas > 0 && (
+              <button
+                type="button"
+                disabled={pendente}
+                onClick={() => iniciar(async () => void (await marcarTodasLidas()))}
+                className="text-xs font-medium text-petrol hover:underline disabled:opacity-60"
+              >
+                Marcar todas como lidas
+              </button>
+            )}
+          </div>
+          {itens.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-ink-muted">Nenhuma notificação por enquanto.</p>
+          ) : (
+            <ul className="max-h-96 divide-y divide-line overflow-y-auto">
+              {itens.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => abrirItem(item)}
+                    className={`block w-full px-4 py-3 text-left text-sm hover:bg-bg ${item.lida ? "text-ink-secondary" : "bg-active/50 text-ink"}`}
+                  >
+                    <span className="flex items-start gap-2">
+                      {!item.lida && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-petrol" aria-label="Não lida" />}
+                      <span>
+                        {item.mensagem}
+                        <span className="mt-0.5 block text-xs text-ink-muted">{item.quando}</span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

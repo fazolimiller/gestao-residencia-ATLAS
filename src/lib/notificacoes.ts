@@ -1,0 +1,24 @@
+import "server-only";
+import { db } from "@/lib/db";
+
+export type TipoNotificacao = "LEAVE_REQUESTED" | "LEAVE_DECIDED" | "SCHEDULE_PUBLISHED";
+
+/** Cria a mesma notificação para vários usuários. */
+export async function notificar(
+  destinatarios: string[],
+  n: { tipo: TipoNotificacao; mensagem: string; link?: string },
+) {
+  const unicos = [...new Set(destinatarios)];
+  if (unicos.length === 0) return;
+  await db.notification.createMany({
+    data: unicos.map((userId) => ({ userId, type: n.tipo, message: n.mensagem, link: n.link })),
+  });
+}
+
+export async function idsPorPerfil(perfis: ("COORDINATOR" | "PRECEPTOR" | "RESIDENT")[]): Promise<string[]> {
+  const usuarios = await db.user.findMany({
+    where: { active: true, role: { in: perfis } },
+    select: { id: true },
+  });
+  return usuarios.map((u) => u.id);
+}
