@@ -21,16 +21,16 @@ enum ResidentYear {
 
 // Tabela de usuários (formato exigido pelo Better Auth) com campos do Atlas.
 model User {
-  id                 String    @id
+  id                 String   @id
   name               String
-  email              String    @unique
-  emailVerified      Boolean   @default(false)
+  email              String   @unique
+  emailVerified      Boolean  @default(false)
   image              String?
-  role               Role      @default(RESIDENT)
-  active             Boolean   @default(true)
-  mustChangePassword Boolean   @default(true)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  role               Role     @default(RESIDENT)
+  active             Boolean  @default(true)
+  mustChangePassword Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   sessions        Session[]
   accounts        Account[]
@@ -89,11 +89,15 @@ model Verification {
 }
 
 model ResidentProfile {
-  userId    String       @id
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  year      ResidentYear
-  startDate DateTime     @db.Date
-  endDate   DateTime?    @db.Date
+  userId           String            @id
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year             ResidentYear
+  startDate        DateTime          @db.Date
+  endDate          DateTime?         @db.Date
+  rotations        Rotation[]
+  shiftAssignments ShiftAssignment[]
+  dailyAssignments DailyAssignment[]
+  leaves           LeaveRequest[]
 
   @@map("resident_profile")
 }
@@ -120,13 +124,13 @@ model TermAcceptance {
 
 // Auditoria de ações administrativas. Sem dados pessoais além do identificador.
 model AuditLog {
-  id         String   @id @default(cuid())
-  actorId    String?
-  action     String
-  entity     String
-  entityId   String?
-  summary    Json?
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  summary   Json?
+  createdAt DateTime @default(now())
 
   @@index([actorId])
   @@index([action])
@@ -157,6 +161,10 @@ model Site {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  rotations        Rotation[]
+  shifts           Shift[]
+  dailyAssignments DailyAssignment[]
+
   @@map("site")
 }
 
@@ -166,4 +174,160 @@ model Holiday {
   name String
 
   @@map("holiday")
+}
+
+// ---------------------------------------------------------------------------
+// Escalas
+// ---------------------------------------------------------------------------
+
+enum RotationType {
+  STAGE
+  VACATION
+}
+
+enum ShiftKind {
+  H7_19
+  H7_22
+  STANDBY
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum LeaveOrigin {
+  PLANNED
+  REQUESTED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// Que tipo de plantão gera folga planejada.
+enum LeaveDayType {
+  SATURDAY
+  SUNDAY
+  HOLIDAY
+  NIGHT_SHIFT
+}
+
+// Estágio de 30 dias (ou férias) de um residente. Férias não têm serviço.
+model Rotation {
+  id         String          @id @default(cuid())
+  residentId String
+  resident   ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  type       RotationType
+  siteId     String?
+  site       Site?           @relation(fields: [siteId], references: [id])
+  startDate  DateTime        @db.Date
+  endDate    DateTime        @db.Date
+  notes      String?
+  createdAt  DateTime        @default(now())
+
+  @@index([residentId, startDate])
+  @@map("rotation")
+}
+
+model Shift {
+  id          String            @id @default(cuid())
+  date        DateTime          @db.Date
+  kind        ShiftKind
+  siteId      String
+  site        Site              @relation(fields: [siteId], references: [id])
+  slots       Int               @default(1)
+  status      PublicationStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime          @default(now())
+
+  assignments ShiftAssignment[]
+
+  @@index([date])
+  @@map("shift")
+}
+
+model ShiftAssignment {
+  id          String          @id @default(cuid())
+  shiftId     String
+  shift       Shift           @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  residentId  String
+  resident    ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  leaves LeaveRequest[]
+
+  @@unique([shiftId, residentId])
+  @@index([residentId])
+  @@map("shift_assignment")
+}
+
+// Escala interna diária (ex.: Centro Cirúrgico, Endoscopia, Ambulatório).
+model DailyAssignment {
+  id         String            @id @default(cuid())
+  date       DateTime          @db.Date
+  siteId     String
+  site       Site              @relation(fields: [siteId], references: [id])
+  residentId String
+  resident   ResidentProfile   @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  status     PublicationStatus @default(DRAFT)
+  createdAt  DateTime          @default(now())
+
+  @@unique([date, siteId, residentId])
+  @@index([date])
+  @@map("daily_assignment")
+}
+
+// Histórico de publicações da escala (por mês).
+model SchedulePublication {
+  id               String   @id @default(cuid())
+  month            String // aaaa-mm
+  publishedById    String
+  publishedAt      DateTime @default(now())
+  shifts           Int
+  dailyAssignments Int
+
+  @@index([month])
+  @@map("schedule_publication")
+}
+
+// Regras editáveis pela coordenação: plantão em X gera folga N dias depois.
+model LeaveRule {
+  id         String       @id @default(cuid())
+  year       ResidentYear
+  dayType    LeaveDayType
+  offsetDays Int
+  active     Boolean      @default(true)
+  // Valores iniciais são exemplos até a coordenação confirmar.
+  isExample  Boolean      @default(true)
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([year, dayType])
+  @@map("leave_rule")
+}
+
+// Folgas: planejadas (geradas pela escala) e pedidas pelo residente (etapa Folgas).
+model LeaveRequest {
+  id                String           @id @default(cuid())
+  residentId        String
+  resident          ResidentProfile  @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  startDate         DateTime         @db.Date
+  endDate           DateTime         @db.Date
+  origin            LeaveOrigin
+  status            LeaveStatus
+  leaveType         String?
+  justification     String?
+  decidedById       String?
+  decidedAt         DateTime?
+  decisionNote      String?
+  shiftAssignmentId String?
+  shiftAssignment   ShiftAssignment? @relation(fields: [shiftAssignmentId], references: [id], onDelete: Cascade)
+  createdAt         DateTime         @default(now())
+
+  @@index([residentId, startDate])
+  @@map("leave_request")
 }

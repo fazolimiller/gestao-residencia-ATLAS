@@ -1,7 +1,27 @@
+import { exigirUsuario } from "@/lib/auth/sessao";
+import { db } from "@/lib/db";
+import { formatarDiaCalendario } from "@/lib/datas";
+import { ROTULO_TIPO_PLANTAO } from "@/lib/escala/descricao";
+import { paraDate } from "@/lib/escala/servico";
 import { Cartao, CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const { acesso } = await searchParams;
+  const usuario = await exigirUsuario();
+  const hoje = paraDate(new Date().toISOString().slice(0, 10));
+
+  const [plantoes, estagioAtual] = await Promise.all([
+    db.shiftAssignment.findMany({
+      where: { residentId: usuario.id, shift: { date: { gte: hoje }, status: "PUBLISHED" } },
+      orderBy: { shift: { date: "asc" } },
+      take: 3,
+      select: { id: true, shift: { select: { date: true, kind: true, site: { select: { name: true } } } } },
+    }),
+    db.rotation.findFirst({
+      where: { residentId: usuario.id, startDate: { lte: hoje }, endDate: { gte: hoje } },
+      select: { type: true, endDate: true, site: { select: { name: true } } },
+    }),
+  ]);
 
   return (
     <>
@@ -19,7 +39,22 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Cartao titulo="Próximos plantões">
-          Nenhum plantão escalado por enquanto.
+          {plantoes.length === 0 ? (
+            "Nenhum plantão escalado por enquanto."
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {plantoes.map((a) => (
+                <li key={a.id}>
+                  {formatarDiaCalendario(a.shift.date)} · {ROTULO_TIPO_PLANTAO[a.shift.kind]} · {a.shift.site.name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Cartao>
+        <Cartao titulo="Estágio atual">
+          {estagioAtual
+            ? `${estagioAtual.type === "VACATION" ? "Férias" : estagioAtual.site?.name} até ${formatarDiaCalendario(estagioAtual.endDate)}.`
+            : "Sem estágio ou férias em andamento."}
         </Cartao>
         <Cartao titulo="Folgas pendentes">
           Nenhuma folga aguardando decisão.

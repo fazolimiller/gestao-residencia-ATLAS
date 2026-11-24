@@ -13,6 +13,7 @@ import { PrismaClient, type ResidentYear, type Role } from "../src/generated/pri
 
 import { TERMO_VERSAO } from "../src/lib/termo";
 import { feriadosNacionais } from "../src/lib/escala/feriados";
+import { folgasPlanejadas } from "../src/lib/escala/regras";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("O seed de desenvolvimento não pode rodar em produção.");
@@ -52,6 +53,120 @@ const INICIO_POR_ANO: Record<ResidentYear, string> = {
   ME2: "2025-03-01",
   ME3: "2024-03-01",
 };
+
+const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+/** Dados de demonstração das escalas (fictícios). Só roda se ainda não houver rodízio. */
+async function semearEscalas() {
+  // Regra de exemplo, marcada como exemplo até a coordenação confirmar.
+  await db.leaveRule.upsert({
+    where: { year_dayType: { year: "ME1", dayType: "SATURDAY" } },
+    create: { year: "ME1", dayType: "SATURDAY", offsetDays: 2, active: true, isExample: true },
+    update: {},
+  });
+
+  if ((await db.rotation.count()) > 0) return;
+
+  const residentes = (
+    await db.residentProfile.findMany({ select: { userId: true, year: true, user: { select: { name: true } } } })
+  ).sort((a, b) => a.year.localeCompare(b.year) || a.user.name.localeCompare(b.user.name, "pt-BR"));
+  const estagios = await db.site.findMany({ where: { uses: { has: "ROTATION" } }, orderBy: { name: "asc" } });
+  const locais = Object.fromEntries((await db.site.findMany()).map((s) => [s.name, s.id]));
+  if (residentes.length === 0 || estagios.length === 0) return;
+
+  // Blocos de 30 dias a partir de 01/01/2026: cerca de 1 em cada 3 é estágio; 1 é férias.
+  const periodos: { residentId: string; type: "STAGE" | "VACATION"; siteId: string | null; ini: Date; fim: Date }[] = [];
+  residentes.forEach((r, i) => {
+    for (let k = 0; k < 12; k++) {
+      const ini = new Date(dia("2026-01-01").getTime() + k * 30 * 86400000);
+      const fim = new Date(ini.getTime() + 29 * 86400000);
+      if (k === i % 12) periodos.push({ residentId: r.userId, type: "VACATION", siteId: null, ini, fim });
+      else if ((k + i) % 3 === 0) {
+        periodos.push({ residentId: r.userId, type: "STAGE", siteId: estagios[(i + k) % estagios.length].id, ini, fim });
+      }
+    }
+  });
+  await db.rotation.createMany({
+    data: periodos.map((p) => ({ residentId: p.residentId, type: p.type, siteId: p.siteId, startDate: p.ini, endDate: p.fim })),
+  });
+
+  const ocupado = (residentId: string, d: Date) =>
+    periodos.some((p) => p.residentId === residentId && p.ini <= d && p.fim >= d);
+  const livres = (d: Date) => residentes.filter((r) => !ocupado(r.userId, d));
+  const feriadosSet = new Set((await db.holiday.findMany()).map((h) => h.date.toISOString().slice(0, 10)));
+  const regras = (await db.leaveRule.findMany()).map((r) => ({
+    ano: r.year,
+    tipoDia: r.dayType,
+    dias: r.offsetDays,
+    ativa: r.active,
+  }));
+
+  let rodada = 0;
+  // 24 a 30/11 publicados; dezembro em rascunho.
+  const intervalo: { de: string; ate: string; status: "PUBLISHED" | "DRAFT" }[] = [
+    { de: "2026-11-24", ate: "2026-11-30", status: "PUBLISHED" },
+    { de: "2026-12-01", ate: "2026-12-31", status: "DRAFT" },
+  ];
+  for (const { de, ate, status } of intervalo) {
+    for (let d = dia(de); d <= dia(ate); d = new Date(d.getTime() + 86400000)) {
+      const iso = d.toISOString().slice(0, 10);
+      const semana = d.getUTCDay();
+      const util = semana >= 1 && semana <= 5 && !feriadosSet.has(iso);
+      const tipo = !util || semana === 3 ? "H7_22" : "H7_19";
+
+      const plantao = await db.shift.create({
+        data: {
+          date: d,
+          kind: tipo,
+          siteId: locais["Centro Cirúrgico"],
+          slots: 2,
+          status,
+          publishedAt: status === "PUBLISHED" ? new Date() : null,
+        },
+      });
+      const candidatos = livres(d);
+      for (let n = 0; n < 2 && candidatos.length > 0; n++) {
+        const r = candidatos[rodada++ % candidatos.length];
+        if (n === 1 && candidatos.length === 1) break;
+        const atribuicao = await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId } });
+        for (const f of folgasPlanejadas({ regras, ano: r.year, data: iso, tipo, feriados: feriadosSet })) {
+          const df = dia(f);
+          if (!ocupado(r.userId, df)) {
+            await db.leaveRequest.create({
+              data: {
+                residentId: r.userId,
+                startDate: df,
+                endDate: df,
+                origin: "PLANNED",
+                status: "APPROVED",
+                leaveType: "Folga planejada",
+                shiftAssignmentId: atribuicao.id,
+              },
+            });
+          }
+        }
+      }
+
+      // Escalas diárias em dias úteis (dois dias sem cobertura no ambulatório, para exibir o alerta).
+      if (util) {
+        const faltaAmbulatorio = iso === "2026-12-21" || iso === "2026-12-22";
+        const disponiveis = livres(d);
+        const doDia = [
+          { nome: "Endoscopia", residente: disponiveis[(rodada + 1) % Math.max(disponiveis.length, 1)] },
+          ...(faltaAmbulatorio ? [] : [{ nome: "Ambulatório", residente: disponiveis[(rodada + 2) % Math.max(disponiveis.length, 1)] }]),
+        ];
+        for (const item of doDia) {
+          if (!item.residente) continue;
+          await db.dailyAssignment.upsert({
+            where: { date_siteId_residentId: { date: d, siteId: locais[item.nome], residentId: item.residente.userId } },
+            create: { date: d, siteId: locais[item.nome], residentId: item.residente.userId, status },
+            update: {},
+          });
+        }
+      }
+    }
+  }
+}
 
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
@@ -107,6 +222,8 @@ async function main() {
       skipDuplicates: true,
     });
   }
+
+  await semearEscalas();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).
