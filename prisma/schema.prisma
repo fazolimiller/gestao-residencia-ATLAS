@@ -199,6 +199,8 @@ enum PublicationStatus {
 enum LeaveOrigin {
   PLANNED
   REQUESTED
+  // Folga registrada diretamente pela coordenação.
+  MANUAL
 }
 
 enum LeaveStatus {

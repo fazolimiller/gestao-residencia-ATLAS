@@ -294,7 +294,7 @@ async function VisaoCoordenacao({ hoje }: { hoje: Date }) {
         </Cartao>
       </div>
       <p className="mt-4 text-xs text-ink-muted">
-        As folgas aprovadas aparecem na Escala do mês, na coluna &quot;De folga&quot;, e geram alerta se houver plantão no período. Hoje é {formatarDiaCalendario(hoje)}.
+        As folgas aprovadas aparecem na Escala do mês, na coluna &quot;Folga&quot; (onde a coordenação também pode adicionar), e geram alerta se houver plantão no período. Hoje é {formatarDiaCalendario(hoje)}.
       </p>
     </>
   );

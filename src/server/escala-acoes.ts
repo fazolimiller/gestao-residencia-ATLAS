@@ -6,7 +6,7 @@ import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
-import { nomeDoMes } from "@/lib/escala/descricao";
+import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
 import { idsPorPerfil, notificar } from "@/lib/notificacoes";
 import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } from "@/lib/escala/regras";
 import {
@@ -274,6 +274,8 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   const todos = diasEntre(v.inicio, fim);
   if (todos.length > 93) return { erro: "O período pode ter no máximo 93 dias." };
 
+  if (v.coluna === "FOLGA") return registrarFolga(ator.id, v.residente, v.inicio, fim);
+
   const validado = await validarColunaEResidente(v.coluna, v.residente);
   if ("erro" in validado) return { erro: validado.erro };
 
@@ -302,6 +304,92 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   if (repetidos) partes.push(`${repetidos} já estava(m) escalado(s)`);
   if (folgasPuladas) partes.push(`${folgasPuladas} folga(s) planejada(s) em férias não criada(s)`);
   return { ok: `${partes.join("; ")}.` };
+}
+
+/** Registra uma folga (um dia ou um período) definida pela coordenação, já aprovada. */
+async function registrarFolga(atorId: string, residenteId: string, inicio: string, fim: string): Promise<EstadoEscala> {
+  const residente = await db.residentProfile.findUnique({
+    where: { userId: residenteId },
+    select: { user: { select: { active: true } } },
+  });
+  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." };
+
+  const sobreposta = await db.leaveRequest.count({
+    where: {
+      residentId: residenteId,
+      status: "APPROVED",
+      startDate: { lte: paraDate(fim) },
+      endDate: { gte: paraDate(inicio) },
+    },
+  });
+  if (sobreposta > 0) return { erro: "Este residente já está de folga em parte deste período." };
+
+  const criada = await db.leaveRequest.create({
+    data: {
+      residentId: residenteId,
+      startDate: paraDate(inicio),
+      endDate: paraDate(fim),
+      origin: "MANUAL",
+      status: "APPROVED",
+      leaveType: "Folga (definida pela coordenação)",
+      decidedById: atorId,
+      decidedAt: new Date(),
+    },
+    select: { id: true },
+  });
+  const periodo = fim === inicio ? dataCurta(inicio) : `${dataCurta(inicio)} a ${dataCurta(fim)}`;
+  await notificar([residenteId], {
+    tipo: "LEAVE_DECIDED",
+    mensagem: `A coordenação registrou uma folga para você em ${periodo}.`,
+    link: "/escalas/folgas",
+  });
+  await registrarAuditoria({
+    atorId,
+    acao: "folga.registrada",
+    entidade: "leave_request",
+    entidadeId: criada.id,
+    resumo: { inicio, fim },
+  });
+  revalidarEscalas();
+  return { ok: "Folga registrada." };
+}
+
+/** Adiciona uma folga de um dia na célula da tabela. */
+export async function adicionarFolga(data: string, residenteId: string): Promise<EstadoEscala> {
+  const ator = await exigirPermissao("escala.gerenciar");
+  if (paraDiaCalendario(data) === null) return { erro: "Data inválida." };
+  if (!residenteId) return { erro: "Escolha o residente." };
+  return registrarFolga(ator.id, residenteId, data, data);
+}
+
+/**
+ * Remove uma folga. Folga planejada ou definida pela coordenação é apagada;
+ * pedido aprovado do residente fica como cancelado, para manter o histórico, e ele é avisado.
+ */
+export async function removerFolga(id: string): Promise<EstadoEscala> {
+  const ator = await exigirPermissao("escala.gerenciar");
+  idTexto.parse(id);
+  const folga = await db.leaveRequest.findUnique({
+    where: { id },
+    select: { id: true, origin: true, status: true, residentId: true, startDate: true, endDate: true },
+  });
+  if (!folga || folga.status !== "APPROVED") return { erro: "Folga não encontrada." };
+
+  if (folga.origin === "REQUESTED") {
+    await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });
+    const ini = diaIso(folga.startDate);
+    const fim = diaIso(folga.endDate);
+    await notificar([folga.residentId], {
+      tipo: "LEAVE_DECIDED",
+      mensagem: `A coordenação cancelou a sua folga de ${fim === ini ? dataCurta(ini) : `${dataCurta(ini)} a ${dataCurta(fim)}`}.`,
+      link: "/escalas/folgas",
+    });
+  } else {
+    await db.leaveRequest.delete({ where: { id } });
+  }
+  await registrarAuditoria({ atorId: ator.id, acao: "folga.removida", entidade: "leave_request", entidadeId: id });
+  revalidarEscalas();
+  return { ok: "Folga removida." };
 }
 
 /** Remove um residente de um plantão; se o plantão ficar vazio, ele some. Folgas planejadas saem junto. */

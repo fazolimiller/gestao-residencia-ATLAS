@@ -2,14 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { Plus, TriangleAlert, X } from "lucide-react";
-import { escalarNaCelula, removerAtribuicao, removerDiaria } from "@/server/escala-acoes";
+import { adicionarFolga, escalarNaCelula, removerAtribuicao, removerDiaria, removerFolga } from "@/server/escala-acoes";
 
 export type ItemCelula = {
   id: string;
-  tipo: "diaria" | "plantao";
+  tipo: "diaria" | "plantao" | "folga";
   nome: string;
   rascunho: boolean;
   alerta: boolean;
+  /** Texto pequeno ao lado do nome (ex.: "planejada", "até 23/12"). */
+  detalhe?: string;
 };
 
 type Residente = { id: string; nome: string; ano: string };
@@ -41,14 +43,19 @@ export function CelulaEscala({
 
   function remover(item: ItemCelula) {
     iniciar(async () => {
-      const r = item.tipo === "diaria" ? await removerDiaria(item.id) : await removerAtribuicao(item.id);
+      const r =
+        item.tipo === "diaria"
+          ? await removerDiaria(item.id)
+          : item.tipo === "folga"
+            ? await removerFolga(item.id)
+            : await removerAtribuicao(item.id);
       setMensagem(r.erro ?? null);
     });
   }
 
   function adicionar() {
     iniciar(async () => {
-      const r = await escalarNaCelula(coluna, data, escolhido);
+      const r = coluna === "FOLGA" ? await adicionarFolga(data, escolhido) : await escalarNaCelula(coluna, data, escolhido);
       // Mostra o erro, ou o aviso de folga planejada que não foi criada (caiu em férias).
       setMensagem(r.erro ?? (r.ok?.includes("folga") ? r.ok : null));
       if (!r.erro) {
@@ -70,6 +77,7 @@ export function CelulaEscala({
               <span className="truncate" title={item.rascunho ? `${item.nome} (rascunho)` : item.nome}>
                 {item.nome}
               </span>
+              {item.detalhe && <span className="shrink-0 text-[10px] text-ink-muted">{item.detalhe}</span>}
             </span>
             {editavel && (
               <button

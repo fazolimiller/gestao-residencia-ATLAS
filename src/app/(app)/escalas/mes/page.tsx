@@ -130,7 +130,19 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     return folgasDb
       .filter((f) => diaIso(f.startDate) <= d && diaIso(f.endDate) >= d)
       .filter((f) => !filtroResidente || f.residentId === filtroResidente)
-      .map((f) => ({ id: f.id, nome: f.resident.user.name, planejada: f.origin === "PLANNED" }));
+      .map((f) => ({
+        id: f.id,
+        tipo: "folga" as const,
+        nome: f.resident.user.name,
+        rascunho: false,
+        alerta: false,
+        detalhe:
+          f.origin === "PLANNED"
+            ? "planejada"
+            : diaIso(f.endDate) !== diaIso(f.startDate)
+              ? `até ${dataCurta(diaIso(f.endDate)).slice(0, 5)}`
+              : undefined,
+      }));
   }
 
   const rascunhos =
@@ -180,7 +192,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
             <strong className="text-navy">Como escalar:</strong> em cada dia, clique em <strong>Adicionar</strong> (ou{" "}
             <strong>Mais um</strong>) na coluna desejada, escolha o residente e confirme. Dá para colocar quantos residentes
             forem necessários em cada célula. Em dia útil valem Endoscopia, Ambulatório e Noturno; em fim de semana e
-            feriado, Diurno e Noturno. Itens em <em>itálico</em> são rascunho (só a coordenação vê) até você clicar em
+            feriado, Diurno e Noturno. A coluna Folga mostra quem está de folga e também aceita adicionar ou remover. Itens em <em>itálico</em> são rascunho (só a coordenação vê) até você clicar em
             &quot;Publicar escala do mês&quot;.
           </p>
           <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />
@@ -193,7 +205,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           <thead className="border-b border-line text-ink-secondary">
             <tr>
               <th scope="col" className="w-24 px-3 py-2.5 font-medium">Dia</th>
-              <th scope="col" className="w-40 px-3 py-2.5 font-medium">De folga</th>
+              <th scope="col" className="w-44 px-3 py-2.5 font-medium">Folga</th>
               {colunas.map((c) => (
                 <th key={c.id} scope="col" className="px-3 py-2.5 font-medium">{c.rotulo}</th>
               ))}
@@ -213,18 +225,14 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                     {feriado && <div className="text-[11px] font-normal text-danger">{feriado}</div>}
                   </th>
                   <td className="px-3 py-2">
-                    {folgasDoDia(d).length === 0 ? (
-                      <span className="text-ink-muted" aria-label="Ninguém de folga">—</span>
-                    ) : (
-                      <ul className="flex flex-col gap-1">
-                        {folgasDoDia(d).map((f) => (
-                          <li key={f.id} className="truncate text-success" title={`${f.nome} — ${f.planejada ? "folga planejada" : "folga aprovada"}`}>
-                            {f.nome}
-                            <span className="ml-1 text-[10px] text-ink-muted">{f.planejada ? "planejada" : "aprovada"}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <CelulaEscala
+                      coluna="FOLGA"
+                      rotuloColuna="Folga"
+                      data={d}
+                      itens={folgasDoDia(d)}
+                      residentes={residentesLista}
+                      editavel={coordenacao}
+                    />
                   </td>
                   {colunas.map((c) => {
                     const aplicavel = colunaAplicavel(c.tipo, d, feriadosSet);
@@ -260,7 +268,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         <div className="mt-6 grid gap-6 xl:grid-cols-2">
           <Cartao titulo="Escalar o mesmo residente em vários dias">
             <FormularioPeriodoEscala
-              colunas={colunas.map((c) => ({ id: c.id, rotulo: c.rotulo }))}
+              colunas={[...colunas.map((c) => ({ id: c.id, rotulo: c.rotulo })), { id: "FOLGA", rotulo: "Folga" }]}
               residentes={residentesLista}
               dataInicial={inicio}
             />
