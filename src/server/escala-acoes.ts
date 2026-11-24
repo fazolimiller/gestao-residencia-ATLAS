@@ -7,7 +7,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import { nomeDoMes } from "@/lib/escala/descricao";
-import { colunaAplicavel, diasEntre, diaDaSemanaNumero, lerColuna, somarDias } from "@/lib/escala/regras";
+import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } from "@/lib/escala/regras";
 import {
   diaIso,
   gerarFolgasPlanejadas,
@@ -15,7 +15,7 @@ import {
   paraDate,
 } from "@/lib/escala/servico";
 
-export type EstadoEscala = { erro?: string; ok?: string };
+export type EstadoEscala = { erro?: string; ok?: string; aviso?: string };
 
 function revalidarEscalas() {
   revalidatePath("/escalas", "layout");
@@ -31,67 +31,89 @@ const idTexto = z.string().min(1);
 
 const esquemaPeriodo = z
   .object({
-    residente: idTexto.catch(""),
+    id: z.string().min(1).optional(),
+    residenteId: z.string().min(1, "Escolha o residente."),
     tipo: z.enum(["STAGE", "VACATION"], { error: "Escolha estágio ou férias." }),
-    servico: z.string().optional(),
+    servicoId: z.string().optional(),
     inicio: dia,
     fim: z.string().optional(),
   })
   .superRefine((v, ctx) => {
-    if (!v.residente) ctx.addIssue({ code: "custom", path: ["residente"], message: "Escolha o residente." });
-    if (v.tipo === "STAGE" && !v.servico) {
-      ctx.addIssue({ code: "custom", path: ["servico"], message: "Escolha o serviço do estágio." });
+    if (v.tipo === "STAGE" && !v.servicoId) {
+      ctx.addIssue({ code: "custom", path: ["servicoId"], message: "Escolha o serviço do estágio." });
     }
     if (v.fim && paraDiaCalendario(v.fim) === null) {
       ctx.addIssue({ code: "custom", path: ["fim"], message: "Informe uma data final válida." });
     }
   });
 
-export async function criarPeriodo(_: EstadoEscala, dados: FormData): Promise<EstadoEscala> {
+export type DadosPeriodo = z.input<typeof esquemaPeriodo>;
+
+/**
+ * Cria (sem `id`) ou altera (com `id`) um estágio ou férias. Sem data final, dura 30 dias.
+ * Períodos que se cruzam não bloqueiam: voltam como `aviso` para a coordenação conferir.
+ */
+export async function salvarPeriodo(dados: DadosPeriodo): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
-  const lido = esquemaPeriodo.safeParse({
-    residente: dados.get("residente"),
-    tipo: dados.get("tipo"),
-    servico: (dados.get("servico") as string) || undefined,
-    inicio: dados.get("inicio"),
-    fim: (dados.get("fim") as string) || undefined,
-  });
+  const lido = esquemaPeriodo.safeParse(dados);
   if (!lido.success) return { erro: lido.error.issues[0].message };
   const v = lido.data;
 
-  // Estágios e férias duram 30 dias, salvo data final informada.
-  const fim = v.fim ?? somarDias(v.inicio, 29);
+  const fim = v.fim || fimPadrao(v.inicio);
   if (fim < v.inicio) return { erro: "A data final não pode ser anterior à inicial." };
 
-  const residente = await db.residentProfile.findUnique({ where: { userId: v.residente }, select: { userId: true } });
+  const residente = await db.residentProfile.findUnique({ where: { userId: v.residenteId }, select: { userId: true } });
   if (!residente) return { erro: "Residente não encontrado." };
 
   if (v.tipo === "STAGE") {
     const servico = await db.site.findFirst({
-      where: { id: v.servico, active: true, uses: { has: "ROTATION" } },
+      where: { id: v.servicoId, active: true, uses: { has: "ROTATION" } },
       select: { id: true },
     });
     if (!servico) return { erro: "Serviço inválido para estágio." };
   }
 
-  const criado = await db.rotation.create({
-    data: {
-      residentId: v.residente,
-      type: v.tipo,
-      siteId: v.tipo === "STAGE" ? v.servico : null,
-      startDate: paraDate(v.inicio),
-      endDate: paraDate(fim),
-    },
-  });
+  const campos = {
+    residentId: v.residenteId,
+    type: v.tipo,
+    siteId: v.tipo === "STAGE" ? v.servicoId : null,
+    startDate: paraDate(v.inicio),
+    endDate: paraDate(fim),
+  };
+
+  let periodoId: string;
+  if (v.id) {
+    try {
+      await db.rotation.update({ where: { id: v.id }, data: campos });
+    } catch {
+      return { erro: "Período não encontrado." };
+    }
+    periodoId = v.id;
+  } else {
+    periodoId = (await db.rotation.create({ data: campos, select: { id: true } })).id;
+  }
+
   await registrarAuditoria({
     atorId: ator.id,
-    acao: "rodizio.criado",
+    acao: v.id ? "rodizio.editado" : "rodizio.criado",
     entidade: "rotation",
-    entidadeId: criado.id,
+    entidadeId: periodoId,
     resumo: { tipo: v.tipo, inicio: v.inicio, fim },
   });
+
+  const cruzando = await db.rotation.count({
+    where: {
+      residentId: v.residenteId,
+      id: { not: periodoId },
+      startDate: { lte: paraDate(fim) },
+      endDate: { gte: paraDate(v.inicio) },
+    },
+  });
   revalidarEscalas();
-  return { ok: "Período cadastrado." };
+  return {
+    ok: v.id ? "Período atualizado." : "Período cadastrado.",
+    aviso: cruzando > 0 ? "Atenção: este período se sobrepõe a outro estágio ou férias do mesmo residente." : undefined,
+  };
 }
 
 export async function excluirPeriodo(id: string): Promise<EstadoEscala> {

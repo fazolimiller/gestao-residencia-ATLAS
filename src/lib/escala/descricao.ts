@@ -3,14 +3,12 @@ import type { Alerta, CodigoAlerta, Dia, TipoPlantao } from "@/lib/escala/regras
 export const ROTULO_TIPO_PLANTAO: Record<TipoPlantao, string> = {
   DAY: "Diurno (7h às 19h)",
   NIGHT: "Noturno (19h às 22h)",
-  STANDBY: "Sobreaviso",
 };
 
 /** Rótulo curto para as células do calendário. */
 export const ROTULO_CURTO_PLANTAO: Record<TipoPlantao, string> = {
   DAY: "7-19h",
   NIGHT: "19-22h",
-  STANDBY: "Sobreaviso",
 };
 
 export const ROTULO_ALERTA: Record<CodigoAlerta, string> = {

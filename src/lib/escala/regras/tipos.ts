@@ -5,7 +5,7 @@ export type Dia = string;
  * O 7h às 19h em dia útil é a rotina e não entra como plantão.
  * DAY (7h às 19h) só existe em sábado, domingo e feriado; NIGHT é o plantão de 19h às 22h.
  */
-export type TipoPlantao = "DAY" | "NIGHT" | "STANDBY";
+export type TipoPlantao = "DAY" | "NIGHT";
 
 export type AnoResidencia = "ME1" | "ME2" | "ME3";
 

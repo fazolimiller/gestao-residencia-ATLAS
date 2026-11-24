@@ -11,12 +11,7 @@ import type {
 
 /**
  * Alertas de conflito de escala. Nenhum bloqueia a gravação: servem para a coordenação revisar.
- * Sobreaviso (STANDBY) nunca gera conflito.
  */
-
-function ehPlantaoPresencial(p: PlantaoAtribuido) {
-  return p.tipo !== "STANDBY";
-}
 
 /**
  * Mesmo residente em dois plantões do mesmo tipo no mesmo dia (mesmo horário).
@@ -24,7 +19,7 @@ function ehPlantaoPresencial(p: PlantaoAtribuido) {
  */
 export function plantoesSobrepostos(atribuicoes: PlantaoAtribuido[]): Alerta[] {
   const porChave = new Map<string, PlantaoAtribuido[]>();
-  for (const a of atribuicoes.filter(ehPlantaoPresencial)) {
+  for (const a of atribuicoes) {
     const chave = `${a.residenteId}|${a.data}|${a.tipo}`;
     porChave.set(chave, [...(porChave.get(chave) ?? []), a]);
   }
@@ -57,7 +52,7 @@ export function diurnoEmDiaUtil(
 /** Plantão presencial em dia de folga (aprovada ou planejada) do residente. */
 export function plantoesEmFolga(atribuicoes: PlantaoAtribuido[], folgas: Folga[]): Alerta[] {
   const alertas: Alerta[] = [];
-  for (const a of atribuicoes.filter(ehPlantaoPresencial)) {
+  for (const a of atribuicoes) {
     const folga = folgas.find(
       (f) =>
         f.residenteId === a.residenteId &&
@@ -79,7 +74,7 @@ export function plantoesEmFolga(atribuicoes: PlantaoAtribuido[], folgas: Folga[]
 /** Plantão presencial durante as férias do residente. */
 export function plantoesEmFerias(atribuicoes: PlantaoAtribuido[], periodos: Periodo[]): Alerta[] {
   const alertas: Alerta[] = [];
-  for (const a of atribuicoes.filter(ehPlantaoPresencial)) {
+  for (const a of atribuicoes) {
     const ferias = periodos.find(
       (p) => p.tipo === "FERIAS" && p.residenteId === a.residenteId && dentroDoPeriodo(a.data, p),
     );
@@ -101,7 +96,7 @@ export function externoEmPlantaoInterno(
   periodos: Periodo[],
 ): Alerta[] {
   const alertas: Alerta[] = [];
-  for (const a of atribuicoes.filter((x) => ehPlantaoPresencial(x) && x.localInterno)) {
+  for (const a of atribuicoes.filter((x) => x.localInterno)) {
     const estagio = periodos.find(
       (p) =>
         p.tipo === "ESTAGIO" &&

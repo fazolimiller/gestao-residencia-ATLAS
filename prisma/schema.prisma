@@ -188,7 +188,6 @@ enum RotationType {
 enum ShiftKind {
   DAY
   NIGHT
-  STANDBY
 }
 
 enum PublicationStatus {

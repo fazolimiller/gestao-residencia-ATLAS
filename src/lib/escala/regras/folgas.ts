@@ -14,8 +14,6 @@ export function folgasPlanejadas(args: {
   feriados: ReadonlySet<Dia>;
 }): Dia[] {
   const { regras, ano, data, tipo, feriados } = args;
-  if (tipo === "STANDBY") return [];
-
   const semana = diaDaSemanaNumero(data);
   const aplicaveis = new Set<RegraFolga["tipoDia"]>();
   if (semana === 6) aplicaveis.add("SATURDAY");

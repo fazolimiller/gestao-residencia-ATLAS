@@ -24,7 +24,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - **Coordenação / COREME:** quem gerencia a residência.
 - **Estágio (rodízio):** período em que o residente fica em um serviço. Pode ser **interno** (no hospital da residência) ou **externo** (em outra instituição conveniada).
 - **Rotina:** todos trabalham 7h às 19h em dia útil (exceto estágios e folgas). A rotina NÃO é plantão e não entra no calendário de plantões.
-- **Plantão:** turno com data, horário e local. Tipos: **noturno (19h às 22h)**, **diurno (7h às 19h), somente em sábado, domingo e feriado**, e **sobreaviso** (disponibilidade fora do local, só para transplante). Diurno cadastrado em dia útil gera alerta.
+- **Plantão:** turno com data, horário e local. Tipos: **noturno (19h às 22h)**, **diurno (7h às 19h), somente em sábado, domingo e feriado**. Diurno cadastrado em dia útil gera alerta. O transplante é um **estágio** (não há sobreaviso na escala).
 - **Folga / pedido de folga:** existem folgas já planejadas, ligadas aos plantões (noturno, fim de semana, feriado) por regras editáveis pela coordenação (ex.: ME1 que trabalha no sábado folga na segunda) - elas podem ser trocadas, mediante a aprovação solicitação de ausência, com fluxo de aprovação.
 - **Escala de feriado:** distribuição dos plantões em feriados.
 

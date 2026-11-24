@@ -31,10 +31,9 @@ describe("folgasPlanejadas", () => {
     ]);
   });
 
-  it("não gera folga sem regra para o ano, em dia útil comum ou em sobreaviso", () => {
+  it("não gera folga sem regra para o ano, em dia útil comum", () => {
     expect(folgasPlanejadas({ regras: REGRAS, ano: "ME3", data: "2026-12-05", tipo: "DAY", feriados: SEM_FERIADOS })).toEqual([]);
     expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-02", tipo: "DAY", feriados: SEM_FERIADOS })).toEqual([]);
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-05", tipo: "STANDBY", feriados: SEM_FERIADOS })).toEqual([]);
   });
 
   it("ignora regras desativadas e usa feriados cadastrados", () => {

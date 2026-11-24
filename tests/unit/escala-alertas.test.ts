@@ -63,14 +63,6 @@ describe("plantoesSobrepostos", () => {
     ).toEqual([]);
   });
 
-  it("sobreaviso não gera conflito", () => {
-    expect(
-      plantoesSobrepostos([
-        plantao({ atribuicaoId: "a1" }),
-        plantao({ atribuicaoId: "a2", tipo: "STANDBY" }),
-      ]),
-    ).toEqual([]);
-  });
 });
 
 describe("diurnoEmDiaUtil", () => {
@@ -85,12 +77,8 @@ describe("diurnoEmDiaUtil", () => {
     expect(diurnoEmDiaUtil([{ id: "s2", data: "2026-12-08", tipo: "DAY" }], new Set(["2026-12-08"]))).toEqual([]);
   });
 
-  it("não avisa para noturno nem sobreaviso em dia útil", () => {
-    const plantoes = [
-      { id: "n", data: "2026-12-07", tipo: "NIGHT" as const },
-      { id: "s", data: "2026-12-07", tipo: "STANDBY" as const },
-    ];
-    expect(diurnoEmDiaUtil(plantoes, new Set())).toEqual([]);
+  it("não avisa para noturno em dia útil", () => {
+    expect(diurnoEmDiaUtil([{ id: "n", data: "2026-12-07", tipo: "NIGHT" }], new Set())).toEqual([]);
   });
 });
 
@@ -108,9 +96,6 @@ describe("plantoesEmFolga", () => {
     expect(plantoesEmFolga([plantao({ atribuicaoId: "a1" })], [{ ...folga, atribuicaoOrigemId: "a1" }])).toEqual([]);
   });
 
-  it("sobreaviso em dia de folga não gera alerta", () => {
-    expect(plantoesEmFolga([plantao({ atribuicaoId: "a1", tipo: "STANDBY" })], [folga])).toEqual([]);
-  });
 });
 
 describe("plantoesEmFerias", () => {
@@ -140,9 +125,6 @@ describe("externoEmPlantaoInterno", () => {
     expect(externoEmPlantaoInterno([plantao({ atribuicaoId: "a1", data: "2027-01-10" })], [externo])).toEqual([]);
   });
 
-  it("sobreaviso não gera conflito", () => {
-    expect(externoEmPlantaoInterno([plantao({ atribuicaoId: "a1", tipo: "STANDBY" })], [externo])).toEqual([]);
-  });
 });
 
 describe("estagiosSobrepostos", () => {

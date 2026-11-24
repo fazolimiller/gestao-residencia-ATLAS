@@ -17,10 +17,9 @@ describe("colunaAplicavel", () => {
     expect(colunaAplicavel("DAY", "2026-12-08", FERIADOS)).toBe(true);
   });
 
-  it("noturno e sobreaviso valem todos os dias", () => {
+  it("noturno vale todos os dias", () => {
     for (const dia of ["2026-12-05", "2026-12-07", "2026-12-08"]) {
       expect(colunaAplicavel("NIGHT", dia, FERIADOS)).toBe(true);
-      expect(colunaAplicavel("STANDBY", dia, FERIADOS)).toBe(true);
     }
   });
 });

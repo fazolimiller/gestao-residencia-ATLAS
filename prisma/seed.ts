@@ -113,11 +113,9 @@ async function semearEscalas() {
       const semana = d.getUTCDay();
       const util = semana >= 1 && semana <= 5 && !feriadosSet.has(iso);
       // O 7h às 19h em dia útil é rotina e não vira plantão. Fim de semana e feriado têm diurno e noturno.
-      // O sobreaviso de transplante aparece em alguns dias, só para demonstração.
-      const tiposDoDia: { tipo: "DAY" | "NIGHT" | "STANDBY"; vagas: number }[] = [
+      const tiposDoDia: { tipo: "DAY" | "NIGHT"; vagas: number }[] = [
         ...(util ? [] : [{ tipo: "DAY" as const, vagas: 2 }]),
         { tipo: "NIGHT", vagas: 1 },
-        ...(d.getUTCDate() % 9 === 0 ? [{ tipo: "STANDBY" as const, vagas: 1 }] : []),
       ];
 
       for (const { tipo, vagas } of tiposDoDia) {
@@ -202,6 +200,7 @@ async function main() {
   const servicos = [
     { name: "Intensiva", kind: "INTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
     { name: "UTI Neonatal", kind: "INTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
+    { name: "Transplante", kind: "INTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
     { name: "Optativo", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
     { name: "Trauma", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
     { name: "Obstetrícia", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },

@@ -23,7 +23,7 @@ type Coluna = {
   tipo: TipoColuna;
   rotulo: string;
   /** Para plantões: tipo no banco. Para locais: id do local. */
-  plantao?: "DAY" | "NIGHT" | "STANDBY";
+  plantao?: "DAY" | "NIGHT";
   localId?: string;
 };
 
@@ -76,7 +76,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     ...locais.map((l) => ({ id: `LOCAL:${l.id}`, tipo: "LOCAL" as const, rotulo: l.name, localId: l.id })),
     { id: "DAY", tipo: "DAY", rotulo: "Diurno 7h–19h", plantao: "DAY" },
     { id: "NIGHT", tipo: "NIGHT", rotulo: "Noturno 19h–22h", plantao: "NIGHT" },
-    { id: "STANDBY", tipo: "STANDBY", rotulo: "Sobreaviso (transplante)", plantao: "STANDBY" },
   ];
 
   const feriados = new Map(feriadosDb.map((f) => [diaIso(f.date), f.name]));
@@ -129,7 +128,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         titulo="Escala do mês"
         descricao={
           coordenacao
-            ? "Quem está em cada lugar em cada dia: escalas diárias, plantões diurnos, noturnos e sobreaviso."
+            ? "Quem está em cada lugar em cada dia: escalas diárias e plantões diurnos e noturnos."
             : "Escala publicada do mês."
         }
       />
@@ -155,8 +154,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
             <strong className="text-navy">Como escalar:</strong> em cada dia, clique em <strong>Adicionar</strong> (ou{" "}
             <strong>Mais um</strong>) na coluna desejada, escolha o residente e confirme. Dá para colocar quantos residentes
-            forem necessários em cada célula. Em dia útil valem Endoscopia, Ambulatório, Noturno e Sobreaviso; em fim de semana e
-            feriado, Diurno, Noturno e Sobreaviso. Itens em <em>itálico</em> são rascunho (só a coordenação vê) até você clicar em
+            forem necessários em cada célula. Em dia útil valem Endoscopia, Ambulatório e Noturno; em fim de semana e
+            feriado, Diurno e Noturno. Itens em <em>itálico</em> são rascunho (só a coordenação vê) até você clicar em
             &quot;Publicar escala do mês&quot;.
           </p>
           <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />
