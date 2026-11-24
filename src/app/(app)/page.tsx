@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
+import { filtroDeAvisosVisiveis } from "@/lib/avisos-servidor";
 import { db } from "@/lib/db";
 import { formatarDiaCalendario } from "@/lib/datas";
 import { ROTULO_TIPO_PLANTAO } from "@/lib/escala/descricao";
@@ -12,7 +13,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const usuario = await exigirUsuario();
   const hoje = paraDate(new Date().toISOString().slice(0, 10));
 
-  const [plantoes, estagioAtual, pedidosPendentes] = await Promise.all([
+  const filtroAvisos = await filtroDeAvisosVisiveis(usuario);
+  const [plantoes, estagioAtual, pedidosPendentes, avisosNaoLidos] = await Promise.all([
     db.shiftAssignment.findMany({
       where: { residentId: usuario.id, status: "PUBLISHED", shift: { date: { gte: hoje } } },
       orderBy: { shift: { date: "asc" } },
@@ -27,6 +29,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     podeFazer(usuario.perfil, "folga.decidir")
       ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
       : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
+    // A coordenação gerencia os avisos (não conta como "não lido").
+    podeFazer(usuario.perfil, "aviso.publicar")
+      ? Promise.resolve(0)
+      : db.announcement.count({ where: { AND: [filtroAvisos, { reads: { none: { userId: usuario.id } } }] } }),
   ]);
 
   return (
@@ -72,7 +78,13 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           )}
         </Cartao>
         <Cartao titulo="Avisos não lidos">
-          Você não tem avisos novos.
+          {avisosNaoLidos === 0 ? (
+            "Você não tem avisos novos."
+          ) : (
+            <Link href="/avisos" className="font-medium text-petrol underline-offset-2 hover:underline">
+              {avisosNaoLidos} aviso{avisosNaoLidos > 1 ? "s" : ""} para ler
+            </Link>
+          )}
         </Cartao>
       </div>
     </>

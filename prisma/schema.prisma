@@ -32,12 +32,14 @@ model User {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  sessions        Session[]
-  accounts        Account[]
-  residentProfile ResidentProfile?
-  staffProfile    StaffProfile?
-  termAcceptances TermAcceptance[]
-  notifications   Notification[]
+  sessions          Session[]
+  accounts          Account[]
+  residentProfile   ResidentProfile?
+  staffProfile      StaffProfile?
+  termAcceptances   TermAcceptance[]
+  notifications     Notification[]
+  announcements     Announcement[]
+  announcementReads AnnouncementRead[]
 
   @@map("user")
 }
@@ -352,4 +354,50 @@ model Notification {
   @@index([userId, readAt])
   @@index([userId, createdAt])
   @@map("notification")
+}
+
+// ---------------------------------------------------------------------------
+// Avisos internos
+// ---------------------------------------------------------------------------
+
+enum AnnouncementAudience {
+  ALL
+  YEAR
+  ROLE
+}
+
+model Announcement {
+  id          String               @id @default(cuid())
+  title       String
+  body        String
+  // Geral, Prova, Obrigação ou Evento.
+  category    String               @default("Geral")
+  // Data de uma prova ou evento, quando houver.
+  eventDate   DateTime?            @db.Date
+  authorId    String
+  author      User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  audience    AnnouncementAudience @default(ALL)
+  targetYear  ResidentYear?
+  targetRole  Role?
+  pinned      Boolean              @default(false)
+  publishedAt DateTime             @default(now())
+  // Vale até o fim deste dia; depois some da lista dos leitores.
+  expiresAt   DateTime?            @db.Date
+
+  reads AnnouncementRead[]
+
+  @@index([publishedAt])
+  @@map("announcement")
+}
+
+model AnnouncementRead {
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt         DateTime     @default(now())
+
+  @@id([announcementId, userId])
+  @@index([userId])
+  @@map("announcement_read")
 }

@@ -194,6 +194,43 @@ async function semearPedidos() {
   }
 }
 
+/** Avisos de demonstração (fictícios). */
+async function semearAvisos() {
+  if ((await db.announcement.count()) > 0) return;
+  const autor = await db.user.findFirst({ where: { role: "COORDINATOR", email: "coordenacao@atlas.test" }, select: { id: true } });
+  if (!autor) return;
+  await db.announcement.createMany({
+    data: [
+      {
+        title: "Reunião geral da residência",
+        body: "Reunião com toda a equipe para alinhar a escala de dezembro e os feriados.\nPresença de todos os residentes e preceptores.",
+        category: "Evento",
+        eventDate: dia("2026-12-02"),
+        authorId: autor.id,
+        audience: "ALL",
+        pinned: true,
+      },
+      {
+        title: "Prova teórica do primeiro ano",
+        body: "A prova teórica dos residentes do primeiro ano acontece na data indicada. Chegar 15 minutos antes.",
+        category: "Prova",
+        eventDate: dia("2026-12-12"),
+        authorId: autor.id,
+        audience: "YEAR",
+        targetYear: "ME1",
+      },
+      {
+        title: "Entrega do relatório de estágio",
+        body: "Lembrete: o relatório do estágio do mês deve ser entregue à coordenação até o fim do estágio.",
+        category: "Obrigação",
+        authorId: autor.id,
+        audience: "ROLE",
+        targetRole: "RESIDENT",
+      },
+    ],
+  });
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -251,6 +288,7 @@ async function main() {
 
   await semearEscalas();
   await semearPedidos();
+  await semearAvisos();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).
