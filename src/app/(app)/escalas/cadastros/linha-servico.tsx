@@ -2,7 +2,8 @@
 
 import { useFormulario } from "@/lib/use-formulario";
 import { useState, useTransition } from "react";
-import { alternarServicoAtivo, atualizarServico } from "@/server/cadastros-acoes";
+import { alternarServicoAtivo, atualizarServico, excluirServico } from "@/server/cadastros-acoes";
+import { BotaoAcao } from "@/components/ui/botao-acao";
 import { BotaoPrimario, Erro } from "@/components/ui/campos";
 import { CamposServico, ROTULO_TIPO, ROTULO_USO, type DadosServico } from "./campos-servico";
 
@@ -86,6 +87,14 @@ export function LinhaServico({ servico }: { servico: DadosServico }) {
         >
           {servico.ativo ? "Desativar" : "Reativar"}
         </button>
+        <BotaoAcao
+          acao={excluirServico.bind(null, servico.id!)}
+          rotulo="Excluir"
+          variante="discreto"
+          perigo
+          tituloConfirmacao="Excluir serviço?"
+          confirmacao={`O serviço "${servico.nome}" será apagado permanentemente. Se ele já tiver estágios, plantões ou escalas diárias, a exclusão é recusada e você deve usar Desativar.`}
+        />
       </div>
     </li>
   );

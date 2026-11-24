@@ -110,6 +110,34 @@ export async function alternarServicoAtivo(id: string): Promise<EstadoCadastro> 
   return { ok: atual.active ? "Serviço desativado." : "Serviço reativado." };
 }
 
+/**
+ * Exclui o serviço de forma permanente. Se já houver estágios, plantões ou escalas diárias
+ * nele, a exclusão é recusada (apagaria histórico): nesse caso, use Desativar.
+ */
+export async function excluirServico(id: string): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  z.string().min(1).parse(id);
+
+  const servico = await db.site.findUnique({ where: { id }, select: { id: true } });
+  if (!servico) return { erro: "Serviço não encontrado." };
+
+  const [estagios, plantoes, diarias] = await Promise.all([
+    db.rotation.count({ where: { siteId: id } }),
+    db.shift.count({ where: { siteId: id } }),
+    db.dailyAssignment.count({ where: { siteId: id } }),
+  ]);
+  if (estagios + plantoes + diarias > 0) {
+    return {
+      erro: `Este serviço já tem ${estagios} estágio(s), ${plantoes} plantão(ões) e ${diarias} escala(s) diária(s). Para não perder o histórico, use Desativar.`,
+    };
+  }
+
+  await db.site.delete({ where: { id } });
+  await registrarAuditoria({ atorId: ator.id, acao: "servico.excluido", entidade: "site", entidadeId: id });
+  revalidatePath(CAMINHO);
+  return { ok: "Serviço excluído." };
+}
+
 const esquemaFeriado = z.object({
   data: z.string().refine((d) => paraDiaCalendario(d) !== null, "Informe uma data válida."),
   nome: z.string().trim().min(2, "Informe o nome do feriado.").max(80),
