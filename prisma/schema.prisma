@@ -234,30 +234,32 @@ model Rotation {
 }
 
 model Shift {
-  id          String            @id @default(cuid())
-  date        DateTime          @db.Date
-  kind        ShiftKind
-  siteId      String
-  site        Site              @relation(fields: [siteId], references: [id])
-  slots       Int               @default(1)
-  status      PublicationStatus @default(DRAFT)
-  publishedAt DateTime?
-  createdAt   DateTime          @default(now())
+  id        String    @id @default(cuid())
+  date      DateTime  @db.Date
+  kind      ShiftKind
+  // Local é opcional: os plantões acontecem no hospital da residência e não aparecem por local.
+  siteId    String?
+  site      Site?     @relation(fields: [siteId], references: [id])
+  createdAt DateTime  @default(now())
 
   assignments ShiftAssignment[]
 
+  // Um plantão por dia e tipo; quantos residentes entram nele não tem limite.
+  @@unique([date, kind])
   @@index([date])
   @@map("shift")
 }
 
 model ShiftAssignment {
-  id          String          @id @default(cuid())
+  id          String            @id @default(cuid())
   shiftId     String
-  shift       Shift           @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  shift       Shift             @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   residentId  String
-  resident    ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  resident    ResidentProfile   @relation(fields: [residentId], references: [userId], onDelete: Cascade)
   createdById String?
-  createdAt   DateTime        @default(now())
+  // Cada atribuição tem seu rascunho/publicação; adicionar alguém depois de publicar volta a ser rascunho.
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now())
 
   leaves LeaveRequest[]
 

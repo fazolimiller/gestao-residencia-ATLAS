@@ -113,30 +113,23 @@ async function semearEscalas() {
       const semana = d.getUTCDay();
       const util = semana >= 1 && semana <= 5 && !feriadosSet.has(iso);
       // O 7h às 19h em dia útil é rotina e não vira plantão. Fim de semana e feriado têm diurno e noturno.
-      const tiposDoDia: { tipo: "DAY" | "NIGHT"; vagas: number }[] = util
-        ? [{ tipo: "NIGHT", vagas: 1 }]
-        : [
-            { tipo: "DAY", vagas: 2 },
-            { tipo: "NIGHT", vagas: 1 },
-          ];
+      // O sobreaviso de transplante aparece em alguns dias, só para demonstração.
+      const tiposDoDia: { tipo: "DAY" | "NIGHT" | "STANDBY"; vagas: number }[] = [
+        ...(util ? [] : [{ tipo: "DAY" as const, vagas: 2 }]),
+        { tipo: "NIGHT", vagas: 1 },
+        ...(d.getUTCDate() % 9 === 0 ? [{ tipo: "STANDBY" as const, vagas: 1 }] : []),
+      ];
 
       for (const { tipo, vagas } of tiposDoDia) {
         const plantao = await db.shift.create({
-          data: {
-            date: d,
-            kind: tipo,
-            siteId: locais["Centro Cirúrgico"],
-            slots: vagas,
-            status,
-            publishedAt: status === "PUBLISHED" ? new Date() : null,
-          },
+          data: { date: d, kind: tipo },
         });
         const candidatos = livres(d);
         for (let n = 0; n < vagas && candidatos.length > 0; n++) {
           // Escolha determinística, mas espalhada entre os anos, sem repetir o residente no plantão.
           rodada += 7;
           const r = candidatos.splice((rodada + d.getUTCDate()) % candidatos.length, 1)[0];
-          const atribuicao = await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId } });
+          const atribuicao = await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId, status } });
           for (const f of folgasPlanejadas({ regras, ano: r.year, data: iso, tipo, feriados: feriadosSet })) {
             const df = dia(f);
             if (!ocupado(r.userId, df)) {
@@ -212,7 +205,6 @@ async function main() {
     { name: "Optativo", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
     { name: "Trauma", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
     { name: "Obstetrícia", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
-    { name: "Centro Cirúrgico", kind: "INTERNAL", uses: ["DAILY", "SHIFT"], dailyCoverage: 0 },
     { name: "Endoscopia", kind: "INTERNAL", uses: ["DAILY"], dailyCoverage: 1 },
     { name: "Ambulatório", kind: "INTERNAL", uses: ["DAILY"], dailyCoverage: 1 },
   ] as const;

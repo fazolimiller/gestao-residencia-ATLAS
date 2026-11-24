@@ -39,15 +39,14 @@ Criados por `npm run db:seed`, todos fictícios (domínio `.test`). A senha temp
 Para voltar ao estado inicial do banco de desenvolvimento: `npx prisma migrate reset` (apaga os dados locais e roda o seed).
 
 ## Dados de demonstração das escalas
-O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio de 2026 dos 18 residentes (estágios de 30 dias e férias), plantões de 24/11 a 30/11 **publicados** e de dezembro de 2026 em **rascunho**, escalas diárias de dezembro (com dois dias sem cobertura no ambulatório, para exibir o alerta) e uma regra de folga de exemplo (ME1, plantão no sábado, folga 2 dias depois). Os valores de exemplo aparecem marcados na tela Regras de folga até a coordenação confirmá-los.
+O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio de 2026 dos 18 residentes (estágios de 30 dias e férias), escala de 24/11 a 30/11 **publicada** e de dezembro de 2026 em **rascunho** (Endoscopia, Ambulatório, diurno, noturno e alguns sobreavisos), com dois dias sem cobertura no ambulatório para exibir o alerta, e uma regra de folga de exemplo (ME1, plantão no sábado, folga 2 dias depois), marcada como exemplo até a coordenação confirmar.
 
 ## Escalas (o que cada tela faz)
 - **Quadro de rodízio:** estágios e férias por residente e mês (todos veem).
-- **Plantões:** calendário e lista do mês; a coordenação cria plantões (um ou vários), atribui residentes respeitando as vagas, vê os alertas de conflito e publica o mês. Rascunhos só a coordenação vê.
-- **Escalas diárias:** Centro Cirúrgico, Endoscopia e Ambulatório; alerta quando falta cobertura em dia útil ou o residente está em estágio/férias.
+- **Escala do mês:** uma tabela com uma linha por dia. Colunas: Endoscopia, Ambulatório (escalas diárias, só em dia útil), Diurno 7h–19h (só fim de semana e feriado; em dia útil é rotina), Noturno 19h–22h e Sobreaviso (transplante), todos os dias. A coordenação adiciona quantos residentes forem necessários em cada célula (o mínimo de Endoscopia e Ambulatório é 1, configurável em Serviços e feriados), remove, escala o mesmo residente em vários dias, vê os alertas e publica o mês. Itens em rascunho só a coordenação vê. O plantão é criado ao escalar a primeira pessoa e some quando a última sai.
 - **Minha escala:** o residente vê o que já foi publicado para ele.
-- **Regras de folga:** a coordenação define quantos dias depois de cada tipo de plantão o residente folga; as folgas planejadas são geradas ao atribuir o plantão.
-- Os alertas (`src/lib/escala/regras`) apenas avisam, não bloqueiam. Sobreaviso nunca gera alerta.
+- **Regras de folga:** a coordenação define quantos dias depois de cada tipo de plantão o residente folga; as folgas planejadas são geradas ao escalar o plantão.
+- Os alertas (`src/lib/escala/regras`) apenas avisam, não bloqueiam. Sobreaviso nunca gera alerta; noturno não é obrigatório.
 
 ## Comandos
 | Comando | O que faz |

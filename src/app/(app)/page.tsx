@@ -12,10 +12,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const [plantoes, estagioAtual] = await Promise.all([
     db.shiftAssignment.findMany({
-      where: { residentId: usuario.id, shift: { date: { gte: hoje }, status: "PUBLISHED" } },
+      where: { residentId: usuario.id, status: "PUBLISHED", shift: { date: { gte: hoje } } },
       orderBy: { shift: { date: "asc" } },
       take: 3,
-      select: { id: true, shift: { select: { date: true, kind: true, site: { select: { name: true } } } } },
+      select: { id: true, shift: { select: { date: true, kind: true } } },
     }),
     db.rotation.findFirst({
       where: { residentId: usuario.id, startDate: { lte: hoje }, endDate: { gte: hoje } },
@@ -45,7 +45,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             <ul className="flex flex-col gap-1.5">
               {plantoes.map((a) => (
                 <li key={a.id}>
-                  {formatarDiaCalendario(a.shift.date)} · {ROTULO_TIPO_PLANTAO[a.shift.kind]} · {a.shift.site.name}
+                  {formatarDiaCalendario(a.shift.date)} · {ROTULO_TIPO_PLANTAO[a.shift.kind]}
                 </li>
               ))}
             </ul>

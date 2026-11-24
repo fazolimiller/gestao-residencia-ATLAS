@@ -79,7 +79,6 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
         id: true,
         date: true,
         kind: true,
-        site: { select: { kind: true } },
         assignments: { select: { id: true, residentId: true } },
       },
     }),
@@ -116,7 +115,8 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
       residenteId: a.residentId,
       data: diaIso(p.date),
       tipo: p.kind,
-      localInterno: p.site.kind === "INTERNAL",
+      // Os plantões acontecem no hospital da residência.
+      localInterno: true,
     })),
   );
   const periodos = periodosDb.map(periodoParaRegra);

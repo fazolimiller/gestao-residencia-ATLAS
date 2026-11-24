@@ -1,6 +1,5 @@
 import {
   Bell,
-  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CalendarOff,
@@ -36,9 +35,8 @@ export const ITENS_MENU: ItemMenu[] = [
     icone: CalendarDays,
     subitens: [
       { href: "/escalas/rodizio", rotulo: "Quadro de rodízio", icone: LayoutGrid },
-      { href: "/escalas/plantoes", rotulo: "Plantões", icone: CalendarClock },
+      { href: "/escalas/mes", rotulo: "Escala do mês", icone: CalendarClock },
       { href: "/escalas/minha", rotulo: "Minha escala", icone: UserRound },
-      { href: "/escalas/diarias", rotulo: "Escalas diárias", icone: CalendarCheck },
       { href: "/escalas/folgas", rotulo: "Folgas", icone: CalendarOff },
       { href: "/escalas/regras-folga", rotulo: "Regras de folga", icone: SlidersHorizontal, admin: true },
       { href: "/escalas/cadastros", rotulo: "Serviços e feriados", icone: MapPin, admin: true },

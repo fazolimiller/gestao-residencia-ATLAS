@@ -7,7 +7,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import { nomeDoMes } from "@/lib/escala/descricao";
-import { diasEntre, diaDaSemanaNumero, ehDiaUtil, somarDias } from "@/lib/escala/regras";
+import { colunaAplicavel, diasEntre, diaDaSemanaNumero, lerColuna, somarDias } from "@/lib/escala/regras";
 import {
   diaIso,
   gerarFolgasPlanejadas,
@@ -108,237 +108,193 @@ export async function excluirPeriodo(id: string): Promise<EstadoEscala> {
 }
 
 // ---------------------------------------------------------------------------
-// Plantões
+// Escala do mês: células (escalas diárias e plantões)
 // ---------------------------------------------------------------------------
 
-const esquemaPlantoes = z.object({
-  inicio: dia,
-  fim: z.string().optional(),
-  semana: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Marque ao menos um dia da semana."),
-  tipo: z.enum(["DAY", "NIGHT", "STANDBY"], { error: "Escolha o tipo de plantão." }),
-  local: idTexto.catch(""),
-  vagas: z.coerce.number({ error: "Informe as vagas." }).int().min(1, "Mínimo de 1 vaga.").max(20, "Máximo de 20 vagas."),
-});
+type Coluna = NonNullable<ReturnType<typeof lerColuna>>;
 
-/** Cria um plantão (data única) ou vários (intervalo, nos dias da semana marcados). */
-export async function criarPlantoes(_: EstadoEscala, dados: FormData): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  const lido = esquemaPlantoes.safeParse({
-    inicio: dados.get("inicio"),
-    fim: (dados.get("fim") as string) || undefined,
-    semana: dados.getAll("semana"),
-    tipo: dados.get("tipo"),
-    local: dados.get("local"),
-    vagas: dados.get("vagas") || 1,
-  });
-  if (!lido.success) return { erro: lido.error.issues[0].message };
-  const v = lido.data;
-  if (!v.local) return { erro: "Escolha o local." };
-  if (v.fim && paraDiaCalendario(v.fim) === null) return { erro: "Informe uma data final válida." };
+type Resultado = "criado" | "duplicado" | "inaplicavel";
 
-  const fim = v.fim ?? v.inicio;
-  if (fim < v.inicio) return { erro: "A data final não pode ser anterior à inicial." };
-  const dias = diasEntre(v.inicio, fim).filter((d) => v.semana.includes(diaDaSemanaNumero(d)));
-  if (dias.length === 0) return { erro: "Nenhuma data do período cai nos dias da semana marcados." };
-  if (dias.length > 62) return { erro: "Crie no máximo 62 plantões por vez." };
+/**
+ * Escala um residente em uma coluna da tela em um dia. O plantão é criado sozinho
+ * na primeira atribuição do dia e tipo, e some quando a última pessoa sai.
+ */
+async function escalarUmDia(
+  atorId: string,
+  coluna: Coluna,
+  data: string,
+  residenteId: string,
+  feriados: ReadonlySet<string>,
+): Promise<{ resultado: Resultado; folgasPuladas: number }> {
+  if (!colunaAplicavel(coluna.tipo, data, feriados)) return { resultado: "inaplicavel", folgasPuladas: 0 };
 
-  const local = await db.site.findFirst({
-    where: { id: v.local, active: true, uses: { has: "SHIFT" } },
+  if (coluna.tipo === "LOCAL") {
+    const criada = await db.dailyAssignment.createMany({
+      data: [{ date: paraDate(data), siteId: coluna.localId, residentId: residenteId }],
+      skipDuplicates: true,
+    });
+    return { resultado: criada.count > 0 ? "criado" : "duplicado", folgasPuladas: 0 };
+  }
+
+  const plantao = await db.shift.upsert({
+    where: { date_kind: { date: paraDate(data), kind: coluna.tipo } },
+    create: { date: paraDate(data), kind: coluna.tipo },
+    update: {},
     select: { id: true },
   });
-  if (!local) return { erro: "Local inválido para plantão." };
-
-  // Evita duplicar o mesmo plantão (data, tipo e local) já existente.
-  const existentes = await db.shift.findMany({
-    where: { siteId: v.local, kind: v.tipo, date: { in: dias.map(paraDate) } },
-    select: { date: true },
-  });
-  const jaExiste = new Set(existentes.map((e) => diaIso(e.date)));
-  const novos = dias.filter((d) => !jaExiste.has(d));
-  if (novos.length === 0) return { erro: "Esses plantões já existem." };
-
-  await db.shift.createMany({
-    data: novos.map((d) => ({ date: paraDate(d), kind: v.tipo, siteId: v.local, slots: v.vagas })),
-  });
-  await registrarAuditoria({
-    atorId: ator.id,
-    acao: "plantao.criado",
-    entidade: "shift",
-    resumo: { quantidade: novos.length, tipo: v.tipo, de: v.inicio, ate: fim },
-  });
-  revalidarEscalas();
-  const ignorados = dias.length - novos.length;
-  return {
-    ok: `${novos.length} plantão(ões) criado(s) em rascunho${ignorados ? ` (${ignorados} já existia(m))` : ""}.`,
-  };
-}
-
-export async function excluirPlantao(id: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(id);
-  const plantao = await db.shift.findUnique({ where: { id }, select: { status: true, date: true } });
-  if (!plantao) return { erro: "Plantão não encontrado." };
-
-  await db.shift.delete({ where: { id } });
-  await registrarAuditoria({
-    atorId: ator.id,
-    acao: "plantao.excluido",
-    entidade: "shift",
-    entidadeId: id,
-    resumo: { data: diaIso(plantao.date), publicado: plantao.status === "PUBLISHED" },
-  });
-  revalidarEscalas();
-  return { ok: "Plantão excluído." };
-}
-
-export async function atribuirResidente(plantaoId: string, residenteId: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(plantaoId);
-  if (!residenteId) return { erro: "Escolha o residente." };
-
-  const plantao = await db.shift.findUnique({
-    where: { id: plantaoId },
-    select: { id: true, slots: true, _count: { select: { assignments: true } } },
-  });
-  if (!plantao) return { erro: "Plantão não encontrado." };
-  if (plantao._count.assignments >= plantao.slots) return { erro: "Este plantão já está com todas as vagas preenchidas." };
-
-  const residente = await db.residentProfile.findUnique({
-    where: { userId: residenteId },
-    select: { userId: true, user: { select: { active: true } } },
-  });
-  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." };
-
   let atribuicaoId: string;
   try {
     const criada = await db.shiftAssignment.create({
-      data: { shiftId: plantaoId, residentId: residenteId, createdById: ator.id },
+      data: { shiftId: plantao.id, residentId: residenteId, createdById: atorId },
+      select: { id: true },
     });
     atribuicaoId = criada.id;
   } catch {
-    return { erro: "Este residente já está neste plantão." };
+    return { resultado: "duplicado", folgasPuladas: 0 };
   }
-
   const folgas = await gerarFolgasPlanejadas(atribuicaoId);
-  await registrarAuditoria({
-    atorId: ator.id,
-    acao: "plantao.atribuido",
-    entidade: "shift_assignment",
-    entidadeId: atribuicaoId,
-    resumo: { plantao: plantaoId, folgas: folgas.criadas.length },
-  });
-  revalidarEscalas();
-  const aviso = folgas.puladas.length
-    ? ` Folga planejada em ${folgas.puladas.length} dia(s) de férias não foi criada.`
-    : "";
-  return { ok: `Residente atribuído.${aviso}` };
+  return { resultado: "criado", folgasPuladas: folgas.puladas.length };
 }
 
-export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(id);
-  try {
-    // As folgas planejadas ligadas à atribuição saem junto (cascata).
-    await db.shiftAssignment.delete({ where: { id } });
-  } catch {
-    return { erro: "Atribuição não encontrada." };
+async function validarColunaEResidente(colunaTexto: string, residenteId: string) {
+  const coluna = lerColuna(colunaTexto);
+  if (!coluna) return { erro: "Coluna inválida." } as const;
+  if (!residenteId) return { erro: "Escolha o residente." } as const;
+
+  const residente = await db.residentProfile.findUnique({
+    where: { userId: residenteId },
+    select: { user: { select: { active: true } } },
+  });
+  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." } as const;
+
+  if (coluna.tipo === "LOCAL") {
+    const local = await db.site.findFirst({
+      where: { id: coluna.localId, active: true, uses: { has: "DAILY" } },
+      select: { id: true },
+    });
+    if (!local) return { erro: "Local inválido para escala diária." } as const;
   }
-  await registrarAuditoria({ atorId: ator.id, acao: "plantao.desatribuido", entidade: "shift_assignment", entidadeId: id });
-  revalidarEscalas();
-  return { ok: "Residente removido do plantão." };
+  return { coluna } as const;
 }
 
-// ---------------------------------------------------------------------------
-// Escalas diárias
-// ---------------------------------------------------------------------------
-
-const esquemaDiaria = z.object({
-  local: idTexto.catch(""),
-  residente: idTexto.catch(""),
-  inicio: dia,
-  fim: z.string().optional(),
-});
-
-/** Escala um residente em um local nos dias úteis do período (feriados ficam de fora). */
-export async function criarDiarias(_: EstadoEscala, dados: FormData): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  const lido = esquemaDiaria.safeParse({
-    local: dados.get("local"),
-    residente: dados.get("residente"),
-    inicio: dados.get("inicio"),
-    fim: (dados.get("fim") as string) || undefined,
+async function feriadosEntre(inicio: string, fim: string): Promise<Set<string>> {
+  const lista = await db.holiday.findMany({
+    where: { date: { gte: paraDate(inicio), lte: paraDate(fim) } },
+    select: { date: true },
   });
-  if (!lido.success) return { erro: lido.error.issues[0].message };
-  const v = lido.data;
-  if (!v.local) return { erro: "Escolha o local." };
-  if (!v.residente) return { erro: "Escolha o residente." };
-  if (v.fim && paraDiaCalendario(v.fim) === null) return { erro: "Informe uma data final válida." };
-
-  const fim = v.fim ?? v.inicio;
-  if (fim < v.inicio) return { erro: "A data final não pode ser anterior à inicial." };
-  if (diasEntre(v.inicio, fim).length > 93) return { erro: "O período pode ter no máximo 93 dias." };
-
-  const [local, residente, feriadosDb] = await Promise.all([
-    db.site.findFirst({ where: { id: v.local, active: true, uses: { has: "DAILY" } }, select: { id: true } }),
-    db.residentProfile.findUnique({ where: { userId: v.residente }, select: { userId: true } }),
-    db.holiday.findMany({ where: { date: { gte: paraDate(v.inicio), lte: paraDate(fim) } }, select: { date: true } }),
-  ]);
-  if (!local) return { erro: "Local inválido para escala diária." };
-  if (!residente) return { erro: "Residente não encontrado." };
-
-  const feriados = new Set(feriadosDb.map((f) => diaIso(f.date)));
-  const dias = diasEntre(v.inicio, fim).filter((d) => ehDiaUtil(d, feriados));
-  if (dias.length === 0) return { erro: "O período não tem dias úteis." };
-
-  const resultado = await db.dailyAssignment.createMany({
-    data: dias.map((d) => ({ date: paraDate(d), siteId: v.local, residentId: v.residente })),
-    skipDuplicates: true,
-  });
-  await registrarAuditoria({
-    atorId: ator.id,
-    acao: "diaria.criada",
-    entidade: "daily_assignment",
-    resumo: { quantidade: resultado.count, de: v.inicio, ate: fim },
-  });
-  revalidarEscalas();
-  return { ok: `${resultado.count} dia(s) escalado(s) em rascunho.` };
+  return new Set(lista.map((f) => diaIso(f.date)));
 }
 
-/** Escala um residente em um local em um único dia (atribuição direta na célula da tabela). */
-export async function escalarDiaria(
-  localId: string,
+const MENSAGEM_INAPLICAVEL: Record<string, string> = {
+  LOCAL: "Escalas diárias valem só em dias úteis (sem fim de semana e feriado).",
+  DAY: "Em dia útil o horário de 7h às 19h é rotina e não precisa de plantão.",
+};
+
+/** Atribuição direta em uma célula da tabela (um dia, uma coluna, um residente). */
+export async function escalarNaCelula(
+  colunaTexto: string,
   data: string,
   residenteId: string,
 ): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(localId);
-  if (!residenteId) return { erro: "Escolha o residente." };
   if (paraDiaCalendario(data) === null) return { erro: "Data inválida." };
 
-  const [local, residente] = await Promise.all([
-    db.site.findFirst({ where: { id: localId, active: true, uses: { has: "DAILY" } }, select: { id: true } }),
-    db.residentProfile.findUnique({
-      where: { userId: residenteId },
-      select: { userId: true, user: { select: { active: true } } },
-    }),
-  ]);
-  if (!local) return { erro: "Local inválido para escala diária." };
-  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." };
+  const validado = await validarColunaEResidente(colunaTexto, residenteId);
+  if ("erro" in validado) return { erro: validado.erro };
 
-  const criada = await db.dailyAssignment.createMany({
-    data: [{ date: paraDate(data), siteId: localId, residentId: residenteId }],
-    skipDuplicates: true,
-  });
-  if (criada.count === 0) return { erro: "Este residente já está escalado neste local e dia." };
+  const { resultado, folgasPuladas } = await escalarUmDia(
+    ator.id,
+    validado.coluna,
+    data,
+    residenteId,
+    await feriadosEntre(data, data),
+  );
+  if (resultado === "inaplicavel") return { erro: MENSAGEM_INAPLICAVEL[validado.coluna.tipo] ?? "Dia não vale para esta coluna." };
+  if (resultado === "duplicado") return { erro: "Este residente já está nesta célula." };
 
   await registrarAuditoria({
     atorId: ator.id,
-    acao: "diaria.criada",
-    entidade: "daily_assignment",
-    resumo: { quantidade: 1, de: data, ate: data },
+    acao: validado.coluna.tipo === "LOCAL" ? "diaria.criada" : "plantao.atribuido",
+    entidade: validado.coluna.tipo === "LOCAL" ? "daily_assignment" : "shift_assignment",
+    resumo: { quantidade: 1, de: data, ate: data, tipo: validado.coluna.tipo },
   });
   revalidarEscalas();
-  return { ok: "Residente escalado." };
+  return {
+    ok: folgasPuladas ? `Residente escalado. ${folgasPuladas} folga(s) planejada(s) caíram em férias e não foram criadas.` : "Residente escalado.",
+  };
+}
+
+const esquemaPeriodoEscala = z.object({
+  coluna: z.string().min(1, "Escolha a coluna."),
+  residente: z.string().min(1, "Escolha o residente."),
+  inicio: dia,
+  fim: z.string().optional(),
+  semana: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Marque ao menos um dia da semana."),
+});
+
+/** Escala o mesmo residente em vários dias de uma coluna; dias que não valem para a coluna ficam de fora. */
+export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promise<EstadoEscala> {
+  const ator = await exigirPermissao("escala.gerenciar");
+  const lido = esquemaPeriodoEscala.safeParse({
+    coluna: dados.get("coluna"),
+    residente: dados.get("residente"),
+    inicio: dados.get("inicio"),
+    fim: (dados.get("fim") as string) || undefined,
+    semana: dados.getAll("semana"),
+  });
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+  const v = lido.data;
+  if (v.fim && paraDiaCalendario(v.fim) === null) return { erro: "Informe uma data final válida." };
+
+  const fim = v.fim ?? v.inicio;
+  if (fim < v.inicio) return { erro: "A data final não pode ser anterior à inicial." };
+  const todos = diasEntre(v.inicio, fim);
+  if (todos.length > 93) return { erro: "O período pode ter no máximo 93 dias." };
+
+  const validado = await validarColunaEResidente(v.coluna, v.residente);
+  if ("erro" in validado) return { erro: validado.erro };
+
+  const feriados = await feriadosEntre(v.inicio, fim);
+  const dias = todos.filter((d) => v.semana.includes(diaDaSemanaNumero(d)) && colunaAplicavel(validado.coluna.tipo, d, feriados));
+  if (dias.length === 0) return { erro: "Nenhum dia do período vale para esta coluna e os dias da semana marcados." };
+
+  let criados = 0;
+  let repetidos = 0;
+  let folgasPuladas = 0;
+  for (const d of dias) {
+    const r = await escalarUmDia(ator.id, validado.coluna, d, v.residente, feriados);
+    if (r.resultado === "criado") criados++;
+    else repetidos++;
+    folgasPuladas += r.folgasPuladas;
+  }
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: validado.coluna.tipo === "LOCAL" ? "diaria.criada" : "plantao.atribuido",
+    entidade: validado.coluna.tipo === "LOCAL" ? "daily_assignment" : "shift_assignment",
+    resumo: { quantidade: criados, de: v.inicio, ate: fim, tipo: validado.coluna.tipo },
+  });
+  revalidarEscalas();
+  const partes = [`${criados} dia(s) escalado(s) em rascunho`];
+  if (repetidos) partes.push(`${repetidos} já estava(m) escalado(s)`);
+  if (folgasPuladas) partes.push(`${folgasPuladas} folga(s) planejada(s) em férias não criada(s)`);
+  return { ok: `${partes.join("; ")}.` };
+}
+
+/** Remove um residente de um plantão; se o plantão ficar vazio, ele some. Folgas planejadas saem junto. */
+export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
+  const ator = await exigirPermissao("escala.gerenciar");
+  idTexto.parse(id);
+  const atribuicao = await db.shiftAssignment.findUnique({ where: { id }, select: { shiftId: true } });
+  if (!atribuicao) return { erro: "Atribuição não encontrada." };
+
+  await db.shiftAssignment.delete({ where: { id } });
+  const restantes = await db.shiftAssignment.count({ where: { shiftId: atribuicao.shiftId } });
+  if (restantes === 0) await db.shift.delete({ where: { id: atribuicao.shiftId } });
+
+  await registrarAuditoria({ atorId: ator.id, acao: "plantao.desatribuido", entidade: "shift_assignment", entidadeId: id });
+  revalidarEscalas();
+  return { ok: "Residente removido." };
 }
 
 export async function removerDiaria(id: string): Promise<EstadoEscala> {
@@ -367,9 +323,9 @@ export async function publicarMes(mes: string): Promise<EstadoEscala> {
   const agora = new Date();
 
   const [plantoes, diarias] = await db.$transaction([
-    db.shift.updateMany({
-      where: { date: intervalo, status: "DRAFT" },
-      data: { status: "PUBLISHED", publishedAt: agora },
+    db.shiftAssignment.updateMany({
+      where: { shift: { date: intervalo }, status: "DRAFT" },
+      data: { status: "PUBLISHED" },
     }),
     db.dailyAssignment.updateMany({ where: { date: intervalo, status: "DRAFT" }, data: { status: "PUBLISHED" } }),
   ]);
@@ -386,7 +342,7 @@ export async function publicarMes(mes: string): Promise<EstadoEscala> {
   });
   revalidarEscalas();
   return {
-    ok: `Escala de ${nomeDoMes(mes)} publicada: ${plantoes.count} plantão(ões) e ${diarias.count} dia(s) de escala diária.`,
+    ok: `Escala de ${nomeDoMes(mes)} publicada: ${plantoes.count} atribuição(ões) de plantão e ${diarias.count} de escala diária.`,
   };
 }
 

@@ -43,10 +43,10 @@ export default async function MinhaEscala() {
       select: { id: true, type: true, startDate: true, endDate: true, site: { select: { name: true, kind: true } } },
     }),
     db.shiftAssignment.findMany({
-      where: { residentId: usuario.id, shift: { date: { gte: hoje }, status: "PUBLISHED" } },
+      where: { residentId: usuario.id, status: "PUBLISHED", shift: { date: { gte: hoje } } },
       orderBy: { shift: { date: "asc" } },
       take: 20,
-      select: { id: true, shift: { select: { date: true, kind: true, site: { select: { name: true } } } } },
+      select: { id: true, shift: { select: { date: true, kind: true } } },
     }),
     db.dailyAssignment.findMany({
       where: { residentId: usuario.id, date: { gte: hoje }, status: "PUBLISHED" },
@@ -60,7 +60,7 @@ export default async function MinhaEscala() {
         residentId: usuario.id,
         status: "APPROVED",
         endDate: { gte: hoje },
-        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { shift: { status: "PUBLISHED" } } }],
+        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
       },
       orderBy: { startDate: "asc" },
       take: 20,
@@ -90,7 +90,7 @@ export default async function MinhaEscala() {
           <Lista vazio="Nenhum plantão publicado para você.">
             {plantoes.map((a) => (
               <li key={a.id}>
-                {formatarDiaCalendario(a.shift.date)} · {ROTULO_TIPO_PLANTAO[a.shift.kind]} · {a.shift.site.name}
+                {formatarDiaCalendario(a.shift.date)} · {ROTULO_TIPO_PLANTAO[a.shift.kind]}
               </li>
             ))}
           </Lista>

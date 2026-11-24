@@ -15,8 +15,11 @@ export const ROTULO_TIPO = { INTERNAL: "Interno", EXTERNAL: "Externo" } as const
 export const ROTULO_USO = {
   ROTATION: "Estágio (30 dias)",
   DAILY: "Escala diária",
-  SHIFT: "Plantão",
+  SHIFT: "Plantão (não usado)",
 } as const;
+
+/** Usos que aparecem para marcar no cadastro. Os plantões não têm mais local. */
+export const USOS_SELECIONAVEIS = ["ROTATION", "DAILY"] as const;
 
 /** Campos compartilhados entre "novo" e "editar". `prefixo` evita ids repetidos na página. */
 export function CamposServico({ prefixo, inicial }: { prefixo: string; inicial?: DadosServico }) {
@@ -52,7 +55,7 @@ export function CamposServico({ prefixo, inicial }: { prefixo: string; inicial?:
       <fieldset>
         <legend className="text-sm font-medium text-navy">Usado em</legend>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-          {(Object.keys(ROTULO_USO) as (keyof typeof ROTULO_USO)[]).map((uso) => (
+          {USOS_SELECIONAVEIS.map((uso) => (
             <label key={uso} className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
@@ -68,7 +71,7 @@ export function CamposServico({ prefixo, inicial }: { prefixo: string; inicial?:
       </fieldset>
       <div>
         <label htmlFor={`${prefixo}-cobertura`} className="block text-sm font-medium text-navy">
-          Residentes exigidos por dia útil (escala diária)
+          Mínimo de residentes por dia útil (escala diária)
         </label>
         <input
           id={`${prefixo}-cobertura`}
@@ -80,7 +83,7 @@ export function CamposServico({ prefixo, inicial }: { prefixo: string; inicial?:
           className={`${INPUT} max-w-28`}
         />
         <p className="mt-1 text-xs text-ink-muted">
-          Use 0 se não houver exigência. Quando houver, a escala avisa se faltar residente.
+          Use 0 se não houver mínimo. Dá para escalar mais residentes do que o mínimo; a escala só avisa se faltar.
         </p>
       </div>
     </div>
