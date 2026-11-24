@@ -133,3 +133,37 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_log")
 }
+
+enum SiteKind {
+  INTERNAL
+  EXTERNAL
+}
+
+// Para que o local é usado: estágio de 30 dias, escala diária ou plantão.
+enum SiteUse {
+  ROTATION
+  DAILY
+  SHIFT
+}
+
+model Site {
+  id            String    @id @default(cuid())
+  name          String    @unique
+  kind          SiteKind
+  uses          SiteUse[]
+  // Mínimo de residentes por dia útil (escala diária). 0 = sem exigência.
+  dailyCoverage Int       @default(0)
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("site")
+}
+
+model Holiday {
+  id   String   @id @default(cuid())
+  date DateTime @unique @db.Date
+  name String
+
+  @@map("holiday")
+}

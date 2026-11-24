@@ -12,6 +12,7 @@ import { hashPassword } from "better-auth/crypto";
 import { PrismaClient, type ResidentYear, type Role } from "../src/generated/prisma/client";
 
 import { TERMO_VERSAO } from "../src/lib/termo";
+import { feriadosNacionais } from "../src/lib/escala/feriados";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("O seed de desenvolvimento não pode rodar em produção.");
@@ -77,6 +78,33 @@ async function main() {
           : {}),
         ...(p.role === "PRECEPTOR" ? { staffProfile: { create: {} } } : {}),
       },
+    });
+  }
+
+  // Serviços e locais (nomes genéricos, sem instituições reais).
+  const servicos = [
+    { name: "Intensiva", kind: "INTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
+    { name: "UTI Neonatal", kind: "INTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
+    { name: "Optativo", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
+    { name: "Trauma", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
+    { name: "Obstetrícia", kind: "EXTERNAL", uses: ["ROTATION"], dailyCoverage: 0 },
+    { name: "Centro Cirúrgico", kind: "INTERNAL", uses: ["DAILY", "SHIFT"], dailyCoverage: 0 },
+    { name: "Endoscopia", kind: "INTERNAL", uses: ["DAILY"], dailyCoverage: 1 },
+    { name: "Ambulatório", kind: "INTERNAL", uses: ["DAILY"], dailyCoverage: 1 },
+  ] as const;
+  for (const s of servicos) {
+    await db.site.upsert({
+      where: { name: s.name },
+      create: { name: s.name, kind: s.kind, uses: [...s.uses], dailyCoverage: s.dailyCoverage },
+      update: {},
+    });
+  }
+
+  // Feriados nacionais de 2026 e 2027.
+  for (const ano of [2026, 2027]) {
+    await db.holiday.createMany({
+      data: feriadosNacionais(ano).map((f) => ({ date: new Date(`${f.data}T00:00:00Z`), name: f.nome })),
+      skipDuplicates: true,
     });
   }
 

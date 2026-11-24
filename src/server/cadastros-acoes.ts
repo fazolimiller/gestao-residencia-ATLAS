@@ -1,0 +1,188 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { exigirPermissao } from "@/lib/auth/sessao";
+import { registrarAuditoria } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { paraDiaCalendario } from "@/lib/datas";
+import { feriadosNacionais } from "@/lib/escala/feriados";
+
+export type EstadoCadastro = { erro?: string; ok?: string };
+
+const CAMINHO = "/escalas/cadastros";
+
+const esquemaServico = z.object({
+  nome: z.string().trim().min(2, "Informe o nome do serviço.").max(80),
+  tipo: z.enum(["INTERNAL", "EXTERNAL"], { error: "Escolha interno ou externo." }),
+  usos: z
+    .array(z.enum(["ROTATION", "DAILY", "SHIFT"]))
+    .min(1, "Marque ao menos um uso (estágio, escala diária ou plantão)."),
+  cobertura: z.coerce
+    .number({ error: "Informe um número de residentes." })
+    .int("A cobertura deve ser um número inteiro.")
+    .min(0, "A cobertura não pode ser negativa.")
+    .max(20, "A cobertura máxima é 20 residentes."),
+});
+
+function lerServico(dados: FormData) {
+  return esquemaServico.safeParse({
+    nome: dados.get("nome"),
+    tipo: dados.get("tipo"),
+    usos: dados.getAll("usos"),
+    cobertura: dados.get("cobertura") || 0,
+  });
+}
+
+export async function criarServico(_: EstadoCadastro, dados: FormData): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  const lido = lerServico(dados);
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+  const v = lido.data;
+
+  if (await db.site.findUnique({ where: { name: v.nome }, select: { id: true } })) {
+    return { erro: "Já existe um serviço com este nome." };
+  }
+  const criado = await db.site.create({
+    data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura },
+  });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "servico.criado",
+    entidade: "site",
+    entidadeId: criado.id,
+    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura },
+  });
+  revalidatePath(CAMINHO);
+  return { ok: "Serviço cadastrado." };
+}
+
+export async function atualizarServico(
+  id: string,
+  _: EstadoCadastro,
+  dados: FormData,
+): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  z.string().min(1).parse(id);
+  const lido = lerServico(dados);
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+  const v = lido.data;
+
+  const repetido = await db.site.findFirst({
+    where: { name: v.nome, id: { not: id } },
+    select: { id: true },
+  });
+  if (repetido) return { erro: "Já existe outro serviço com este nome." };
+
+  try {
+    await db.site.update({
+      where: { id },
+      data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura },
+    });
+  } catch {
+    return { erro: "Serviço não encontrado." };
+  }
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "servico.editado",
+    entidade: "site",
+    entidadeId: id,
+    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura },
+  });
+  revalidatePath(CAMINHO);
+  return { ok: "Serviço atualizado." };
+}
+
+export async function alternarServicoAtivo(id: string): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  z.string().min(1).parse(id);
+  const atual = await db.site.findUnique({ where: { id }, select: { active: true } });
+  if (!atual) return { erro: "Serviço não encontrado." };
+
+  await db.site.update({ where: { id }, data: { active: !atual.active } });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: atual.active ? "servico.desativado" : "servico.reativado",
+    entidade: "site",
+    entidadeId: id,
+  });
+  revalidatePath(CAMINHO);
+  return { ok: atual.active ? "Serviço desativado." : "Serviço reativado." };
+}
+
+const esquemaFeriado = z.object({
+  data: z.string().refine((d) => paraDiaCalendario(d) !== null, "Informe uma data válida."),
+  nome: z.string().trim().min(2, "Informe o nome do feriado.").max(80),
+});
+
+export async function criarFeriado(_: EstadoCadastro, dados: FormData): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  const lido = esquemaFeriado.safeParse({ data: dados.get("data"), nome: dados.get("nome") });
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+
+  const data = paraDiaCalendario(lido.data.data)!;
+  if (await db.holiday.findUnique({ where: { date: data }, select: { id: true } })) {
+    return { erro: "Já existe um feriado nesta data." };
+  }
+  const criado = await db.holiday.create({ data: { date: data, name: lido.data.nome } });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "feriado.criado",
+    entidade: "holiday",
+    entidadeId: criado.id,
+    resumo: { data: lido.data.data },
+  });
+  revalidatePath(CAMINHO);
+  return { ok: "Feriado cadastrado." };
+}
+
+export async function excluirFeriado(id: string): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  z.string().min(1).parse(id);
+  const existente = await db.holiday.findUnique({ where: { id }, select: { date: true } });
+  if (!existente) return { erro: "Feriado não encontrado." };
+
+  await db.holiday.delete({ where: { id } });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "feriado.excluido",
+    entidade: "holiday",
+    entidadeId: id,
+    resumo: { data: existente.date.toISOString().slice(0, 10) },
+  });
+  revalidatePath(CAMINHO);
+  return { ok: "Feriado excluído." };
+}
+
+/** Cadastra os feriados nacionais do ano que ainda não existem. */
+export async function importarFeriados(_: EstadoCadastro, dados: FormData): Promise<EstadoCadastro> {
+  const ator = await exigirPermissao("cadastros.gerenciar");
+  const lido = z.coerce
+    .number()
+    .int()
+    .min(2020, "Informe um ano entre 2020 e 2100.")
+    .max(2100, "Informe um ano entre 2020 e 2100.")
+    .safeParse(dados.get("ano"));
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+
+  const ano = lido.data;
+  const sugeridos = feriadosNacionais(ano).map((f) => ({
+    date: paraDiaCalendario(f.data)!,
+    name: f.nome,
+  }));
+  const resultado = await db.holiday.createMany({ data: sugeridos, skipDuplicates: true });
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "feriado.importado",
+    entidade: "holiday",
+    resumo: { ano, novos: resultado.count },
+  });
+  revalidatePath(CAMINHO);
+  return {
+    ok:
+      resultado.count === 0
+        ? `Os feriados nacionais de ${ano} já estavam cadastrados.`
+        : `${resultado.count} feriado(s) de ${ano} cadastrado(s). Revise a lista e acrescente os estaduais e municipais.`,
+  };
+}

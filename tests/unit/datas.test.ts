@@ -11,3 +11,17 @@ describe("formatarData", () => {
     expect(formatarData(new Date("2026-03-11T01:00:00Z"))).toBe("10/03/2026");
   });
 });
+
+import { formatarDiaCalendario, paraDiaCalendario } from "@/lib/datas";
+
+describe("datas de calendário", () => {
+  it("não recua um dia ao formatar uma data sem horário", () => {
+    expect(formatarDiaCalendario(new Date("2026-12-25T00:00:00Z"))).toBe("25/12/2026");
+  });
+
+  it("converte aaaa-mm-dd e rejeita datas inexistentes", () => {
+    expect(paraDiaCalendario("2026-02-28")?.toISOString()).toBe("2026-02-28T00:00:00.000Z");
+    expect(paraDiaCalendario("2026-02-30")).toBeNull();
+    expect(paraDiaCalendario("25/12/2026")).toBeNull();
+  });
+});
