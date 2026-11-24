@@ -22,13 +22,14 @@ test.describe("Login e permissões por perfil", () => {
     const menu = page.getByRole("navigation", { name: "Principal" });
     await expect(menu.getByRole("link", { name: "Usuários" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Auditoria" })).toBeVisible();
+    await menu.getByRole("button", { name: "Escalas" }).click();
     await expect(menu.getByRole("link", { name: "Regras de folga" })).toBeVisible();
   });
 
   test("residente faz o primeiro acesso (senha + termo) e não vê a administração", async ({ page }) => {
     await entrarComoResidente(page, "me1.1@atlas.test");
     const menu = page.getByRole("navigation", { name: "Principal" });
-    await expect(menu.getByRole("link", { name: "Escala do mês" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Escalas" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Usuários" })).toHaveCount(0);
     await expect(menu.getByRole("link", { name: "Auditoria" })).toHaveCount(0);
   });
@@ -42,23 +43,28 @@ test.describe("Login e permissões por perfil", () => {
     await expect(page).toHaveURL(/acesso=negado/);
   });
 
-  test("o grupo Escalas do menu abre, fecha e lembra a escolha", async ({ page }) => {
+  test("o grupo Escalas do menu começa recolhido, abre e lembra a escolha", async ({ page }) => {
     await entrarComoAdmin(page);
     const menu = page.getByRole("navigation", { name: "Principal" });
     const grupo = menu.getByRole("button", { name: "Escalas" });
-    await expect(grupo).toHaveAttribute("aria-expanded", "true");
-    await expect(menu.getByRole("link", { name: "Escala do mês" })).toBeVisible();
-
-    await grupo.click();
     await expect(grupo).toHaveAttribute("aria-expanded", "false");
     await expect(menu.getByRole("link", { name: "Escala do mês" })).toBeHidden();
 
+    await grupo.click();
+    await expect(grupo).toHaveAttribute("aria-expanded", "true");
+    await menu.getByRole("link", { name: "Folgas" }).click();
+    await expect(page).toHaveURL(/\/escalas\/folgas/);
+
+    // Dentro do grupo, ele continua aberto depois de recarregar.
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(menu.getByRole("button", { name: "Escalas" })).toHaveAttribute("aria-expanded", "true");
+
+    // Recolher é lembrado, mesmo estando dentro do grupo.
+    await menu.getByRole("button", { name: "Escalas" }).click();
     await page.reload();
     await page.waitForLoadState("networkidle");
     await expect(menu.getByRole("button", { name: "Escalas" })).toHaveAttribute("aria-expanded", "false");
-
-    await menu.getByRole("button", { name: "Escalas" }).click();
-    await expect(menu.getByRole("link", { name: "Folgas" })).toBeVisible();
   });
 
   test("sair volta ao login e encerra a sessão", async ({ page }) => {

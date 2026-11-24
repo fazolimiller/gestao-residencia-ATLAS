@@ -8,12 +8,15 @@ import { nomeDoMes } from "@/lib/escala/descricao";
 export function NavegadorMes({
   mes,
   montarHref,
+  acao,
 }: {
   mes: string;
   montarHref: (mes: string) => string;
+  /** Botão ou link à direita da navegação (ex.: exportar PDF). */
+  acao?: React.ReactNode;
 }) {
   return (
-    <nav aria-label="Escolher o mês" className="mb-4 flex items-center gap-2">
+    <nav aria-label="Escolher o mês" className="mb-4 flex flex-wrap items-center gap-2">
       <Link
         href={montarHref(mesVizinho(mes, -1))}
         aria-label="Mês anterior"
@@ -29,6 +32,7 @@ export function NavegadorMes({
       >
         <ChevronRight size={18} aria-hidden="true" />
       </Link>
+      {acao && <div className="ml-auto">{acao}</div>}
     </nav>
   );
 }

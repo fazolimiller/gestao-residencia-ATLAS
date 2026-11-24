@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
@@ -170,7 +171,20 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         }
       />
 
-      <NavegadorMes mes={mes} montarHref={(m) => `/escalas/mes?mes=${m}${filtroResidente ? `&residente=${filtroResidente}` : ""}`} />
+      <NavegadorMes
+        mes={mes}
+        montarHref={(m) => `/escalas/mes?mes=${m}${filtroResidente ? `&residente=${filtroResidente}` : ""}`}
+        acao={
+          <a
+            href={`/escalas/mes/pdf?mes=${mes}`}
+            download
+            className="inline-flex items-center gap-2 rounded-md border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-surface"
+          >
+            <FileDown size={16} aria-hidden="true" />
+            Exportar PDF
+          </a>
+        }
+      />
 
       <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
         <input type="hidden" name="mes" value={mes} />

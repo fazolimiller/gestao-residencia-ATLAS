@@ -11,7 +11,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Tailwind CSS + componentes acessíveis (shadcn/ui ou Radix)
 - Vitest (unidade) e Playwright (fluxos principais)
 - Docker Compose para o PostgreSQL local
-- Escala automática (otimização) fica para a Fase 4, como serviço Python separado com OR-Tools. Não implementar no MVP. Roadmap: Fase 2 Pesquisa, Fase 3 Avaliações, Fase 4 escala inteligente e comunicação, Fase 5 trabalhos científicos e maturidade (ver `docs/PLANO.md`).
+- Próximos passos (ver `docs/PLANO.md`): 2 Científico (trabalhos, relatórios da COREME), 3 Avaliações (Pesquisa anônima e Desempenho por competências), 4 Dashboard (Início). Escala automática (OR-Tools) abandonada por enquanto: não implementar.
 
 ## Idioma e formatos
 - Interface, mensagens, commits e documentação em português do Brasil.
@@ -49,5 +49,5 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Checagem completa (lint, tipos e testes): `npm run check`
 - Testes de unidade: `npm test`; ponta a ponta (Playwright, Edge instalado, banco `atlas_e2e`): `npm run e2e`
 - Migrar banco: `npx prisma migrate dev`; popular seeds fictícios: `npm run db:seed`
-- Menu lateral por módulos: tudo de escala (quadro de rodízio, escala do mês, minha escala, folgas, regras de folga, serviços e feriados) fica como subitem de "Escalas"; Pesquisa e Avaliações são módulos futuros (aparecem como "Em breve"). Itens em `src/components/layout/menu-itens.ts`.
+- Menu lateral por módulos: tudo de escala (quadro de rodízio, escala do mês, minha escala, folgas, regras de folga, serviços e feriados) fica como subitem de "Escalas"; Científico e Avaliações são módulos futuros (aparecem como "Em breve"). Itens em `src/components/layout/menu-itens.ts`.
 - Perfis: `COORDINATOR` (inclui as funções de administração), `PRECEPTOR`, `RESIDENT`; matriz em `src/lib/rbac/permissoes.ts`. Anos: ME1, ME2, ME3.

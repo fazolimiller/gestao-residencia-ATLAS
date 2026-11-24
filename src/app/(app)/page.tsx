@@ -1,46 +1,38 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
-import { filtroDeAvisosVisiveis } from "@/lib/avisos-servidor";
 import { db } from "@/lib/db";
-import { formatarDiaCalendario } from "@/lib/datas";
-import { ROTULO_TIPO_PLANTAO } from "@/lib/escala/descricao";
-import { paraDate } from "@/lib/escala/servico";
+import { filtroDeAvisosVisiveis } from "@/lib/avisos-servidor";
 import { Cartao, CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 
+/**
+ * Tela inicial provisória. O painel (dashboard) completo será construído em uma etapa futura;
+ * por enquanto ela só traz saudação e atalhos com contadores.
+ */
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const { acesso } = await searchParams;
   const usuario = await exigirUsuario();
-  const hoje = paraDate(new Date().toISOString().slice(0, 10));
+  const coordenacao = podeFazer(usuario.perfil, "folga.decidir");
 
-  const filtroAvisos = await filtroDeAvisosVisiveis(usuario);
-  const [plantoes, estagioAtual, pedidosPendentes, avisosNaoLidos] = await Promise.all([
-    db.shiftAssignment.findMany({
-      where: { residentId: usuario.id, status: "PUBLISHED", shift: { date: { gte: hoje } } },
-      orderBy: { shift: { date: "asc" } },
-      take: 3,
-      select: { id: true, shift: { select: { date: true, kind: true } } },
-    }),
-    db.rotation.findFirst({
-      where: { residentId: usuario.id, startDate: { lte: hoje }, endDate: { gte: hoje } },
-      select: { type: true, endDate: true, site: { select: { name: true } } },
-    }),
-    // Coordenação: pedidos aguardando decisão. Residente: os próprios pedidos pendentes.
-    podeFazer(usuario.perfil, "folga.decidir")
+  const [pedidosPendentes, avisosNaoLidos] = await Promise.all([
+    coordenacao
       ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
       : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
     // A coordenação gerencia os avisos (não conta como "não lido").
     podeFazer(usuario.perfil, "aviso.publicar")
       ? Promise.resolve(0)
-      : db.announcement.count({ where: { AND: [filtroAvisos, { reads: { none: { userId: usuario.id } } }] } }),
+      : db.announcement.count({
+          where: { AND: [await filtroDeAvisosVisiveis(usuario), { reads: { none: { userId: usuario.id } } }] },
+        }),
   ]);
+
+  const primeiroNome = usuario.nome.split(" ")[0];
+  const link = "font-medium text-petrol-text underline-offset-2 hover:underline";
 
   return (
     <>
-      <CabecalhoPagina
-        titulo="Início"
-        descricao="Resumo dos seus plantões, folgas e avisos."
-      />
+      <CabecalhoPagina titulo="Início" descricao={`Olá, ${primeiroNome}. Use o menu ao lado para navegar.`} />
+
       {acesso === "negado" && (
         <p
           role="alert"
@@ -49,44 +41,33 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           Seu perfil não tem acesso à página solicitada.
         </p>
       )}
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Cartao titulo="Próximos plantões">
-          {plantoes.length === 0 ? (
-            "Nenhum plantão escalado por enquanto."
-          ) : (
-            <ul className="flex flex-col gap-1.5">
-              {plantoes.map((a) => (
-                <li key={a.id}>
-                  {formatarDiaCalendario(a.shift.date)} · {ROTULO_TIPO_PLANTAO[a.shift.kind]}
-                </li>
-              ))}
-            </ul>
-          )}
+        <Cartao titulo="Escala do mês">
+          <Link href="/escalas/mes" className={link}>
+            Abrir a escala do mês
+          </Link>
+          <p className="mt-1 text-xs text-ink-muted">Dá para exportar em PDF.</p>
         </Cartao>
-        <Cartao titulo="Estágio atual">
-          {estagioAtual
-            ? `${estagioAtual.type === "VACATION" ? "Férias" : estagioAtual.site?.name} até ${formatarDiaCalendario(estagioAtual.endDate)}.`
-            : "Sem estágio ou férias em andamento."}
-        </Cartao>
-        <Cartao titulo="Folgas pendentes">
+
+        <Cartao titulo={coordenacao ? "Pedidos de folga" : "Meus pedidos de folga"}>
           {pedidosPendentes === 0 ? (
-            "Nenhuma folga aguardando decisão."
+            "Nenhum pedido aguardando decisão."
           ) : (
-            <Link href="/escalas/folgas" className="font-medium text-petrol-text underline-offset-2 hover:underline">
+            <Link href="/escalas/folgas" className={link}>
               {pedidosPendentes} pedido{pedidosPendentes > 1 ? "s" : ""} aguardando decisão
             </Link>
           )}
         </Cartao>
-        <Cartao titulo="Avisos não lidos">
-          {avisosNaoLidos === 0 ? (
-            "Você não tem avisos novos."
-          ) : (
-            <Link href="/avisos" className="font-medium text-petrol-text underline-offset-2 hover:underline">
-              {avisosNaoLidos} aviso{avisosNaoLidos > 1 ? "s" : ""} para ler
-            </Link>
-          )}
+
+        <Cartao titulo="Avisos">
+          <Link href="/avisos" className={link}>
+            {avisosNaoLidos === 0 ? "Ver avisos" : `${avisosNaoLidos} aviso${avisosNaoLidos > 1 ? "s" : ""} para ler`}
+          </Link>
         </Cartao>
       </div>
+
+      <p className="mt-6 text-xs text-ink-muted">Em breve: um painel com os principais indicadores da residência.</p>
     </>
   );
 }

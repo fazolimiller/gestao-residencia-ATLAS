@@ -1,0 +1,50 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { PDFDocument } from "pdf-lib";
+import { entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
+
+const PASTA = path.join("test-results", "pdf");
+
+async function baixar(page: Page, nomeArquivo: string) {
+  await irPara(page, "/escalas/mes?mes=2026-12");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Exportar PDF" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("escala-2026-12.pdf");
+  const destino = path.join(PASTA, nomeArquivo);
+  await download.saveAs(destino);
+  return readFile(destino);
+}
+
+test.describe("Exportar a escala do mês em PDF", () => {
+  test("sem login, o endereço do PDF manda para o login", async ({ page }) => {
+    await page.goto("/escalas/mes/pdf?mes=2026-12");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("a coordenação exporta com os rascunhos; o residente só recebe o publicado", async ({ browser }) => {
+    const ctxAdmin = await browser.newContext({ acceptDownloads: true });
+    const ctxResidente = await browser.newContext({ acceptDownloads: true });
+    const admin = await ctxAdmin.newPage();
+    const residente = await ctxResidente.newPage();
+
+    await entrarComoAdmin(admin);
+    const pdfAdmin = await baixar(admin, "escala-coordenacao.pdf");
+    expect(pdfAdmin.subarray(0, 5).toString()).toBe("%PDF-");
+    const docAdmin = await PDFDocument.load(pdfAdmin);
+    expect(docAdmin.getPageCount()).toBeGreaterThanOrEqual(1);
+    expect(docAdmin.getTitle()).toBe("Escala de dezembro de 2026");
+
+    await entrarComoResidente(residente, "me1.1@atlas.test");
+    const pdfResidente = await baixar(residente, "escala-residente.pdf");
+    expect(pdfResidente.subarray(0, 5).toString()).toBe("%PDF-");
+
+    // Dezembro está todo em rascunho: o PDF do residente fica sem os nomes e é bem menor.
+    expect(pdfResidente.length).toBeLessThan(pdfAdmin.length);
+
+    await ctxAdmin.close();
+    await ctxResidente.close();
+  });
+});

@@ -10,7 +10,7 @@ import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
 import { ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
 
-const CHAVE_GRUPOS = "atlas.menu.grupos-fechados";
+const CHAVE_GRUPOS = "atlas.menu.grupos";
 
 // Estado dos grupos do menu: lido do navegador, com cópia em memória caso o armazenamento esteja bloqueado.
 let gruposEmMemoria: string | null = null;
@@ -19,9 +19,9 @@ const ouvintes = new Set<() => void>();
 function lerGrupos(): string {
   if (gruposEmMemoria === null) {
     try {
-      gruposEmMemoria = window.localStorage.getItem(CHAVE_GRUPOS) ?? "[]";
+      gruposEmMemoria = window.localStorage.getItem(CHAVE_GRUPOS) ?? "{}";
     } catch {
-      gruposEmMemoria = "[]";
+      gruposEmMemoria = "{}";
     }
   }
   return gruposEmMemoria;
@@ -71,15 +71,13 @@ export function AppShell({
   const [abertoMobile, setAbertoMobile] = useState(false);
   const itens = filtrarMenu(usuario.perfil);
 
-  // Grupos recolhidos pelo usuário (lembrados neste navegador). Por padrão tudo começa aberto.
-  const guardado = useSyncExternalStore(assinarGrupos, lerGrupos, () => "[]");
-  const fechados = useMemo(() => new Set<string>(JSON.parse(guardado) as string[]), [guardado]);
+  // Escolha do usuário para cada grupo (lembrada neste navegador). Sem escolha, o grupo começa
+  // recolhido, salvo se a página atual estiver dentro dele.
+  const guardado = useSyncExternalStore(assinarGrupos, lerGrupos, () => "{}");
+  const preferencias = useMemo(() => JSON.parse(guardado) as Record<string, boolean>, [guardado]);
 
   function alternarGrupo(href: string, abrir: boolean) {
-    const proximo = new Set(fechados);
-    if (abrir) proximo.delete(href);
-    else proximo.add(href);
-    gravarGrupos(JSON.stringify([...proximo]));
+    gravarGrupos(JSON.stringify({ ...preferencias, [href]: abrir }));
   }
 
   const rodape = (
@@ -131,7 +129,7 @@ export function AppShell({
 
           // Grupo com subitens: o título abre e fecha a lista.
           if (subitens) {
-            const aberto = !fechados.has(href);
+            const aberto = preferencias[href] ?? subitens.some((sub) => ativo(pathname, sub.href));
             const idLista = `${prefixo}-submenu-${href.replace(/\W+/g, "-")}`;
             return (
               <div key={href}>
