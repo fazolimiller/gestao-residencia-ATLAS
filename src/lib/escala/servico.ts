@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import {
   coberturaDiaria,
+  diurnoEmDiaUtil,
   estagiosSobrepostos,
   externoEmPlantaoInterno,
   folgasPlanejadas,
@@ -135,6 +136,10 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
   }));
 
   return [
+    ...diurnoEmDiaUtil(
+      plantoes.map((p) => ({ id: p.id, data: diaIso(p.date), tipo: p.kind })),
+      feriados,
+    ),
     ...plantoesSobrepostos(atribuidos),
     ...plantoesEmFolga(atribuidos, folgas),
     ...plantoesEmFerias(atribuidos, periodos),

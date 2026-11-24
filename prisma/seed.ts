@@ -112,37 +112,46 @@ async function semearEscalas() {
       const iso = d.toISOString().slice(0, 10);
       const semana = d.getUTCDay();
       const util = semana >= 1 && semana <= 5 && !feriadosSet.has(iso);
-      const tipo = !util || semana === 3 ? "H7_22" : "H7_19";
+      // O 7h às 19h em dia útil é rotina e não vira plantão. Fim de semana e feriado têm diurno e noturno.
+      const tiposDoDia: { tipo: "DAY" | "NIGHT"; vagas: number }[] = util
+        ? [{ tipo: "NIGHT", vagas: 1 }]
+        : [
+            { tipo: "DAY", vagas: 2 },
+            { tipo: "NIGHT", vagas: 1 },
+          ];
 
-      const plantao = await db.shift.create({
-        data: {
-          date: d,
-          kind: tipo,
-          siteId: locais["Centro Cirúrgico"],
-          slots: 2,
-          status,
-          publishedAt: status === "PUBLISHED" ? new Date() : null,
-        },
-      });
-      const candidatos = livres(d);
-      for (let n = 0; n < 2 && candidatos.length > 0; n++) {
-        const r = candidatos[rodada++ % candidatos.length];
-        if (n === 1 && candidatos.length === 1) break;
-        const atribuicao = await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId } });
-        for (const f of folgasPlanejadas({ regras, ano: r.year, data: iso, tipo, feriados: feriadosSet })) {
-          const df = dia(f);
-          if (!ocupado(r.userId, df)) {
-            await db.leaveRequest.create({
-              data: {
-                residentId: r.userId,
-                startDate: df,
-                endDate: df,
-                origin: "PLANNED",
-                status: "APPROVED",
-                leaveType: "Folga planejada",
-                shiftAssignmentId: atribuicao.id,
-              },
-            });
+      for (const { tipo, vagas } of tiposDoDia) {
+        const plantao = await db.shift.create({
+          data: {
+            date: d,
+            kind: tipo,
+            siteId: locais["Centro Cirúrgico"],
+            slots: vagas,
+            status,
+            publishedAt: status === "PUBLISHED" ? new Date() : null,
+          },
+        });
+        const candidatos = livres(d);
+        for (let n = 0; n < vagas && candidatos.length > 0; n++) {
+          // Escolha determinística, mas espalhada entre os anos, sem repetir o residente no plantão.
+          rodada += 7;
+          const r = candidatos.splice((rodada + d.getUTCDate()) % candidatos.length, 1)[0];
+          const atribuicao = await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId } });
+          for (const f of folgasPlanejadas({ regras, ano: r.year, data: iso, tipo, feriados: feriadosSet })) {
+            const df = dia(f);
+            if (!ocupado(r.userId, df)) {
+              await db.leaveRequest.create({
+                data: {
+                  residentId: r.userId,
+                  startDate: df,
+                  endDate: df,
+                  origin: "PLANNED",
+                  status: "APPROVED",
+                  leaveType: "Folga planejada",
+                  shiftAssignmentId: atribuicao.id,
+                },
+              });
+            }
           }
         }
       }

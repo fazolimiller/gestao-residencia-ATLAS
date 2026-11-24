@@ -12,36 +12,36 @@ const SEM_FERIADOS = new Set<string>();
 describe("folgasPlanejadas", () => {
   it("ME1 que trabalha no sábado folga na segunda", () => {
     // 2026-12-05 é sábado.
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-05", tipo: "H7_19", feriados: SEM_FERIADOS })).toEqual([
+    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-05", tipo: "DAY", feriados: SEM_FERIADOS })).toEqual([
       "2026-12-07",
     ]);
   });
 
-  it("o plantão 7-22h conta como noturno e gera folga", () => {
+  it("o plantão noturno (19h às 22h) gera folga", () => {
     // 2026-12-02 é quarta-feira.
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-02", tipo: "H7_22", feriados: SEM_FERIADOS })).toEqual([
+    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-02", tipo: "NIGHT", feriados: SEM_FERIADOS })).toEqual([
       "2026-12-03",
     ]);
   });
 
-  it("junta as regras que valem ao mesmo tempo (sábado 7-22h)", () => {
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-05", tipo: "H7_22", feriados: SEM_FERIADOS })).toEqual([
+  it("junta as regras que valem ao mesmo tempo (noturno de sábado)", () => {
+    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-05", tipo: "NIGHT", feriados: SEM_FERIADOS })).toEqual([
       "2026-12-06",
       "2026-12-07",
     ]);
   });
 
-  it("não gera folga sem regra para o ano, em dia comum 7-19h ou em sobreaviso", () => {
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME3", data: "2026-12-05", tipo: "H7_19", feriados: SEM_FERIADOS })).toEqual([]);
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-02", tipo: "H7_19", feriados: SEM_FERIADOS })).toEqual([]);
+  it("não gera folga sem regra para o ano, em dia útil comum ou em sobreaviso", () => {
+    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME3", data: "2026-12-05", tipo: "DAY", feriados: SEM_FERIADOS })).toEqual([]);
+    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-02", tipo: "DAY", feriados: SEM_FERIADOS })).toEqual([]);
     expect(folgasPlanejadas({ regras: REGRAS, ano: "ME1", data: "2026-12-05", tipo: "STANDBY", feriados: SEM_FERIADOS })).toEqual([]);
   });
 
   it("ignora regras desativadas e usa feriados cadastrados", () => {
     const feriados = new Set(["2026-12-25"]);
-    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME3", data: "2026-12-25", tipo: "H7_19", feriados })).toEqual([]);
+    expect(folgasPlanejadas({ regras: REGRAS, ano: "ME3", data: "2026-12-25", tipo: "DAY", feriados })).toEqual([]);
     const ativada = REGRAS.map((r) => (r.ano === "ME3" ? { ...r, ativa: true } : r));
-    expect(folgasPlanejadas({ regras: ativada, ano: "ME3", data: "2026-12-25", tipo: "H7_19", feriados })).toEqual([
+    expect(folgasPlanejadas({ regras: ativada, ano: "ME3", data: "2026-12-25", tipo: "DAY", feriados })).toEqual([
       "2026-12-26",
     ]);
   });

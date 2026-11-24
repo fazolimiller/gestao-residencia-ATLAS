@@ -186,8 +186,8 @@ enum RotationType {
 }
 
 enum ShiftKind {
-  H7_19
-  H7_22
+  DAY
+  NIGHT
   STANDBY
 }
 

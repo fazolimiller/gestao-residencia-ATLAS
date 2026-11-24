@@ -13,7 +13,7 @@ const LINHAS: { tipo: TipoDia; rotulo: string; ajuda: string }[] = [
   { tipo: "SATURDAY", rotulo: "Plantão no sábado", ajuda: "Folga N dias depois (2 = segunda-feira)" },
   { tipo: "SUNDAY", rotulo: "Plantão no domingo", ajuda: "Folga N dias depois" },
   { tipo: "HOLIDAY", rotulo: "Plantão em feriado", ajuda: "Folga N dias depois" },
-  { tipo: "NIGHT_SHIFT", rotulo: "Plantão 7h às 22h (noturno)", ajuda: "Folga N dias depois" },
+  { tipo: "NIGHT_SHIFT", rotulo: "Plantão noturno (19h às 22h)", ajuda: "Folga N dias depois" },
 ];
 
 export function EditorRegras({ iniciais }: { iniciais: CelulaRegra[] }) {
@@ -92,7 +92,7 @@ export function EditorRegras({ iniciais }: { iniciais: CelulaRegra[] }) {
         </table>
       </div>
       <p className="text-xs text-ink-muted">
-        0 = sem folga. Se um plantão se encaixar em mais de uma regra (ex.: sábado 7h às 22h), cada regra gera sua folga.
+        0 = sem folga. Se um plantão se encaixar em mais de uma regra (ex.: plantão noturno de sábado), cada regra gera sua folga.
         Valores marcados como exemplo ainda não foram confirmados pela coordenação.
       </p>
       <div aria-live="polite">

@@ -4,7 +4,7 @@ import type { AnoResidencia, Dia, RegraFolga, TipoPlantao } from "./tipos";
 /**
  * Folga planejada: dado um plantão presencial, devolve os dias de folga que as regras
  * (editáveis pela coordenação) determinam. Várias regras podem valer ao mesmo tempo
- * (ex.: sábado 7-22h); datas repetidas são unificadas.
+ * (ex.: plantão noturno de sábado); datas repetidas são unificadas.
  */
 export function folgasPlanejadas(args: {
   regras: RegraFolga[];
@@ -21,7 +21,7 @@ export function folgasPlanejadas(args: {
   if (semana === 6) aplicaveis.add("SATURDAY");
   if (semana === 0) aplicaveis.add("SUNDAY");
   if (feriados.has(data)) aplicaveis.add("HOLIDAY");
-  if (tipo === "H7_22") aplicaveis.add("NIGHT_SHIFT");
+  if (tipo === "NIGHT") aplicaveis.add("NIGHT_SHIFT");
 
   const dias = new Set<Dia>();
   for (const r of regras) {

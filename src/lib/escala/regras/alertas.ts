@@ -18,11 +18,14 @@ function ehPlantaoPresencial(p: PlantaoAtribuido) {
   return p.tipo !== "STANDBY";
 }
 
-/** Mesmo residente em dois plantões presenciais no mesmo dia (ambos começam às 7h). */
+/**
+ * Mesmo residente em dois plantões do mesmo tipo no mesmo dia (mesmo horário).
+ * Diurno (7h às 19h) seguido de noturno (19h às 22h) não se sobrepõe.
+ */
 export function plantoesSobrepostos(atribuicoes: PlantaoAtribuido[]): Alerta[] {
   const porChave = new Map<string, PlantaoAtribuido[]>();
   for (const a of atribuicoes.filter(ehPlantaoPresencial)) {
-    const chave = `${a.residenteId}|${a.data}`;
+    const chave = `${a.residenteId}|${a.data}|${a.tipo}`;
     porChave.set(chave, [...(porChave.get(chave) ?? []), a]);
   }
   const alertas: Alerta[] = [];
@@ -36,6 +39,19 @@ export function plantoesSobrepostos(atribuicoes: PlantaoAtribuido[]): Alerta[] {
     });
   }
   return alertas;
+}
+
+/**
+ * Plantão diurno (7h às 19h) cadastrado em dia útil: nesses dias esse horário é rotina,
+ * então o plantão provavelmente é um engano. Só avisa; não bloqueia.
+ */
+export function diurnoEmDiaUtil(
+  plantoes: { id: string; data: Dia; tipo: PlantaoAtribuido["tipo"] }[],
+  feriados: ReadonlySet<Dia>,
+): Alerta[] {
+  return plantoes
+    .filter((p) => p.tipo === "DAY" && ehDiaUtil(p.data, feriados))
+    .map((p) => ({ codigo: "DIURNO_EM_DIA_UTIL" as const, data: p.data, referencias: [p.id] }));
 }
 
 /** Plantão presencial em dia de folga (aprovada ou planejada) do residente. */

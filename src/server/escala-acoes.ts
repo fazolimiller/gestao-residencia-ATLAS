@@ -115,7 +115,7 @@ const esquemaPlantoes = z.object({
   inicio: dia,
   fim: z.string().optional(),
   semana: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Marque ao menos um dia da semana."),
-  tipo: z.enum(["H7_19", "H7_22", "STANDBY"], { error: "Escolha o tipo de plantão." }),
+  tipo: z.enum(["DAY", "NIGHT", "STANDBY"], { error: "Escolha o tipo de plantão." }),
   local: idTexto.catch(""),
   vagas: z.coerce.number({ error: "Informe as vagas." }).int().min(1, "Mínimo de 1 vaga.").max(20, "Máximo de 20 vagas."),
 });

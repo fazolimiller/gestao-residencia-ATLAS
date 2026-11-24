@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   coberturaDiaria,
+  diurnoEmDiaUtil,
   estagiosSobrepostos,
   externoEmPlantaoInterno,
   plantoesEmFerias,
@@ -15,7 +16,7 @@ function plantao(p: Partial<PlantaoAtribuido> & { atribuicaoId: string }): Plant
     plantaoId: `p-${p.atribuicaoId}`,
     residenteId: "r1",
     data: "2026-12-05",
-    tipo: "H7_19",
+    tipo: "DAY",
     localInterno: true,
     ...p,
   };
@@ -33,14 +34,23 @@ function periodo(p: Partial<Periodo> & { id: string }): Periodo {
 }
 
 describe("plantoesSobrepostos", () => {
-  it("avisa quando o mesmo residente tem dois plantões presenciais no dia", () => {
+  it("avisa quando o mesmo residente tem dois plantões do mesmo tipo no dia", () => {
     const alertas = plantoesSobrepostos([
-      plantao({ atribuicaoId: "a1", plantaoId: "x" }),
-      plantao({ atribuicaoId: "a2", plantaoId: "y", tipo: "H7_22" }),
+      plantao({ atribuicaoId: "a1", plantaoId: "x", tipo: "NIGHT" }),
+      plantao({ atribuicaoId: "a2", plantaoId: "y", tipo: "NIGHT", localInterno: false }),
     ]);
     expect(alertas).toHaveLength(1);
     expect(alertas[0]).toMatchObject({ codigo: "PLANTAO_SOBREPOSTO", residenteId: "r1", data: "2026-12-05" });
     expect(alertas[0].referencias.sort()).toEqual(["x", "y"]);
+  });
+
+  it("diurno (7h às 19h) seguido de noturno (19h às 22h) não se sobrepõe", () => {
+    expect(
+      plantoesSobrepostos([
+        plantao({ atribuicaoId: "a1", tipo: "DAY" }),
+        plantao({ atribuicaoId: "a2", tipo: "NIGHT" }),
+      ]),
+    ).toEqual([]);
   });
 
   it("não avisa para residentes ou dias diferentes", () => {
@@ -60,6 +70,27 @@ describe("plantoesSobrepostos", () => {
         plantao({ atribuicaoId: "a2", tipo: "STANDBY" }),
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("diurnoEmDiaUtil", () => {
+  // 2026-12-07 é segunda-feira; 2026-12-05 é sábado.
+  it("avisa plantão diurno em dia útil, que é rotina", () => {
+    const alertas = diurnoEmDiaUtil([{ id: "s1", data: "2026-12-07", tipo: "DAY" }], new Set());
+    expect(alertas).toEqual([{ codigo: "DIURNO_EM_DIA_UTIL", data: "2026-12-07", referencias: ["s1"] }]);
+  });
+
+  it("não avisa em fim de semana nem em feriado", () => {
+    expect(diurnoEmDiaUtil([{ id: "s1", data: "2026-12-05", tipo: "DAY" }], new Set())).toEqual([]);
+    expect(diurnoEmDiaUtil([{ id: "s2", data: "2026-12-08", tipo: "DAY" }], new Set(["2026-12-08"]))).toEqual([]);
+  });
+
+  it("não avisa para noturno nem sobreaviso em dia útil", () => {
+    const plantoes = [
+      { id: "n", data: "2026-12-07", tipo: "NIGHT" as const },
+      { id: "s", data: "2026-12-07", tipo: "STANDBY" as const },
+    ];
+    expect(diurnoEmDiaUtil(plantoes, new Set())).toEqual([]);
   });
 });
 

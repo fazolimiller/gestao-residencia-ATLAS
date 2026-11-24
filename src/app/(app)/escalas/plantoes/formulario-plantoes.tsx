@@ -42,14 +42,16 @@ export function FormularioPlantoes({
             </label>
           ))}
         </div>
-        <p className="mt-1 text-xs text-ink-muted">Sem data final, cria só o plantão do dia &quot;De&quot; (se o dia da semana estiver marcado).</p>
+        <p className="mt-1 text-xs text-ink-muted">
+          Sem data final, cria só o plantão do dia &quot;De&quot; (se o dia da semana estiver marcado). O horário de 7h às 19h em dia útil é rotina e não precisa de plantão.
+        </p>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <label htmlFor="tipo-plantao" className="block text-sm font-medium text-navy">Tipo</label>
-          <select id="tipo-plantao" name="tipo" defaultValue="H7_19" className={SELECT}>
-            <option value="H7_19">7h às 19h</option>
-            <option value="H7_22">7h às 22h</option>
+          <select id="tipo-plantao" name="tipo" defaultValue="NIGHT" className={SELECT}>
+            <option value="NIGHT">Noturno (19h às 22h)</option>
+            <option value="DAY">Diurno (7h às 19h) — só fim de semana e feriado</option>
             <option value="STANDBY">Sobreaviso</option>
           </select>
         </div>

@@ -10,7 +10,7 @@ import { BotaoAcao } from "@/components/ui/botao-acao";
 import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
 import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
-import { ROTULO_TIPO_PLANTAO, dataCurta } from "@/lib/escala/descricao";
+import { ROTULO_CURTO_PLANTAO, ROTULO_TIPO_PLANTAO, dataCurta } from "@/lib/escala/descricao";
 import { diaDaSemanaNumero, diasEntre } from "@/lib/escala/regras";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, normalizarMes, paraDate } from "@/lib/escala/servico";
 import { excluirPlantao, publicarMes, removerAtribuicao } from "@/server/escala-acoes";
@@ -20,7 +20,7 @@ import { AtribuirResidente } from "./atribuir-residente";
 export const metadata: Metadata = { title: "Plantões" };
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const TIPOS = ["H7_19", "H7_22", "STANDBY"] as const;
+const TIPOS = ["DAY", "NIGHT", "STANDBY"] as const;
 
 function texto(v: string | string[] | undefined): string {
   return typeof v === "string" ? v : "";
@@ -188,7 +188,7 @@ export default async function Plantoes({ searchParams }: PageProps<"/escalas/pla
                               title={`${ROTULO_TIPO_PLANTAO[s.kind]} · ${s.site.name} · ${s.assignments.length}/${s.slots}${s.status === "DRAFT" ? " (rascunho)" : ""}`}
                             >
                               {comAlerta.has(s.id) && <TriangleAlert size={11} aria-label="Com alerta" />}
-                              {ROTULO_TIPO_PLANTAO[s.kind].replace(" às ", "-").replace("h", "")} {s.assignments.length}/{s.slots}
+                              {ROTULO_CURTO_PLANTAO[s.kind]} {s.assignments.length}/{s.slots}
                             </span>
                           ))}
                           {lista.length > 3 && <span className="text-[10px] text-ink-muted">+{lista.length - 3}</span>}
