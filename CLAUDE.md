@@ -1,0 +1,50 @@
+# Atlas — Plataforma Integrada de Formação Médica
+
+Sistema web interno para gerenciar uma residência médica de anestesiologia (a princípio): escalas (estágios internos e externos, plantões, feriados, pedidos de folga), trabalhos científicos, avisos internos e avaliações/pesquisas. Cada pessoa tem o seu login. O dono do projeto é anestesiologista e coordenador da residência; o público é a coordenação, os preceptores (staff) e os residentes.
+
+Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/README.md` (identidade visual).
+
+## Stack (decidida)
+- Next.js (App Router) + TypeScript estrito
+- PostgreSQL + Prisma (migrações versionadas)
+- Auth.js ou Better Auth, com login por e-mail e senha; sem cadastro público (contas criadas pela coordenação)
+- Tailwind CSS + componentes acessíveis (shadcn/ui ou Radix)
+- Vitest (unidade) e Playwright (fluxos principais)
+- Docker Compose para o PostgreSQL local
+- Escala automática (otimização) fica para a Fase 2, como serviço Python separado com OR-Tools. Não implementar no MVP.
+
+## Idioma e formatos
+- Interface, mensagens, commits e documentação em português do Brasil.
+- Fuso `America/Sao_Paulo`. Datas em dd/mm/aaaa. Guardar datas e horários em UTC no banco e converter na borda.
+- Nomes de código (variáveis, tabelas) em inglês.
+
+## Domínio (glossário)
+- **Residente (ME1, ME2, ME3):** médico em formação; anestesiologia tem 3 anos.
+- **Preceptor:** médico supervisor.
+- **Coordenação / COREME:** quem gerencia a residência.
+- **Estágio (rodízio):** período em que o residente fica em um serviço. Pode ser **interno** (no hospital da residência) ou **externo** (em outra instituição conveniada).
+- **Plantão:** turno de trabalho com data, horário e local, os plantões são das 7-19h ou das 7-22h **Sobreaviso:** disponibilidade fora do local - aqui só se aplica para transplante.
+- **Folga / pedido de folga:** existem folgas já planejadas, de acordo com plantões de final de semana, feriado ou das 7-22h - elas podem ser trocadas, mediante a aprovação solicitação de ausência, com fluxo de aprovação.
+- **Escala de feriado:** distribuição dos plantões em feriados.
+
+## Regras de ouro
+1. **Segurança e LGPD primeiro.** Dados de pessoas e avaliações são sensíveis. Controle de acesso por perfil em toda rota e consulta (nunca só na interface). Hash de senha forte (argon2 ou bcrypt), cookies httpOnly, proteção CSRF, limite de tentativas de login, log de auditoria para ações administrativas. Sem dados pessoais em logs.
+2. **Nunca usar dados reais** no repositório, nos testes ou nos seeds. Seeds com pessoas e hospitais fictícios.
+3. **Regras de escala são parametrizáveis**, não fixas no código (limites de carga horária, descanso, etc. variam e mudam). Não inventar números regulatórios: deixar como configuração com valores de exemplo claramente marcados.
+4. **Identidade visual obrigatória:** usar os tokens de `brand/tokens.css` e `brand/tokens.json`, fonte Inter e os ativos em `brand/assets`. Não criar cores novas sem necessidade.
+5. **Acessibilidade:** contraste mínimo 4,5:1 para texto, foco visível, navegação por teclado, rótulos em formulários.
+6. **Trabalhar em passos pequenos:** propor o plano, esperar aprovação nos pontos de checagem, commits curtos, testes para toda regra de negócio de escala.
+
+## Definição de pronto (qualquer tarefa)
+- Tipagem sem erros, lint limpo, testes passando.
+- Permissões testadas (cada perfil vê e faz só o que deve).
+- Texto em português correto, sem placeholders ("lorem ipsum").
+- README atualizado se mudou algo de instalação ou uso.
+
+## Comandos
+- Instalar: `npm install`
+- Desenvolvimento: `npm run dev` (http://localhost:3000)
+- Banco local (exige Docker Desktop): `docker compose up -d`; copiar `.env.example` para `.env`
+- Checagem completa (lint, tipos e testes): `npm run check`
+- Testes de unidade: `npm test`
+- Migrar banco e popular seeds: a definir na etapa 2 (Prisma)
