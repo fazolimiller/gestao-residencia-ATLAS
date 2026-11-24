@@ -7,7 +7,7 @@ test.describe("Login e permissões por perfil", () => {
     await page.getByLabel("E-mail").fill("admin@atlas.test");
     await page.getByLabel("Senha").fill("senha-errada");
     await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.getByRole("alert")).toContainText("E-mail ou senha incorretos");
+    await expect(page.getByRole("alert").filter({ hasText: "E-mail ou senha incorretos" })).toBeVisible();
     // O e-mail digitado não é apagado após o erro.
     await expect(page.getByLabel("E-mail")).toHaveValue("admin@atlas.test");
   });
@@ -37,7 +37,7 @@ test.describe("Login e permissões por perfil", () => {
     await entrarComoResidente(page, "me1.1@atlas.test");
     await page.goto("/admin/usuarios");
     await expect(page).toHaveURL(/acesso=negado/);
-    await expect(page.getByRole("alert")).toContainText("não tem acesso");
+    await expect(page.getByRole("alert").filter({ hasText: "não tem acesso" })).toBeVisible();
     await page.goto("/escalas/regras-folga");
     await expect(page).toHaveURL(/acesso=negado/);
   });

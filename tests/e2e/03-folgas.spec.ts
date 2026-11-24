@@ -23,7 +23,7 @@ test("o residente pede folga, a coordenação aprova e o residente é avisado", 
   // Pedido no passado é recusado, sem perder o que foi digitado.
   await residente.getByLabel("Início").fill("2020-01-10");
   await residente.getByRole("button", { name: "Enviar pedido" }).click();
-  await expect(residente.getByRole("alert")).toContainText("hoje ou em uma data futura");
+  await expect(residente.getByRole("alert").filter({ hasText: "hoje ou em uma data futura" })).toBeVisible();
 
   // 2) A coordenação recebe a notificação e vê o pedido na fila.
   await entrarComoAdmin(admin);

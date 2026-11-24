@@ -2,6 +2,17 @@
 
 Documento de referência. Ele resume o que foi decidido na conversa de concepção e define o escopo, a arquitetura e as fases. Itens marcados com **[decidir]** dependem do dono do projeto.
 
+## 0. Decisões tomadas durante o MVP (substituem o que estiver em conflito abaixo)
+
+- **Perfis:** o admin foi fundido na coordenação. Perfis: Coordenador (inclui administração), Preceptor e Residente. Anos: ME1, ME2, ME3.
+- **Rotina e plantões:** todos trabalham 7h às 19h em dia útil; isso é rotina e não entra como plantão. Plantões: **noturno (19h às 22h)** e **diurno (7h às 19h) só em sábado, domingo e feriado**. Não há sobreaviso na escala (o transplante é um estágio). Os plantões não têm local nem vagas: quantos residentes forem necessários.
+- **Estágios:** 30 dias cada, mais 1 mês de férias por residente. Internos: Intensiva, UTI Neonatal, Transplante. Externos: Optativo, Trauma, Obstetrícia.
+- **Escala do mês:** uma tela única (uma linha por dia) com Endoscopia e Ambulatório (escalas diárias, só em dia útil, mínimo de 1 residente configurável), Diurno, Noturno e Folga. Substitui as telas separadas de plantões e escalas diárias.
+- **Folga planejada:** gerada ao escalar o plantão, por regras editáveis pela coordenação (ano de residência × tipo de plantão/dia → dias depois). A coordenação também adiciona e remove folgas na escala.
+- **Pedidos de folga:** o residente pede folga ou a troca de uma folga planejada; a coordenação decide (recusar exige motivo); há notificação dentro do sistema (sino).
+- **Avisos:** só a coordenação publica; público: todos, residentes de um ano ou um perfil; categorias Geral, Prova, Obrigação e Evento; confirmação de leitura com contador.
+- **Segurança:** limite de tentativas de login no banco (por IP e por IP + e-mail), cabeçalhos HTTP e CSP em produção, auditoria das ações administrativas. Veja `docs/SEGURANCA.md`.
+
 ## 1. Visão
 
 Uma plataforma única para a residência de anestesiologia, que substitui planilhas e grupos de mensagem:

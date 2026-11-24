@@ -1,5 +1,7 @@
 # Prompt para o Claude Code — MVP do Atlas
 
+> **Nota (MVP concluído):** este é o prompt original. As decisões tomadas durante a construção (perfil admin fundido na coordenação, tipos de plantão, Escala do mês, folgas e avisos) estão em `docs/PLANO.md`, seção 0, e prevalecem sobre o texto abaixo.
+
 Como usar: abra o Claude Code na raiz desta pasta (onde está o `CLAUDE.md`), ative o modo de planejamento e cole o texto da seção "Prompt". Ele lê os documentos do projeto, propõe um plano e só avança depois da sua aprovação em cada ponto de checagem.
 
 ---

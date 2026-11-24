@@ -57,8 +57,11 @@ O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio d
 | `npm run dev` | Servidor de desenvolvimento |
 | `npm run check` | Lint, tipos e testes |
 | `npm test` | Testes de unidade (Vitest) |
+| `npm run e2e` | Testes de ponta a ponta (Playwright): login, escala, folgas e avisos. Usam o Microsoft Edge instalado, um banco `atlas_e2e` recriado a cada execução e uma cópia de produção na porta 3100; não mexem no banco nem no servidor de desenvolvimento. Exigem o Docker ligado. |
 | `npx prisma migrate dev` | Aplica migrações no banco local |
 | `npm run db:seed` | Popula contas fictícias |
 
 ## Segurança
+Veja `docs/SEGURANCA.md` (revisão do MVP e o que falta antes de produção).
+
 Sem cadastro público: a coordenação cria as contas e o primeiro acesso exige troca de senha e aceite do termo. As permissões são verificadas no servidor (`src/lib/rbac`). O texto do termo em `src/lib/termo.ts` é um **rascunho** e precisa de revisão da COREME e da TI antes do uso com pessoas reais.
