@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useFormulario } from "@/lib/use-formulario";
 import { concluirPrimeiroAcesso } from "@/server/auth-acoes";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
@@ -11,9 +11,9 @@ export function FormularioPrimeiroAcesso({
   exigeSenha: boolean;
   termo: string[];
 }) {
-  const [estado, acao, pendente] = useActionState(concluirPrimeiroAcesso, {});
+  const [estado, acao, pendente] = useFormulario(concluirPrimeiroAcesso, {});
   return (
-    <form action={acao} className="flex flex-col gap-4">
+    <form onSubmit={acao} className="flex flex-col gap-4">
       {exigeSenha && (
         <>
           <Campo rotulo="Senha temporária" id="senhaAtual" type="password" autoComplete="current-password" required />

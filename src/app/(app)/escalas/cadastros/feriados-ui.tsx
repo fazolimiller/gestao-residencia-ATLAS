@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useFormulario } from "@/lib/use-formulario";
+import { useTransition } from "react";
 import { criarFeriado, excluirFeriado, importarFeriados } from "@/server/cadastros-acoes";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
@@ -21,12 +22,12 @@ export function BotaoExcluirFeriado({ id }: { id: string }) {
 }
 
 export function FormulariosFeriado({ ano }: { ano: number }) {
-  const [novo, acaoNovo, pendenteNovo] = useActionState(criarFeriado, {});
-  const [importado, acaoImportar, pendenteImportar] = useActionState(importarFeriados, {});
+  const [novo, acaoNovo, pendenteNovo] = useFormulario(criarFeriado, {});
+  const [importado, acaoImportar, pendenteImportar] = useFormulario(importarFeriados, {});
 
   return (
     <div className="flex flex-col gap-6">
-      <form action={acaoImportar} className="flex flex-col gap-3">
+      <form onSubmit={acaoImportar} className="flex flex-col gap-3">
         <p>
           Cadastra os feriados nacionais do ano escolhido que ainda não existem. Feriados estaduais e
           municipais devem ser acrescentados abaixo.
@@ -43,7 +44,7 @@ export function FormulariosFeriado({ ano }: { ano: number }) {
         </BotaoPrimario>
       </form>
 
-      <form action={acaoNovo} className="flex flex-col gap-3 border-t border-line pt-5" key={novo.ok ?? "novo"}>
+      <form onSubmit={acaoNovo} className="flex flex-col gap-3 border-t border-line pt-5" key={novo.ok ?? "novo"}>
         <Campo rotulo="Data" id="data" type="date" required />
         <Campo rotulo="Nome do feriado" id="nome" type="text" maxLength={80} required />
         <Erro mensagem={novo.erro} />

@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useFormulario } from "@/lib/use-formulario";
+import { useState, useTransition } from "react";
 import { alternarServicoAtivo, atualizarServico } from "@/server/cadastros-acoes";
 import { BotaoPrimario, Erro } from "@/components/ui/campos";
 import { CamposServico, ROTULO_TIPO, ROTULO_USO, type DadosServico } from "./campos-servico";
 
 function Edicao({ servico, aoFechar }: { servico: DadosServico; aoFechar: () => void }) {
-  const [estado, acao, pendente] = useActionState(
+  const [estado, acao, pendente] = useFormulario(
     async (anterior: { erro?: string; ok?: string }, dados: FormData) => {
       const resultado = await atualizarServico(servico.id!, anterior, dados);
       if (resultado.ok) aoFechar();
@@ -15,7 +16,7 @@ function Edicao({ servico, aoFechar }: { servico: DadosServico; aoFechar: () => 
     {},
   );
   return (
-    <form action={acao} className="flex flex-col gap-4 py-3">
+    <form onSubmit={acao} className="flex flex-col gap-4 py-3">
       <CamposServico prefixo={servico.id!} inicial={servico} />
       <Erro mensagem={estado.erro} />
       <div className="flex gap-2">

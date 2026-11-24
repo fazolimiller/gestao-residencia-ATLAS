@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useFormulario } from "@/lib/use-formulario";
 import { criarServico } from "@/server/cadastros-acoes";
 import { BotaoPrimario, Erro } from "@/components/ui/campos";
 import { CamposServico } from "./campos-servico";
 
 export function FormularioServico() {
-  const [estado, acao, pendente] = useActionState(criarServico, {});
+  const [estado, acao, pendente] = useFormulario(criarServico, {});
   return (
-    <form action={acao} className="flex flex-col gap-4" key={estado.ok ?? "novo"}>
+    <form onSubmit={acao} className="flex flex-col gap-4" key={estado.ok ?? "novo"}>
       <CamposServico prefixo="novo" />
       <Erro mensagem={estado.erro} />
       {estado.ok && (

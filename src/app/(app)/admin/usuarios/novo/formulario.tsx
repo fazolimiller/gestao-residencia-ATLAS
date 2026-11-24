@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useFormulario } from "@/lib/use-formulario";
+import { useState } from "react";
 import { criarUsuario } from "@/server/usuarios-acoes";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
@@ -8,11 +9,11 @@ const SELECT =
   "mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink";
 
 export function FormularioNovoUsuario() {
-  const [estado, acao, pendente] = useActionState(criarUsuario, {});
+  const [estado, acao, pendente] = useFormulario(criarUsuario, {});
   const [perfil, setPerfil] = useState("RESIDENT");
 
   return (
-    <form action={acao} className="flex flex-col gap-4">
+    <form onSubmit={acao} className="flex flex-col gap-4">
       <Campo rotulo="Nome completo" id="nome" type="text" autoComplete="off" required />
       <Campo rotulo="E-mail" id="email" type="email" autoComplete="off" required />
       <div>
