@@ -28,6 +28,8 @@ O app abre em http://localhost:3000.
 ## Usuários de teste (somente desenvolvimento)
 Criados por `npm run db:seed`, todos fictícios (domínio `.test`). A senha temporária inicial é `Atlas-Dev-2026`; no primeiro acesso cada conta troca a senha e aceita o termo.
 
+**Atalho de administrador (só desenvolvimento):** `admin@atlas.test` / senha `admin`. Entra direto, sem troca de senha nem termo. A senha é fraca de propósito; o seed recusa rodar com `NODE_ENV=production`, mas nunca crie essa conta fora do ambiente local.
+
 | Perfil | E-mail |
 |---|---|
 | Coordenador | `coordenacao@atlas.test` |

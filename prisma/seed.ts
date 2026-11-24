@@ -11,7 +11,15 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient, type ResidentYear, type Role } from "../src/generated/prisma/client";
 
+import { TERMO_VERSAO } from "../src/lib/termo";
+
+if (process.env.NODE_ENV === "production") {
+  throw new Error("O seed de desenvolvimento não pode rodar em produção.");
+}
+
 const SENHA_TEMPORARIA = process.env.SEED_PASSWORD ?? "Atlas-Dev-2026";
+const EMAIL_ADMIN_TESTE = "admin@atlas.test";
+const SENHA_ADMIN_TESTE = "admin";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -71,7 +79,34 @@ async function main() {
       },
     });
   }
-  console.log(`Seed concluído: ${pessoas.length} contas fictícias (as já existentes foram mantidas).`);
+
+  // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
+  // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).
+  const admin = await db.user.findUnique({ where: { email: EMAIL_ADMIN_TESTE }, select: { id: true } });
+  if (!admin) {
+    const id = randomUUID();
+    await db.user.create({
+      data: {
+        id,
+        name: "Administrador de Teste",
+        email: EMAIL_ADMIN_TESTE,
+        emailVerified: true,
+        role: "COORDINATOR",
+        active: true,
+        mustChangePassword: false,
+        accounts: {
+          create: {
+            id: randomUUID(),
+            accountId: id,
+            providerId: "credential",
+            password: await hashPassword(SENHA_ADMIN_TESTE),
+          },
+        },
+        termAcceptances: { create: { termVersion: TERMO_VERSAO } },
+      },
+    });
+  }
+  console.log(`Seed concluído: ${pessoas.length} contas fictícias + admin de teste (as já existentes foram mantidas).`);
 }
 
 main()
