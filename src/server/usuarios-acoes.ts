@@ -126,6 +126,42 @@ export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
   return { ok: alvo.active ? "Conta desativada." : "Conta reativada." };
 }
 
+/**
+ * Exclui a conta de forma permanente. Remove em cascata sessões, estágios, plantões,
+ * escalas diárias e folgas da pessoa. Para preservar o histórico, prefira desativar.
+ */
+export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+  z.string().min(1).parse(usuarioId);
+
+  if (usuarioId === ator.id) return { erro: "Você não pode excluir a própria conta." };
+
+  const alvo = await db.user.findUnique({
+    where: { id: usuarioId },
+    select: { id: true, role: true, active: true, residentProfile: { select: { year: true } } },
+  });
+  if (!alvo) return { erro: "Usuário não encontrado." };
+
+  if (alvo.role === "COORDINATOR" && alvo.active) {
+    const outros = await db.user.count({
+      where: { role: "COORDINATOR", active: true, id: { not: alvo.id } },
+    });
+    if (outros === 0) return { erro: "É preciso manter ao menos um coordenador ativo." };
+  }
+
+  await db.user.delete({ where: { id: alvo.id } });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "usuario.excluido",
+    entidade: "user",
+    entidadeId: alvo.id,
+    resumo: { perfil: alvo.role, ano: alvo.residentProfile?.year ?? null },
+  });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/escalas", "layout");
+  return { ok: "Conta excluída." };
+}
+
 export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");
   z.string().min(1).parse(usuarioId);

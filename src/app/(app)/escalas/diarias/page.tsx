@@ -12,6 +12,7 @@ import { diaDaSemanaNumero, diasEntre, ehDiaUtil } from "@/lib/escala/regras";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, normalizarMes, paraDate } from "@/lib/escala/servico";
 import { removerDiaria } from "@/server/escala-acoes";
 import { FormularioDiarias } from "./formulario-diarias";
+import { EscalarNaCelula } from "./escalar-na-celula";
 
 export const metadata: Metadata = { title: "Escalas diárias" };
 
@@ -56,6 +57,13 @@ export default async function Diarias({ searchParams }: PageProps<"/escalas/diar
         titulo="Escalas diárias"
         descricao="Quem fica em cada local nos dias úteis. Endoscopia e ambulatório precisam de cobertura todos os dias úteis."
       />
+      {coordenacao && (
+        <p className="mb-4 rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
+          <strong className="text-navy">Como escalar:</strong> em cada dia útil, use o campo &quot;+ Escalar...&quot; da coluna do
+          local, escolha o residente e clique em OK. Para escalar a mesma pessoa em vários dias de uma vez, use o
+          formulário &quot;Escalar residente em um local&quot; no fim da página. Tudo fica em rascunho até a publicação na tela de Plantões.
+        </p>
+      )}
       <NavegadorMes mes={mes} montarHref={(m) => `/escalas/diarias?mes=${m}`} />
 
       {coordenacao && (
@@ -108,6 +116,9 @@ export default async function Diarias({ searchParams }: PageProps<"/escalas/diar
                             <li className="text-xs font-medium text-warning">Falta cobertura</li>
                           )}
                         </ul>
+                        {coordenacao && util && (
+                          <EscalarNaCelula localId={l.id} data={d} nomeLocal={l.name} residentes={residentes} />
+                        )}
                       </td>
                     );
                   })}

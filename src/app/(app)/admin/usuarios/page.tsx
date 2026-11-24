@@ -66,7 +66,7 @@ export default async function Usuarios() {
                   )}
                 </td>
                 <td className="px-4 py-3">
-                  <AcoesUsuario usuarioId={u.id} ativo={u.active} ehVoce={u.id === ator.id} />
+                  <AcoesUsuario usuarioId={u.id} ativo={u.active} ehVoce={u.id === ator.id} nome={u.name} />
                 </td>
               </tr>
             ))}

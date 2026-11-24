@@ -304,6 +304,43 @@ export async function criarDiarias(_: EstadoEscala, dados: FormData): Promise<Es
   return { ok: `${resultado.count} dia(s) escalado(s) em rascunho.` };
 }
 
+/** Escala um residente em um local em um único dia (atribuição direta na célula da tabela). */
+export async function escalarDiaria(
+  localId: string,
+  data: string,
+  residenteId: string,
+): Promise<EstadoEscala> {
+  const ator = await exigirPermissao("escala.gerenciar");
+  idTexto.parse(localId);
+  if (!residenteId) return { erro: "Escolha o residente." };
+  if (paraDiaCalendario(data) === null) return { erro: "Data inválida." };
+
+  const [local, residente] = await Promise.all([
+    db.site.findFirst({ where: { id: localId, active: true, uses: { has: "DAILY" } }, select: { id: true } }),
+    db.residentProfile.findUnique({
+      where: { userId: residenteId },
+      select: { userId: true, user: { select: { active: true } } },
+    }),
+  ]);
+  if (!local) return { erro: "Local inválido para escala diária." };
+  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." };
+
+  const criada = await db.dailyAssignment.createMany({
+    data: [{ date: paraDate(data), siteId: localId, residentId: residenteId }],
+    skipDuplicates: true,
+  });
+  if (criada.count === 0) return { erro: "Este residente já está escalado neste local e dia." };
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "diaria.criada",
+    entidade: "daily_assignment",
+    resumo: { quantidade: 1, de: data, ate: data },
+  });
+  revalidarEscalas();
+  return { ok: "Residente escalado." };
+}
+
 export async function removerDiaria(id: string): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
   idTexto.parse(id);

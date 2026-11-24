@@ -168,6 +168,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
                       acao={excluirPeriodo.bind(null, p.id)}
                       rotulo="Excluir"
                       variante="discreto"
+                      perigo
                       confirmacao="Excluir este período do rodízio?"
                     />
                   </li>

@@ -1,23 +1,20 @@
 "use client";
 
 import { useFormulario } from "@/lib/use-formulario";
-import { useTransition } from "react";
 import { criarFeriado, excluirFeriado, importarFeriados } from "@/server/cadastros-acoes";
+import { BotaoAcao } from "@/components/ui/botao-acao";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
 export function BotaoExcluirFeriado({ id }: { id: string }) {
-  const [pendente, iniciar] = useTransition();
   return (
-    <button
-      type="button"
-      disabled={pendente}
-      onClick={() => {
-        if (window.confirm("Excluir este feriado?")) iniciar(async () => void (await excluirFeriado(id)));
-      }}
-      className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
-    >
-      Excluir
-    </button>
+    <BotaoAcao
+      acao={excluirFeriado.bind(null, id)}
+      rotulo="Excluir"
+      variante="discreto"
+      perigo
+      tituloConfirmacao="Excluir feriado?"
+      confirmacao="O feriado deixa de contar nas escalas e nas regras de folga."
+    />
   );
 }
 

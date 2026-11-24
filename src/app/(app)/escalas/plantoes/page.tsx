@@ -151,6 +151,12 @@ export default async function Plantoes({ searchParams }: PageProps<"/escalas/pla
 
       {coordenacao && (
         <div className="mb-4 flex flex-col gap-3">
+          <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
+            <strong className="text-navy">Como atribuir:</strong> 1) crie os plantões do mês em &quot;Criar plantões&quot; (no fim da
+            página); 2) <strong>clique em um dia do calendário</strong> (ou na data, na vista Lista) para abrir o painel do dia
+            e escolher o residente em &quot;Atribuir residente&quot;; 3) confira os alertas e use &quot;Publicar escala do mês&quot;.
+            Escalas de Endoscopia e Ambulatório ficam em Escalas diárias.
+          </p>
           <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />
         </div>
       )}
@@ -174,7 +180,7 @@ export default async function Plantoes({ searchParams }: PageProps<"/escalas/pla
                     const selecionado = d === diaSelecionado;
                     return (
                       <td key={d} className={`h-24 align-top p-1.5 ${selecionado ? "bg-active" : ""}`}>
-                        <Link href={href({ dia: d })} className="block rounded p-0.5 hover:bg-bg" aria-label={`Dia ${dataCurta(d)}${feriado ? `, feriado: ${feriado}` : ""}`}>
+                        <Link href={`${href({ dia: d })}#plantoes-do-dia`} className="block rounded p-0.5 hover:bg-bg" aria-label={`Dia ${dataCurta(d)}${feriado ? `, feriado: ${feriado}` : ""}`}>
                           <span className={`font-semibold ${feriado ? "text-danger" : "text-navy"}`}>{Number(d.slice(8))}</span>
                           {feriado && <span className="ml-1 truncate text-[10px] text-danger">{feriado}</span>}
                         </Link>
@@ -221,7 +227,7 @@ export default async function Plantoes({ searchParams }: PageProps<"/escalas/pla
               {plantoes.map((s) => (
                 <tr key={s.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-2.5">
-                    <Link href={href({ vista: "calendario", dia: diaIso(s.date) })} className="font-medium text-petrol underline-offset-2 hover:underline">
+                    <Link href={`${href({ vista: "calendario", dia: diaIso(s.date) })}#plantoes-do-dia`} className="font-medium text-petrol underline-offset-2 hover:underline">
                       {formatarDiaCalendario(s.date)}
                     </Link>
                     {feriados.get(diaIso(s.date)) && <div className="text-xs text-danger">{feriados.get(diaIso(s.date))}</div>}
@@ -244,7 +250,7 @@ export default async function Plantoes({ searchParams }: PageProps<"/escalas/pla
       )}
 
       {diaSelecionado && (
-        <section className="mt-6" aria-label={`Plantões de ${dataCurta(diaSelecionado)}`}>
+        <section id="plantoes-do-dia" className="mt-6 scroll-mt-4" aria-label={`Plantões de ${dataCurta(diaSelecionado)}`}>
           <Cartao titulo={`Plantões de ${dataCurta(diaSelecionado)}${feriados.get(diaSelecionado) ? ` · ${feriados.get(diaSelecionado)}` : ""}`}>
             {doDia(diaSelecionado).length === 0 ? (
               <p>Nenhum plantão neste dia.</p>
@@ -259,7 +265,7 @@ export default async function Plantoes({ searchParams }: PageProps<"/escalas/pla
                       </div>
                       {coordenacao && (
                         <BotaoAcao acao={excluirPlantao.bind(null, s.id)} rotulo="Excluir plantão" variante="discreto"
-                          confirmacao="Excluir este plantão e as atribuições dele?" />
+                          perigo confirmacao="Excluir este plantão e as atribuições dele?" />
                       )}
                     </div>
                     <ul className="mt-2 flex flex-col gap-1.5">
