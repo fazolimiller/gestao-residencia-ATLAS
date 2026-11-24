@@ -9,7 +9,7 @@ type LogoProps = {
 
 export function LogoSimbolo() {
   return (
-    <Image src="/marca/menu-claro-48.png" alt="Atlas" width={40} height={40} />
+    <Image src="/marca/atlas-simbolo-colorido-512.png" alt="Atlas" width={40} height={40} />
   );
 }
 
@@ -18,7 +18,7 @@ export function Logo({ comSubtitulo = false, grande = false }: LogoProps) {
   return (
     <div className={`flex items-center ${grande ? "gap-5" : "gap-3"}`}>
       <Image
-        src={grande ? "/marca/menu-claro-96.png" : "/marca/menu-claro-48.png"}
+        src="/marca/atlas-simbolo-colorido-512.png"
         alt=""
         width={lado}
         height={lado}
