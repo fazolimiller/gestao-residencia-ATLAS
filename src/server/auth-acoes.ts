@@ -47,7 +47,11 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
 }
 
 export async function sair() {
-  await auth.api.signOut({ headers: await headers() });
+  try {
+    await auth.api.signOut({ headers: await headers() });
+  } catch {
+    // Sessão já encerrada (outra aba, expirada ou removida): o objetivo, sair, já foi cumprido.
+  }
   redirect("/login");
 }
 

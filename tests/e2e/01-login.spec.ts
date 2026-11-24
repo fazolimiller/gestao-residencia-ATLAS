@@ -78,6 +78,21 @@ test.describe("Login e permissões por perfil", () => {
     await expect(menu.getByRole("button", { name: "Escalas" })).toHaveAttribute("aria-expanded", "false");
   });
 
+  test("apertar Sair numa página antiga (sessão já encerrada em outra aba) leva ao login sem erro", async ({ context }) => {
+    const antiga = await context.newPage();
+    await entrarComoAdmin(antiga);
+
+    const outra = await context.newPage();
+    await irPara(outra, "/");
+    await outra.getByRole("button", { name: "Sair" }).click();
+    await expect(outra).toHaveURL(/\/login$/);
+
+    // A primeira aba ainda mostra a tela logada; a sessão, porém, já não existe.
+    await antiga.getByRole("button", { name: "Sair" }).click();
+    await expect(antiga).toHaveURL(/\/login$/);
+    await expect(antiga.getByText("Algo deu errado")).toHaveCount(0);
+  });
+
   test("sair volta ao login e encerra a sessão", async ({ page }) => {
     await entrarComoAdmin(page);
     await page.getByRole("button", { name: "Sair" }).click();

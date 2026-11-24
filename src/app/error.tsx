@@ -16,13 +16,21 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
         Não foi possível concluir a ação. Tente de novo; se o problema continuar, avise a coordenação
         {error.digest ? ` informando o código ${error.digest}` : ""}.
       </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="mt-6 rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
-      >
-        Tentar de novo
-      </button>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <button
+          type="button"
+          onClick={reset}
+          className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
+        >
+          Tentar de novo
+        </button>
+        <a
+          href="/login"
+          className="rounded-lg border border-navy px-5 py-2.5 text-sm font-medium text-navy hover:bg-surface"
+        >
+          Ir para o login
+        </a>
+      </div>
     </main>
   );
 }
