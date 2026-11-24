@@ -48,26 +48,32 @@ Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 - Residente cria pedido (período, tipo, justificativa). Status: pendente, aprovado, recusado, cancelado.
 - Coordenador aprova ou recusa com observação. Residente é avisado.
 - Folga aprovada aparece na escala e gera alerta se houver plantão no período.
-- Troca de plantão entre residentes: Fase 2.
+- Troca de plantão entre residentes: Fase 4.
 
 ### 3.3 Avisos internos (MVP)
 - Coordenador e staff autorizado publicam avisos com título e texto, direcionados a todos, a um ano (R1/R2/R3) ou a um perfil.
 - Fixar aviso, expirar aviso, confirmação de leitura, contador de lidos.
-- Notificações dentro do sistema (sino). E-mail e WhatsApp ficam para a Fase 2.
+- Notificações dentro do sistema (sino). E-mail e WhatsApp ficam para a Fase 4.
 
-### 3.4 Trabalhos científicos (Fase 3)
-- Projeto por residente com orientador, etapas (ideia, protocolo, comitê de ética, coleta, redação, submissão), prazos e status.
-- Repositório de documentos por projeto, com versões.
-- Biblioteca de modelos e padrões (TCC, resumo de congresso, termo de consentimento) e listas de verificação por etapa. **Não decidido aonde hospedar estes docucumentos
-- Painel de produção científica.
+### 3.4 Pesquisa (Fase 2)
+Seção própria no menu lateral (hoje aparece como "Em breve").
+- A coordenação cria pesquisas (ex.: satisfação, disposição e qualidade de ensino e supervisão de preceptores e chefes) com perguntas de múltipla escolha, escala e texto livre.
+- Residentes (e, quando fizer sentido, preceptores) respondem uma vez por pesquisa, dentro de um prazo.
+- **Anonimato por desenho:** a identidade de quem respondeu fica separada das respostas (só se registra *quem* já respondeu, nunca *o quê*); resultados só aparecem com um número mínimo de respostas; a coordenação vê só resultados agregados.
+- Notificação no sino quando houver pesquisa aberta e acompanhamento de quantos responderam.
 
-### 3.5 Avaliações e pesquisas (Fase 4)
-- Avaliação de desempenho dos residentes por competências, ligada a cada estágio.
-- Pesquisa dos residentes sobre preceptores e chefes (disposição, ensino, supervisão).
-- **Anonimato por desenho:** identidade do respondente separada das respostas; resultados só aparecem com número mínimo de respostas; acesso restrito a quem precisa.
+### 3.5 Avaliações (Fase 3)
+Seção própria no menu lateral (hoje aparece como "Em breve").
+- Avaliação de desempenho dos residentes por competências, ligada a cada estágio do rodízio.
+- Preceptores avaliam; o residente vê as próprias avaliações; a coordenação acompanha o consolidado por residente e por ano.
+- Modelos de avaliação configuráveis (competências, escala de notas) e prazo por estágio.
 
-### 3.6 Fases posteriores
-Escala automática com otimização, pontos de equidade, trocas, exportação de calendário (iCal) e PDF, logbook de procedimentos, relatórios para a COREME, PWA com notificações push, autenticação em dois fatores.
+### 3.6 Escala inteligente e comunicação (Fase 4)
+Escala automática com otimização (serviço Python com OR-Tools), regras configuráveis e pontos de equidade, trocas de plantão entre residentes, sorteio de feriados, exportação de calendário (iCal) e PDF, e notificações por e-mail e WhatsApp.
+
+### 3.7 Trabalhos científicos e maturidade (Fase 5)
+- **Trabalhos científicos:** projeto por residente com orientador, etapas (ideia, protocolo, comitê de ética, coleta, redação, submissão), prazos e status; repositório de documentos por projeto, com versões; biblioteca de modelos e padrões (TCC, resumo de congresso, termo de consentimento) e listas de verificação por etapa (**[decidir]** onde hospedar os documentos); painel de produção científica.
+- **Maturidade:** logbook de procedimentos, relatórios para a COREME, PWA com notificações push, autenticação em dois fatores, produção e backups.
 
 ## 4. Arquitetura e stack
 
@@ -78,7 +84,7 @@ Escala automática com otimização, pontos de equidade, trocas, exportação de
 | Autenticação | Auth.js ou Better Auth | Sessões seguras, sem cadastro público. |
 | Interface | Tailwind + Radix/shadcn | Acessível e fácil de aplicar os tokens da marca. |
 | Testes | Vitest + Playwright | Regras de escala em unidade; fluxos principais ponta a ponta. |
-| Otimização (Fase 2) | Serviço Python com Google OR-Tools (CP-SAT) | Melhor ecossistema para problemas de escala; Timefold em Python é mais lento que em Java. |
+| Otimização (Fase 4) | Serviço Python com Google OR-Tools (CP-SAT) | Melhor ecossistema para problemas de escala; Timefold em Python é mais lento que em Java. |
 | Infra | Docker Compose; hospedagem no Brasil, backup diário, HTTPS | LGPD e simplicidade. **[decidir]** onde hospedar (nuvem própria ou TI da instituição). |
 
 Alternativa considerada: Django + PostgreSQL (painel administrativo pronto e OR-Tools no mesmo processo). Fica como plano B se a prioridade passar a ser velocidade de entrega sobre a interface.
@@ -117,7 +123,7 @@ Guardar em tabela de configuração, editável pelo administrador, com valores d
 - Perfis aplicados no servidor; testes de permissão por perfil.
 - Auditoria de ações administrativas (criar/editar usuário, publicar escala, decidir folga).
 - Minimização de dados; sem dados pessoais em logs; política de retenção definida antes de produção.
-- Avaliações (Fase 4): anonimato por desenho e acesso mínimo.
+- Pesquisa e Avaliações (Fases 2 e 3): anonimato por desenho nas pesquisas e acesso mínimo às avaliações.
 - Antes de usar com pessoas reais: avisar a COREME e a TI da instituição e definir responsável pelos dados.
 
 ## 8. Identidade visual
@@ -130,10 +136,10 @@ Ver `brand/README.md`. Resumo: bússola em rosa dos ventos, azul-marinho #17324D
 |---|---|---|
 | **0. Fundação** | Repositório, Docker, Next.js, tokens da marca, login, perfis, seeds, CI (lint, tipos, testes). | Login por perfil funciona e as rotas respeitam permissões. |
 | **1. MVP** | Escalas (estágios e plantões, calendário, feriados, alertas), pedidos de folga, avisos, notificações internas, menu lateral e telas com a marca. | Coordenação monta e publica uma escala de um mês; residente pede folga e é avisado da decisão; avisos chegam por perfil. |
-| **2. Escala inteligente** | Regras configuráveis, pontos de equidade, trocas, solver OR-Tools, sorteio de feriados, iCal/PDF, e-mail/WhatsApp. | Geração automática de escala respeitando regras e folgas, com revisão manual. |
-| **3. Trabalhos científicos** | Projetos, etapas, documentos, modelos, listas de verificação. | Cada residente acompanha seu trabalho; coordenação vê o painel. |
-| **4. Avaliações e pesquisas** | Avaliação por competências e pesquisa anônima. | Resultados agregados com mínimo de respostas. |
-| **5. Maturidade** | Logbook, relatórios COREME, PWA com push, 2FA, produção e backups. | Operação estável com usuários reais. |
+| **2. Pesquisa** | Seção Pesquisa: pesquisas anônimas dos residentes sobre preceptores e chefes (satisfação, ensino, supervisão), com resultados agregados e número mínimo de respostas. | Coordenação cria e abre uma pesquisa; residentes respondem sem serem identificados; resultados só aparecem com o mínimo de respostas. |
+| **3. Avaliações** | Seção Avaliações: avaliação de desempenho dos residentes por competências, ligada a cada estágio. | Preceptores avaliam ao fim do estágio; residente vê a sua avaliação; coordenação vê o consolidado. |
+| **4. Escala inteligente e comunicação** | Regras configuráveis, pontos de equidade, trocas de plantão, solver OR-Tools, sorteio de feriados, iCal/PDF, e-mail/WhatsApp. | Geração automática de escala respeitando regras e folgas, com revisão manual. |
+| **5. Trabalhos científicos e maturidade** | Projetos, etapas, documentos e modelos; logbook, relatórios COREME, PWA com push, 2FA, produção e backups. | Cada residente acompanha seu trabalho; operação estável com usuários reais. |
 
 ## 10. Riscos e decisões em aberto
 

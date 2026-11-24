@@ -2,13 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Logo, LogoSimbolo } from "./logo";
 import { Sino, type ItemNotificacao } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
 import { ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
+
+const CHAVE_GRUPOS = "atlas.menu.grupos-fechados";
+
+// Estado dos grupos do menu: lido do navegador, com cópia em memória caso o armazenamento esteja bloqueado.
+let gruposEmMemoria: string | null = null;
+const ouvintes = new Set<() => void>();
+
+function lerGrupos(): string {
+  if (gruposEmMemoria === null) {
+    try {
+      gruposEmMemoria = window.localStorage.getItem(CHAVE_GRUPOS) ?? "[]";
+    } catch {
+      gruposEmMemoria = "[]";
+    }
+  }
+  return gruposEmMemoria;
+}
+
+function gravarGrupos(valor: string) {
+  gruposEmMemoria = valor;
+  try {
+    window.localStorage.setItem(CHAVE_GRUPOS, valor);
+  } catch {
+    // Sem armazenamento: vale só nesta página.
+  }
+  ouvintes.forEach((avisar) => avisar());
+}
+
+function assinarGrupos(avisar: () => void) {
+  ouvintes.add(avisar);
+  return () => {
+    ouvintes.delete(avisar);
+  };
+}
 
 function ativo(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -37,6 +71,17 @@ export function AppShell({
   const [abertoMobile, setAbertoMobile] = useState(false);
   const itens = filtrarMenu(usuario.perfil);
 
+  // Grupos recolhidos pelo usuário (lembrados neste navegador). Por padrão tudo começa aberto.
+  const guardado = useSyncExternalStore(assinarGrupos, lerGrupos, () => "[]");
+  const fechados = useMemo(() => new Set<string>(JSON.parse(guardado) as string[]), [guardado]);
+
+  function alternarGrupo(href: string, abrir: boolean) {
+    const proximo = new Set(fechados);
+    if (abrir) proximo.delete(href);
+    else proximo.add(href);
+    gravarGrupos(JSON.stringify([...proximo]));
+  }
+
   const rodape = (
     <div className="border-t border-line p-3">
       <div className={`px-3 pb-2 ${recolhido ? "lg:hidden" : ""}`}>
@@ -56,84 +101,113 @@ export function AppShell({
     </div>
   );
 
-  const menu = (
-    <nav aria-label="Principal" className="flex flex-col gap-1 p-3">
-      {itens.map((item) => {
-        const { href, rotulo, icone: Icone, subitens, emBreve } = item;
-        const atual = ativo(pathname, href);
+  function renderMenu(prefixo: string) {
+    return (
+      <nav aria-label="Principal" className="flex flex-col gap-1 p-3">
+        {itens.map((item) => {
+          const { href, rotulo, icone: Icone, subitens, emBreve } = item;
+          const atual = ativo(pathname, href);
 
-        if (emBreve) {
-          return (
-            <span
-              key={href}
-              aria-disabled="true"
-              title={recolhido ? `${rotulo} (em breve)` : undefined}
-              className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-ink-muted"
-            >
-              <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
-              <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
+          if (emBreve) {
+            return (
               <span
-                className={`ml-auto rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold ${
-                  recolhido ? "lg:hidden" : ""
-                }`}
+                key={href}
+                aria-disabled="true"
+                title={recolhido ? `${rotulo} (em breve)` : undefined}
+                className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-ink-muted"
               >
-                Em breve
+                <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
+                <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
+                <span
+                  className={`ml-auto rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold ${
+                    recolhido ? "lg:hidden" : ""
+                  }`}
+                >
+                  Em breve
+                </span>
               </span>
-            </span>
-          );
-        }
+            );
+          }
 
-        return (
-          <div key={href}>
+          // Grupo com subitens: o título abre e fecha a lista.
+          if (subitens) {
+            const aberto = !fechados.has(href);
+            const idLista = `${prefixo}-submenu-${href.replace(/\W+/g, "-")}`;
+            return (
+              <div key={href}>
+                <button
+                  type="button"
+                  aria-expanded={aberto}
+                  aria-controls={idLista}
+                  title={recolhido ? rotulo : undefined}
+                  onClick={() => {
+                    if (recolhido) {
+                      // Com o menu recolhido (só ícones), clicar no grupo expande o menu já com o grupo aberto.
+                      setRecolhido(false);
+                      alternarGrupo(href, true);
+                    } else {
+                      alternarGrupo(href, !aberto);
+                    }
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium hover:bg-bg ${
+                    atual ? "text-petrol-text" : "text-ink-secondary"
+                  }`}
+                >
+                  <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
+                  <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className={`ml-auto shrink-0 transition-transform ${aberto ? "" : "-rotate-90"} ${recolhido ? "lg:hidden" : ""}`}
+                  />
+                </button>
+                <ul
+                  id={idLista}
+                  hidden={!aberto}
+                  className={`ml-5 mt-1 flex flex-col gap-0.5 border-l border-line pl-3 ${recolhido ? "lg:hidden" : ""}`}
+                >
+                  {subitens.map(({ href: h, rotulo: r, icone: Sub }) => {
+                    const subAtual = ativo(pathname, h);
+                    return (
+                      <li key={h}>
+                        <Link
+                          href={h}
+                          aria-current={subAtual ? "page" : undefined}
+                          onClick={() => setAbertoMobile(false)}
+                          className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
+                            subAtual ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-bg"
+                          }`}
+                        >
+                          <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
+                          {r}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          }
+
+          return (
             <Link
+              key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
               title={recolhido ? rotulo : undefined}
               onClick={() => setAbertoMobile(false)}
               className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
-                atual && !subitens
-                  ? "bg-active text-petrol-text"
-                  : atual
-                    ? "text-petrol-text"
-                    : "text-ink-secondary hover:bg-bg"
+                atual ? "bg-active text-petrol-text" : "text-ink-secondary hover:bg-bg"
               }`}
             >
               <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
               <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
             </Link>
-            {subitens && (
-              <ul
-                className={`ml-5 mt-1 flex flex-col gap-0.5 border-l border-line pl-3 ${
-                  recolhido ? "lg:hidden" : ""
-                }`}
-              >
-                {subitens.map(({ href: h, rotulo: r, icone: Sub }) => {
-                  const subAtual = ativo(pathname, h);
-                  return (
-                    <li key={h}>
-                      <Link
-                        href={h}
-                        aria-current={subAtual ? "page" : undefined}
-                        onClick={() => setAbertoMobile(false)}
-                        className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
-                          subAtual
-                            ? "bg-active font-medium text-petrol-text"
-                            : "text-ink-secondary hover:bg-bg"
-                        }`}
-                      >
-                        <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
-                        {r}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        );
-      })}
-    </nav>
-  );
+          );
+        })}
+      </nav>
+    );
+  }
 
   return (
     <div className="min-h-screen lg:flex">
@@ -182,7 +256,7 @@ export function AppShell({
                 <X aria-hidden="true" />
               </button>
             </div>
-            {menu}
+            {renderMenu("gaveta")}
             {rodape}
           </aside>
         </div>
@@ -202,7 +276,7 @@ export function AppShell({
           >
             {recolhido ? <LogoSimbolo /> : <Logo />}
           </div>
-          {menu}
+          {renderMenu("lateral")}
           {rodape}
           <div className="p-3">
             <button

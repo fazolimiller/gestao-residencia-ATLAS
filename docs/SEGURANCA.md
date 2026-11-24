@@ -34,4 +34,4 @@ Revisão feita ao fim da etapa 7, seguindo a lista das regras de ouro do `CLAUDE
 
 - O limite de login é por IP e por IP + e-mail; um atacante distribuído em muitos IPs não é barrado por ele. 2FA e senhas fortes reduzem esse risco.
 - Notificações guardam o texto da mensagem (que pode conter nome do residente) no banco; só o próprio usuário as lê.
-- O texto das avaliações e pesquisas (Fases 3 e 4) exigirá anonimato por desenho; não faz parte do MVP.
+- O texto das avaliações e pesquisas (Fases 2 e 3) exigirá anonimato por desenho; não faz parte do MVP.

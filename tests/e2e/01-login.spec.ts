@@ -42,6 +42,25 @@ test.describe("Login e permissões por perfil", () => {
     await expect(page).toHaveURL(/acesso=negado/);
   });
 
+  test("o grupo Escalas do menu abre, fecha e lembra a escolha", async ({ page }) => {
+    await entrarComoAdmin(page);
+    const menu = page.getByRole("navigation", { name: "Principal" });
+    const grupo = menu.getByRole("button", { name: "Escalas" });
+    await expect(grupo).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByRole("link", { name: "Escala do mês" })).toBeVisible();
+
+    await grupo.click();
+    await expect(grupo).toHaveAttribute("aria-expanded", "false");
+    await expect(menu.getByRole("link", { name: "Escala do mês" })).toBeHidden();
+
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(menu.getByRole("button", { name: "Escalas" })).toHaveAttribute("aria-expanded", "false");
+
+    await menu.getByRole("button", { name: "Escalas" }).click();
+    await expect(menu.getByRole("link", { name: "Folgas" })).toBeVisible();
+  });
+
   test("sair volta ao login e encerra a sessão", async ({ page }) => {
     await entrarComoAdmin(page);
     await page.getByRole("button", { name: "Sair" }).click();

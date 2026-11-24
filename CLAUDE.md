@@ -11,7 +11,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Tailwind CSS + componentes acessíveis (shadcn/ui ou Radix)
 - Vitest (unidade) e Playwright (fluxos principais)
 - Docker Compose para o PostgreSQL local
-- Escala automática (otimização) fica para a Fase 2, como serviço Python separado com OR-Tools. Não implementar no MVP.
+- Escala automática (otimização) fica para a Fase 4, como serviço Python separado com OR-Tools. Não implementar no MVP. Roadmap: Fase 2 Pesquisa, Fase 3 Avaliações, Fase 4 escala inteligente e comunicação, Fase 5 trabalhos científicos e maturidade (ver `docs/PLANO.md`).
 
 ## Idioma e formatos
 - Interface, mensagens, commits e documentação em português do Brasil.
