@@ -3,39 +3,130 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Logo, LogoSimbolo } from "./logo";
-import { ITENS_MENU } from "./menu-itens";
+import { ITENS_MENU, type ItemMenu } from "./menu-itens";
+import { sair } from "@/server/auth-acoes";
+import { ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
 
 function ativo(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+/** Só esconde itens na interface; o acesso real é barrado no servidor. */
+function filtrarMenu(perfil: Perfil): ItemMenu[] {
+  const coordenacao = perfil === "COORDINATOR";
+  return ITENS_MENU.filter((i) => coordenacao || !i.admin).map((i) => ({
+    ...i,
+    subitens: i.subitens?.filter((s) => coordenacao || !s.admin),
+  }));
+}
+
+export function AppShell({
+  children,
+  usuario,
+}: {
+  children: React.ReactNode;
+  usuario: { nome: string; perfil: Perfil };
+}) {
   const pathname = usePathname();
   const [recolhido, setRecolhido] = useState(false);
   const [abertoMobile, setAbertoMobile] = useState(false);
+  const itens = filtrarMenu(usuario.perfil);
+
+  const rodape = (
+    <div className="border-t border-line p-3">
+      <div className={`px-3 pb-2 ${recolhido ? "lg:hidden" : ""}`}>
+        <p className="truncate text-sm font-medium text-navy">{usuario.nome}</p>
+        <p className="text-xs text-ink-muted">{ROTULO_PERFIL[usuario.perfil]}</p>
+      </div>
+      <form action={sair}>
+        <button
+          type="submit"
+          title={recolhido ? "Sair" : undefined}
+          className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-ink-secondary hover:bg-bg"
+        >
+          <LogOut size={20} strokeWidth={1.5} aria-hidden="true" />
+          <span className={recolhido ? "lg:sr-only" : ""}>Sair</span>
+        </button>
+      </form>
+    </div>
+  );
 
   const menu = (
     <nav aria-label="Principal" className="flex flex-col gap-1 p-3">
-      {ITENS_MENU.map(({ href, rotulo, icone: Icone }) => {
+      {itens.map((item) => {
+        const { href, rotulo, icone: Icone, subitens, emBreve } = item;
         const atual = ativo(pathname, href);
+
+        if (emBreve) {
+          return (
+            <span
+              key={href}
+              aria-disabled="true"
+              title={recolhido ? `${rotulo} (em breve)` : undefined}
+              className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-ink-muted"
+            >
+              <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
+              <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
+              <span
+                className={`ml-auto rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold ${
+                  recolhido ? "lg:hidden" : ""
+                }`}
+              >
+                Em breve
+              </span>
+            </span>
+          );
+        }
+
         return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={atual ? "page" : undefined}
-            title={recolhido ? rotulo : undefined}
-            onClick={() => setAbertoMobile(false)}
-            className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
-              atual
-                ? "bg-active text-petrol"
-                : "text-ink-secondary hover:bg-bg"
-            }`}
-          >
-            <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
-            <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
-          </Link>
+          <div key={href}>
+            <Link
+              href={href}
+              aria-current={pathname === href ? "page" : undefined}
+              title={recolhido ? rotulo : undefined}
+              onClick={() => setAbertoMobile(false)}
+              className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
+                atual && !subitens
+                  ? "bg-active text-petrol"
+                  : atual
+                    ? "text-petrol"
+                    : "text-ink-secondary hover:bg-bg"
+              }`}
+            >
+              <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
+              <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
+            </Link>
+            {subitens && (
+              <ul
+                className={`ml-5 mt-1 flex flex-col gap-0.5 border-l border-line pl-3 ${
+                  recolhido ? "lg:hidden" : ""
+                }`}
+              >
+                {subitens.map(({ href: h, rotulo: r, icone: Sub }) => {
+                  const subAtual = ativo(pathname, h);
+                  return (
+                    <li key={h}>
+                      <Link
+                        href={h}
+                        aria-current={subAtual ? "page" : undefined}
+                        onClick={() => setAbertoMobile(false)}
+                        className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
+                          subAtual
+                            ? "bg-active font-medium text-petrol"
+                            : "text-ink-secondary hover:bg-bg"
+                        }`}
+                      >
+                        <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
+                        {r}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         );
       })}
     </nav>
@@ -86,6 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             {menu}
+            {rodape}
           </aside>
         </div>
       )}
@@ -105,6 +197,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {recolhido ? <LogoSimbolo /> : <Logo />}
           </div>
           {menu}
+          {rodape}
           <div className="p-3">
             <button
               type="button"

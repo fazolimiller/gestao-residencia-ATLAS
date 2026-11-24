@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  COORDINATOR
+  PRECEPTOR
+  RESIDENT
+}
+
+enum ResidentYear {
+  ME1
+  ME2
+  ME3
+}
+
+// Tabela de usuários (formato exigido pelo Better Auth) com campos do Atlas.
+model User {
+  id                 String    @id
+  name               String
+  email              String    @unique
+  emailVerified      Boolean   @default(false)
+  image              String?
+  role               Role      @default(RESIDENT)
+  active             Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions        Session[]
+  accounts        Account[]
+  residentProfile ResidentProfile?
+  staffProfile    StaffProfile?
+  termAcceptances TermAcceptance[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model ResidentProfile {
+  userId    String       @id
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year      ResidentYear
+  startDate DateTime     @db.Date
+  endDate   DateTime?    @db.Date
+
+  @@map("resident_profile")
+}
+
+model StaffProfile {
+  userId String  @id
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes  String?
+
+  @@map("staff_profile")
+}
+
+// Aceite do termo de uso e privacidade (LGPD), por versão do termo.
+model TermAcceptance {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  termVersion String
+  acceptedAt  DateTime @default(now())
+
+  @@unique([userId, termVersion])
+  @@map("term_acceptance")
+}
+
+// Auditoria de ações administrativas. Sem dados pessoais além do identificador.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entity     String
+  entityId   String?
+  summary    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_log")
+}

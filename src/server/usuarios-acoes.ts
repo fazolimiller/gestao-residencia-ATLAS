@@ -1,0 +1,155 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { auth } from "@/lib/auth/auth";
+import { exigirPermissao } from "@/lib/auth/sessao";
+import { registrarAuditoria } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { gerarSenhaTemporaria } from "@/lib/senha-temporaria";
+
+export type EstadoUsuario = {
+  erro?: string;
+  ok?: string;
+  /** Exibida uma única vez para a coordenação repassar à pessoa. */
+  senhaTemporaria?: string;
+};
+
+const esquemaNovo = z
+  .object({
+    nome: z.string().trim().min(3, "Informe o nome completo.").max(120),
+    email: z.string().trim().toLowerCase().email("Informe um e-mail válido."),
+    perfil: z.enum(["COORDINATOR", "PRECEPTOR", "RESIDENT"], { error: "Escolha o perfil." }),
+    ano: z.enum(["ME1", "ME2", "ME3"]).optional(),
+    inicio: z.string().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.perfil !== "RESIDENT") return;
+    if (!v.ano) ctx.addIssue({ code: "custom", path: ["ano"], message: "Informe o ano do residente." });
+    if (!v.inicio || Number.isNaN(Date.parse(v.inicio))) {
+      ctx.addIssue({ code: "custom", path: ["inicio"], message: "Informe a data de início da residência." });
+    }
+  });
+
+function vazioParaUndefined(v: FormDataEntryValue | null) {
+  return typeof v === "string" && v !== "" ? v : undefined;
+}
+
+export async function criarUsuario(
+  _: EstadoUsuario,
+  dados: FormData,
+): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+
+  const lido = esquemaNovo.safeParse({
+    nome: dados.get("nome"),
+    email: dados.get("email"),
+    perfil: dados.get("perfil"),
+    ano: vazioParaUndefined(dados.get("ano")),
+    inicio: vazioParaUndefined(dados.get("inicio")),
+  });
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+  const v = lido.data;
+
+  if (await db.user.findUnique({ where: { email: v.email }, select: { id: true } })) {
+    return { erro: "Já existe uma conta com este e-mail." };
+  }
+
+  const senha = gerarSenhaTemporaria();
+  const contexto = await auth.$context;
+  const hash = await contexto.password.hash(senha);
+  const id = randomUUID();
+
+  await db.user.create({
+    data: {
+      id,
+      name: v.nome,
+      email: v.email,
+      emailVerified: true,
+      role: v.perfil,
+      active: true,
+      mustChangePassword: true,
+      accounts: {
+        create: { id: randomUUID(), accountId: id, providerId: "credential", password: hash },
+      },
+      ...(v.perfil === "RESIDENT" && v.ano && v.inicio
+        ? { residentProfile: { create: { year: v.ano, startDate: new Date(v.inicio) } } }
+        : {}),
+      ...(v.perfil === "PRECEPTOR" ? { staffProfile: { create: {} } } : {}),
+    },
+  });
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "usuario.criado",
+    entidade: "user",
+    entidadeId: id,
+    resumo: { perfil: v.perfil, ano: v.ano ?? null },
+  });
+  revalidatePath("/admin/usuarios");
+  return { ok: "Conta criada. Anote a senha temporária: ela não será exibida de novo.", senhaTemporaria: senha };
+}
+
+export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+  z.string().min(1).parse(usuarioId);
+
+  const alvo = await db.user.findUnique({
+    where: { id: usuarioId },
+    select: { id: true, active: true, role: true },
+  });
+  if (!alvo) return { erro: "Usuário não encontrado." };
+
+  if (alvo.active) {
+    if (alvo.id === ator.id) return { erro: "Você não pode desativar a própria conta." };
+    if (alvo.role === "COORDINATOR") {
+      const outros = await db.user.count({
+        where: { role: "COORDINATOR", active: true, id: { not: alvo.id } },
+      });
+      if (outros === 0) return { erro: "É preciso manter ao menos um coordenador ativo." };
+    }
+  }
+
+  await db.$transaction([
+    db.user.update({ where: { id: alvo.id }, data: { active: !alvo.active } }),
+    // Ao desativar, encerra as sessões abertas.
+    ...(alvo.active ? [db.session.deleteMany({ where: { userId: alvo.id } })] : []),
+  ]);
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: alvo.active ? "usuario.desativado" : "usuario.reativado",
+    entidade: "user",
+    entidadeId: alvo.id,
+  });
+  revalidatePath("/admin/usuarios");
+  return { ok: alvo.active ? "Conta desativada." : "Conta reativada." };
+}
+
+export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+  z.string().min(1).parse(usuarioId);
+
+  const conta = await db.account.findFirst({
+    where: { userId: usuarioId, providerId: "credential" },
+    select: { id: true },
+  });
+  if (!conta) return { erro: "Usuário não encontrado." };
+
+  const senha = gerarSenhaTemporaria();
+  const hash = await (await auth.$context).password.hash(senha);
+
+  await db.$transaction([
+    db.account.update({ where: { id: conta.id }, data: { password: hash } }),
+    db.user.update({ where: { id: usuarioId }, data: { mustChangePassword: true } }),
+    db.session.deleteMany({ where: { userId: usuarioId } }),
+  ]);
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "usuario.senha_redefinida",
+    entidade: "user",
+    entidadeId: usuarioId,
+  });
+  revalidatePath("/admin/usuarios");
+  return { ok: "Senha redefinida. Anote a senha temporária: ela não será exibida de novo.", senhaTemporaria: senha };
+}
