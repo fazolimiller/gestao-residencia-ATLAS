@@ -95,7 +95,7 @@ export async function salvarAviso(_: EstadoAviso, dados: FormData): Promise<Esta
   );
   await notificar(
     destinatarios.map((d) => d.id),
-    { tipo: "ANNOUNCEMENT", mensagem: `Novo aviso: ${v.titulo}`, link: "/avisos" },
+    { tipo: "ANNOUNCEMENT", mensagem: `Novo aviso: ${v.titulo}`, link: "/#avisos" },
   );
   await registrarAuditoria({
     atorId: ator.id,

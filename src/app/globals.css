@@ -20,15 +20,173 @@
   --radius-md: var(--atlas-radius-md);
   --radius-lg: var(--atlas-radius-lg);
   --font-sans: var(--font-inter), var(--atlas-font-sans);
+
+  /* Elevação: poucos níveis, sombras suaves tingidas de azul-marinho. */
+  --shadow-card: 0 1px 2px rgb(23 50 77 / 0.04), 0 10px 28px -16px rgb(23 50 77 / 0.14);
+  --shadow-realce: 0 2px 6px rgb(23 50 77 / 0.06), 0 18px 40px -18px rgb(23 50 77 / 0.22);
+  --shadow-flutuante: 0 2px 4px rgb(23 50 77 / 0.05), 0 28px 60px -20px rgb(23 50 77 / 0.32);
+
+  /* Movimento: uma curva e três durações para o sistema inteiro. */
+  --ease-suave: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --animate-entrada: entrada 380ms var(--ease-suave) both;
+  --animate-aparecer: aparecer 220ms var(--ease-suave) both;
+  --animate-badalo: badalo 900ms var(--ease-suave) 600ms 1;
+  --animate-deslizar: deslizar 260ms var(--ease-suave) both;
+
+  @keyframes entrada {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes deslizar {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes badalo {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    20% {
+      transform: rotate(14deg);
+    }
+    40% {
+      transform: rotate(-11deg);
+    }
+    60% {
+      transform: rotate(7deg);
+    }
+    80% {
+      transform: rotate(-4deg);
+    }
+  }
 }
 
-body {
-  background: var(--atlas-bg);
-  color: var(--atlas-text);
-  font-family: var(--font-sans);
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    color: var(--atlas-text);
+    font-family: var(--font-sans);
+    background-color: var(--atlas-bg);
+    /* Um brilho turquesa quase imperceptível no alto da página, para dar profundidade sem poluir. */
+    background-image: radial-gradient(1100px 420px at 75% -80px, rgb(72 166 166 / 0.09), transparent 70%);
+    background-repeat: no-repeat;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--atlas-turquoise);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(72 166 166 / 0.28);
+  }
+
+  /* Estados interativos sempre com transição curta e suave. */
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-suave);
+  }
+
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.985);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Campos: borda e brilho turquesa ao receber foco. */
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--atlas-petrol);
+    box-shadow: 0 0 0 3px rgb(72 166 166 / 0.25);
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--atlas-navy);
+  }
+
+  /* Tabelas: linha destacada ao passar o mouse; números alinhados. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  tbody tr {
+    transition: background-color 120ms var(--ease-suave);
+  }
+  tbody tr:hover {
+    background-color: rgb(230 242 243 / 0.35);
+  }
+
+  /* Janelas de diálogo: entrada suave e fundo desfocado (o desfoque indica que o resto está inativo). */
+  dialog[open] {
+    animation: aparecer 220ms var(--ease-suave) both;
+  }
+  dialog::backdrop {
+    background: rgb(23 50 77 / 0.38);
+    backdrop-filter: blur(3px);
+    animation: aparecer 200ms ease-out both;
+  }
+
+  /* Setinha do <details> do navegador some; usamos o nosso layout. */
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
-:focus-visible {
-  outline: 2px solid var(--atlas-turquoise);
-  outline-offset: 2px;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

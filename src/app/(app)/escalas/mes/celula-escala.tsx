@@ -101,7 +101,7 @@ export function CelulaEscala({
               aria-label={`Escolher residente para ${rotuloColuna} em ${dataBr}`}
               value={escolhido}
               onChange={(e) => setEscolhido(e.target.value)}
-              className="w-full min-w-0 rounded-md border border-line bg-surface px-1 py-1 text-xs"
+              className="w-full min-w-0 rounded-lg border border-line bg-surface px-1 py-1 text-xs"
             >
               <option value="">Escolha...</option>
               {residentes
@@ -117,7 +117,7 @@ export function CelulaEscala({
               disabled={pendente || !escolhido}
               onClick={adicionar}
               aria-label={`Confirmar residente em ${rotuloColuna} em ${dataBr}`}
-              className="rounded-md bg-navy px-2 py-1 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-50"
+              className="rounded-lg bg-navy px-2 py-1 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-50"
             >
               {pendente ? "..." : "OK"}
             </button>
@@ -141,7 +141,7 @@ export function CelulaEscala({
               setMensagem(null);
             }}
             aria-label={`Adicionar residente em ${rotuloColuna} em ${dataBr}`}
-            className="flex w-fit items-center gap-0.5 rounded-md border border-dashed border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-petrol hover:text-petrol-text"
+            className="flex w-fit items-center gap-0.5 rounded-lg border border-dashed border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-petrol hover:text-petrol-text"
           >
             <Plus size={12} aria-hidden="true" />
             {itens.length === 0 ? "Adicionar" : "Mais um"}

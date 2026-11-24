@@ -178,7 +178,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           <a
             href={`/escalas/mes/pdf?mes=${mes}`}
             download
-            className="inline-flex items-center gap-2 rounded-md border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-surface"
+            className="inline-flex items-center gap-2 rounded-lg border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-surface"
           >
             <FileDown size={16} aria-hidden="true" />
             Exportar PDF
@@ -190,19 +190,19 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         <input type="hidden" name="mes" value={mes} />
         <div>
           <label htmlFor="f-res" className="block text-xs font-medium text-navy">Ver só os dias de</label>
-          <select id="f-res" name="residente" defaultValue={filtroResidente} className="mt-1 rounded-md border border-line bg-surface px-3 py-2 text-sm">
+          <select id="f-res" name="residente" defaultValue={filtroResidente} className="mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
             <option value="">Todos os residentes</option>
             {residentes.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
           </select>
         </div>
-        <button type="submit" className="rounded-md border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-bg">
+        <button type="submit" className="rounded-lg border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-bg">
           Filtrar
         </button>
       </form>
 
       {coordenacao && (
         <div className="mb-4 flex flex-col gap-3">
-          <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
+          <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
             <strong className="text-navy">Como escalar:</strong> em cada dia, clique em <strong>Adicionar</strong> (ou{" "}
             <strong>Mais um</strong>) na coluna desejada, escolha o residente e confirme. Dá para colocar quantos residentes
             forem necessários em cada célula. Em dia útil valem Endoscopia, Ambulatório e Noturno; em fim de semana e
@@ -213,7 +213,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         </div>
       )}
 
-      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
         <table className="w-full min-w-[1060px] table-fixed border-collapse text-left text-xs">
           <caption className="sr-only">Escala de {mes}</caption>
           <thead className="border-b border-line text-ink-secondary">

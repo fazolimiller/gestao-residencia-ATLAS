@@ -50,7 +50,7 @@ export function BotaoAcao({
         type="button"
         disabled={pendente}
         onClick={() => (confirmacao ? setConfirmando(true) : executar())}
-        className={`rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-60 ${classes}`}
+        className={`rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-60 ${classes}`}
       >
         {pendente && !confirmando ? "Aguarde..." : rotulo}
       </button>

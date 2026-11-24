@@ -6,7 +6,7 @@ import { useFormulario } from "@/lib/use-formulario";
 import { TIPOS_PEDIDO } from "@/lib/folgas";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
-const SELECT = "mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink";
+const SELECT = "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink";
 
 export function FormularioPedido({ planejadas }: { planejadas: { id: string; rotulo: string }[] }) {
   const [estado, aoEnviar, pendente] = useFormulario(pedirFolga);
@@ -60,7 +60,7 @@ export function FormularioPedido({ planejadas }: { planejadas: { id: string; rot
           name="justificativa"
           rows={3}
           maxLength={500}
-          className="mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+          className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink"
         />
       </div>
 

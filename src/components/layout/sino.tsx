@@ -52,11 +52,11 @@ export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: 
         aria-expanded={aberto}
         aria-haspopup="true"
         aria-label={naoLidas > 0 ? `Notificações: ${naoLidas} não lida${naoLidas > 1 ? "s" : ""}` : "Notificações"}
-        className="relative rounded-md border border-line bg-surface p-2 text-navy hover:bg-bg"
+        className="relative rounded-full border border-line bg-surface p-2.5 text-navy shadow-card hover:shadow-realce"
       >
         <Bell size={20} strokeWidth={1.5} aria-hidden="true" />
         {naoLidas > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white ring-2 ring-surface">
             {naoLidas > 9 ? "9+" : naoLidas}
           </span>
         )}
@@ -66,9 +66,9 @@ export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: 
         <div
           role="region"
           aria-label="Lista de notificações"
-          className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface shadow-lg"
+          className="absolute right-0 z-50 mt-3 w-[min(24rem,calc(100vw-2rem))] origin-top-right animate-aparecer overflow-hidden rounded-2xl border border-line bg-surface shadow-flutuante"
         >
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <div className="flex items-center justify-between border-b border-line bg-bg/60 px-4 py-3">
             <h2 className="text-sm font-semibold text-navy">Notificações</h2>
             {naoLidas > 0 && (
               <button

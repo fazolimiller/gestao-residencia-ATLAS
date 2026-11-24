@@ -4,7 +4,7 @@ import { escalarEmPeriodo } from "@/server/escala-acoes";
 import { useFormulario } from "@/lib/use-formulario";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
-const SELECT = "mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink";
+const SELECT = "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink";
 const SEMANA = [
   { v: 1, r: "Seg" },
   { v: 2, r: "Ter" },

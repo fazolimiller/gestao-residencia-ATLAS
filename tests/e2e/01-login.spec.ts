@@ -5,11 +5,22 @@ test.describe("Login e permissões por perfil", () => {
   test("recusa senha errada com mensagem única", async ({ page }) => {
     await irPara(page, "/login");
     await page.getByLabel("E-mail").fill("admin@atlas.test");
-    await page.getByLabel("Senha").fill("senha-errada");
+    await page.getByLabel("Senha", { exact: true }).fill("senha-errada");
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "E-mail ou senha incorretos" })).toBeVisible();
     // O e-mail digitado não é apagado após o erro.
     await expect(page.getByLabel("E-mail")).toHaveValue("admin@atlas.test");
+  });
+
+  test("o botão do olho mostra e oculta a senha digitada", async ({ page }) => {
+    await irPara(page, "/login");
+    const campo = page.getByLabel("Senha", { exact: true });
+    await campo.fill("segredo-123");
+    await expect(campo).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Mostrar senha" }).click();
+    await expect(campo).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Ocultar senha" }).click();
+    await expect(campo).toHaveAttribute("type", "password");
   });
 
   test("rotas protegidas mandam para o login quando não há sessão", async ({ page }) => {

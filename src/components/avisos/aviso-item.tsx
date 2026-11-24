@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pin } from "lucide-react";
+import { CalendarDays, ChevronDown, Pin } from "lucide-react";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { alternarFixado, excluirAviso, marcarAvisoLido } from "@/server/avisos-acoes";
 import { FormularioAviso, type ValoresAviso } from "./formulario-aviso";
@@ -44,29 +44,51 @@ export function AvisoItem({ item }: { item: ItemAviso }) {
 
   return (
     <li>
-      <details onToggle={aoAbrir} className="group rounded-lg border border-line bg-surface">
-        <summary
-          className={`flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 ${lido ? "" : "bg-active/50"}`}
-        >
-          {!lido && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-petrol" role="img" aria-label="Não lido" />}
-          {item.fixado && <Pin size={14} className="shrink-0 text-petrol-text" aria-label="Fixado" />}
-          <span className={`min-w-0 flex-1 text-sm text-navy ${lido ? "font-medium" : "font-semibold"}`}>{item.titulo}</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COR_CATEGORIA[item.categoria] ?? COR_CATEGORIA.Geral}`}>
-            {item.categoria}
-          </span>
-          {item.dataEvento && <span className="text-xs font-medium text-ink-secondary">Data: {item.dataEvento}</span>}
-          <span className="text-xs text-ink-muted">{item.publicadoEm}</span>
+      <details
+        onToggle={aoAbrir}
+        className={`group relative overflow-hidden rounded-2xl border bg-surface transition-shadow open:shadow-card hover:shadow-card ${
+          lido ? "border-line" : "border-petrol/30"
+        }`}
+      >
+        {!lido && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-petrol" />}
+        <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-2">
+              {!lido && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-petrol" role="img" aria-label="Não lido" />}
+              {item.fixado && <Pin size={14} className="mt-1 shrink-0 text-petrol-text" aria-label="Fixado" />}
+              <span className={`min-w-0 text-sm leading-snug text-navy ${lido ? "font-medium" : "font-semibold"}`}>
+                {item.titulo}
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              <span className={`rounded-full px-2 py-0.5 font-semibold ${COR_CATEGORIA[item.categoria] ?? COR_CATEGORIA.Geral}`}>
+                {item.categoria}
+              </span>
+              {item.dataEvento && (
+                <span className="inline-flex items-center gap-1 font-medium text-ink-secondary">
+                  <CalendarDays size={12} aria-hidden="true" />
+                  Data: {item.dataEvento}
+                </span>
+              )}
+              <span className="text-ink-muted">{item.publicadoEm}</span>
+            </div>
+          </div>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className="mt-1 shrink-0 text-ink-muted transition-transform duration-300 group-open:rotate-180"
+          />
         </summary>
 
-        <div className="border-t border-line px-4 py-4">
-          <p className="whitespace-pre-line text-sm text-ink">{item.texto}</p>
+        <div className="border-t border-line/70 px-4 pb-4 pt-3.5">
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{item.texto}</p>
           <p className="mt-3 text-xs text-ink-muted">
             Publicado por {item.autor} · Para: {item.publicoRotulo}
             {item.expiraEm && ` · ${item.expirado ? "Expirou" : "Expira"} em ${item.expiraEm}`}
           </p>
 
           {item.gestao && (
-            <div className="mt-4 flex flex-col gap-3 rounded-md border border-line bg-bg px-4 py-3 text-sm">
+            <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-bg/70 px-4 py-3 text-sm">
               <p className="font-medium text-navy">
                 {item.gestao.lidos} de {item.gestao.total} leram
                 {item.expirado && <span className="ml-2 text-xs font-normal text-danger">(aviso expirado)</span>}
@@ -91,7 +113,7 @@ export function AvisoItem({ item }: { item: ItemAviso }) {
                   type="button"
                   onClick={() => setEditando((v) => !v)}
                   aria-expanded={editando}
-                  className="rounded-md border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-surface"
+                  className="rounded-lg border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-surface"
                 >
                   {editando ? "Fechar edição" : "Editar"}
                 </button>
@@ -105,7 +127,7 @@ export function AvisoItem({ item }: { item: ItemAviso }) {
                 />
               </div>
               {editando && (
-                <div className="rounded-md border border-line bg-surface p-4">
+                <div className="rounded-xl border border-line bg-surface p-4">
                   <FormularioAviso inicial={item.gestao.valores} aoSalvar={() => setEditando(false)} />
                 </div>
               )}

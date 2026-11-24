@@ -14,14 +14,14 @@ export function ListaAlertas({
 }) {
   if (alertas.length === 0) {
     return (
-      <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
+      <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
         Nenhum alerta de conflito neste período.
       </p>
     );
   }
   const ordenados = [...alertas].sort((a, b) => (a.data ?? "").localeCompare(b.data ?? ""));
   return (
-    <section aria-label="Alertas de conflito" className="rounded-md border border-warning/40 bg-warning/5 px-4 py-3">
+    <section aria-label="Alertas de conflito" className="rounded-lg border border-warning/40 bg-warning/5 px-4 py-3">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-warning">
         <TriangleAlert size={16} aria-hidden="true" />
         {alertas.length} alerta{alertas.length > 1 ? "s" : ""} de conflito (não bloqueiam)

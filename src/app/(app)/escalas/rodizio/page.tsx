@@ -62,7 +62,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
             key={a}
             href={`/escalas/rodizio?ano=${a}`}
             aria-current={a === ano ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 ${a === ano ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-surface"}`}
+            className={`rounded-lg px-3 py-1.5 ${a === ano ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-surface"}`}
           >
             {a}
           </Link>

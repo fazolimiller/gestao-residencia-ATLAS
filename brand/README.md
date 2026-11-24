@@ -39,6 +39,15 @@ Inter (Google Fonts; no Next.js, `next/font/google`). Pesos 400, 500, 600 e 700.
 - Menu lateral: claro (fundo branco, item ativo com fundo `#E6F2F3` e ícone petróleo) ou escuro (fundo azul-marinho, item ativo translúcido). Itens: Início, Escalas, Folgas, Avisos (e, depois, Trabalhos e Avaliações). Ícones de traço fino.
 - Aparência institucional, limpa, com bastante espaço em branco.
 
+## Interface (refinamento visual)
+Mantém o aspecto minimalista, com mais fluidez:
+- **Cantos e elevação:** cartões em `rounded-2xl` com sombra suave tingida de azul-marinho (`shadow-card`); realce ao passar o mouse (`shadow-realce`); painéis e janelas flutuantes com `shadow-flutuante`. Botões e campos em `rounded-lg`/`rounded-xl`.
+- **Movimento:** uma curva (`--ease-suave`) e durações curtas (160 ms nos estados, 220 a 380 ms nas entradas). Páginas entram com fade e leve subida; janelas com escala e fundo desfocado; o menu abre com transição de altura. Tudo respeita `prefers-reduced-motion`.
+- **Foco e campos:** foco turquesa visível em tudo; campos ganham borda petróleo e halo turquesa ao receber foco.
+- **Fundo:** cinza suave com um brilho turquesa quase imperceptível no topo.
+- **Login e primeiro acesso:** tela dividida (painel de marca em azul-marinho com o símbolo negativo como marca d agua e formulário limpo à direita); no celular, só o formulário. Campo de senha com botão para mostrar ou ocultar.
+- **Avisos:** painel flutuante no Início, com cabeçalho em gradiente azul-marinho para petróleo e sino com contador; o sino toca uma vez quando há aviso não lido.
+
 ## Ativos (`brand/assets`)
 - `simbolo/`: símbolo em PNG transparente, versões colorida (fundos claros), negativa (fundo azul-marinho) e monocromática, 512 a 2048 px.
 - `favicon/`: `favicon.ico` e PNGs 16, 32, 48, 64, 256. Azulejo branco com o anel e a estrela.

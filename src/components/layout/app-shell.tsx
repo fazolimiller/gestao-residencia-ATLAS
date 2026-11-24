@@ -57,6 +57,15 @@ function filtrarMenu(perfil: Perfil): ItemMenu[] {
   }));
 }
 
+function iniciais(nome: string) {
+  const partes = nome.split(/\s+/).filter(Boolean);
+  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
+}
+
+/** Indicador lateral do item ativo (uma barrinha petróleo). */
+const INDICADOR =
+  "relative before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-full before:bg-petrol";
+
 export function AppShell({
   children,
   usuario,
@@ -81,16 +90,24 @@ export function AppShell({
   }
 
   const rodape = (
-    <div className="border-t border-line p-3">
-      <div className={`px-3 pb-2 ${recolhido ? "lg:hidden" : ""}`}>
-        <p className="truncate text-sm font-medium text-navy">{usuario.nome}</p>
-        <p className="text-xs text-ink-muted">{ROTULO_PERFIL[usuario.perfil]}</p>
+    <div className="border-t border-line/70 p-3">
+      <div className={`flex items-center gap-3 rounded-xl px-2 py-2 ${recolhido ? "lg:justify-center" : ""}`}>
+        <span
+          aria-hidden="true"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold tracking-wide text-white"
+        >
+          {iniciais(usuario.nome)}
+        </span>
+        <div className={`min-w-0 flex-1 ${recolhido ? "lg:hidden" : ""}`}>
+          <p className="truncate text-sm font-medium text-navy">{usuario.nome}</p>
+          <p className="text-xs text-ink-muted">{ROTULO_PERFIL[usuario.perfil]}</p>
+        </div>
       </div>
       <form action={sair}>
         <button
           type="submit"
           title={recolhido ? "Sair" : undefined}
-          className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-ink-secondary hover:bg-bg"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-secondary hover:bg-bg hover:text-navy"
         >
           <LogOut size={20} strokeWidth={1.5} aria-hidden="true" />
           <span className={recolhido ? "lg:sr-only" : ""}>Sair</span>
@@ -112,7 +129,7 @@ export function AppShell({
                 key={href}
                 aria-disabled="true"
                 title={recolhido ? `${rotulo} (em breve)` : undefined}
-                className="flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-ink-muted"
+                className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-muted"
               >
                 <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
                 <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
@@ -127,7 +144,7 @@ export function AppShell({
             );
           }
 
-          // Grupo com subitens: o título abre e fecha a lista.
+          // Grupo com subitens: o título abre e fecha a lista, com transição de altura.
           if (subitens) {
             const aberto = preferencias[href] ?? subitens.some((sub) => ativo(pathname, sub.href));
             const idLista = `${prefixo}-submenu-${href.replace(/\W+/g, "-")}`;
@@ -147,7 +164,7 @@ export function AppShell({
                       alternarGrupo(href, !aberto);
                     }
                   }}
-                  className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium hover:bg-bg ${
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-bg ${
                     atual ? "text-petrol-text" : "text-ink-secondary"
                   }`}
                 >
@@ -156,33 +173,39 @@ export function AppShell({
                   <ChevronDown
                     size={16}
                     aria-hidden="true"
-                    className={`ml-auto shrink-0 transition-transform ${aberto ? "" : "-rotate-90"} ${recolhido ? "lg:hidden" : ""}`}
+                    className={`ml-auto shrink-0 transition-transform duration-300 ${aberto ? "" : "-rotate-90"} ${recolhido ? "lg:hidden" : ""}`}
                   />
                 </button>
-                <ul
+                <div
                   id={idLista}
-                  hidden={!aberto}
-                  className={`ml-5 mt-1 flex flex-col gap-0.5 border-l border-line pl-3 ${recolhido ? "lg:hidden" : ""}`}
+                  inert={!aberto}
+                  className={`grid transition-[grid-template-rows,visibility] duration-300 ease-suave ${
+                    aberto ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr]"
+                  } ${recolhido ? "lg:hidden" : ""}`}
                 >
-                  {subitens.map(({ href: h, rotulo: r, icone: Sub }) => {
-                    const subAtual = ativo(pathname, h);
-                    return (
-                      <li key={h}>
-                        <Link
-                          href={h}
-                          aria-current={subAtual ? "page" : undefined}
-                          onClick={() => setAbertoMobile(false)}
-                          className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
-                            subAtual ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-bg"
-                          }`}
-                        >
-                          <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
-                          {r}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                  <ul className="ml-5 flex min-h-0 flex-col gap-0.5 overflow-hidden border-l border-line pl-3">
+                    {subitens.map(({ href: h, rotulo: r, icone: Sub }) => {
+                      const subAtual = ativo(pathname, h);
+                      return (
+                        <li key={h} className="first:mt-1">
+                          <Link
+                            href={h}
+                            aria-current={subAtual ? "page" : undefined}
+                            onClick={() => setAbertoMobile(false)}
+                            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${
+                              subAtual
+                                ? "bg-active font-medium text-petrol-text"
+                                : "text-ink-secondary hover:bg-bg hover:text-navy"
+                            }`}
+                          >
+                            <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
+                            {r}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               </div>
             );
           }
@@ -194,8 +217,8 @@ export function AppShell({
               aria-current={pathname === href ? "page" : undefined}
               title={recolhido ? rotulo : undefined}
               onClick={() => setAbertoMobile(false)}
-              className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
-                atual ? "bg-active text-petrol-text" : "text-ink-secondary hover:bg-bg"
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
+                atual ? `bg-active text-petrol-text ${INDICADOR}` : "text-ink-secondary hover:bg-bg hover:text-navy"
               }`}
             >
               <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
@@ -208,16 +231,16 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="min-h-dvh lg:flex">
       <a
         href="#conteudo"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-navy focus:px-3 focus:py-2 focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-navy focus:px-3 focus:py-2 focus:text-white"
       >
         Ir para o conteúdo
       </a>
 
       {/* Barra superior (celular) */}
-      <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur-md lg:hidden">
         <Logo />
         <div className="flex items-center gap-2">
           <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} />
@@ -226,7 +249,7 @@ export function AppShell({
             aria-label="Abrir menu"
             aria-expanded={abertoMobile}
             onClick={() => setAbertoMobile(true)}
-            className="rounded-md p-2 text-navy hover:bg-bg"
+            className="rounded-xl border border-transparent p-2.5 text-navy hover:bg-bg"
           >
             <Menu aria-hidden="true" />
           </button>
@@ -239,22 +262,22 @@ export function AppShell({
           <button
             type="button"
             aria-label="Fechar menu"
-            className="absolute inset-0 bg-navy/40"
+            className="absolute inset-0 bg-navy/40 backdrop-blur-[2px]"
             onClick={() => setAbertoMobile(false)}
           />
-          <aside className="relative h-full w-72 max-w-[85%] bg-surface shadow-lg">
-            <div className="flex items-center justify-between border-b border-line p-4">
+          <aside className="relative flex h-full w-72 max-w-[85%] animate-deslizar flex-col overflow-y-auto bg-surface shadow-flutuante">
+            <div className="flex items-center justify-between border-b border-line/70 p-4">
               <Logo />
               <button
                 type="button"
                 aria-label="Fechar menu"
                 onClick={() => setAbertoMobile(false)}
-                className="rounded-md p-2 text-navy hover:bg-bg"
+                className="rounded-xl p-2.5 text-navy hover:bg-bg"
               >
                 <X aria-hidden="true" />
               </button>
             </div>
-            {renderMenu("gaveta")}
+            <div className="flex-1">{renderMenu("gaveta")}</div>
             {rodape}
           </aside>
         </div>
@@ -262,26 +285,26 @@ export function AppShell({
 
       {/* Menu lateral (computador) */}
       <aside
-        className={`hidden shrink-0 border-r border-line bg-surface lg:block ${
+        className={`hidden shrink-0 border-r border-line/70 bg-surface/80 backdrop-blur-md transition-[width] duration-300 ease-suave lg:block ${
           recolhido ? "w-20" : "w-64"
         }`}
       >
-        <div className="sticky top-0">
+        <div className="sticky top-0 flex h-dvh flex-col">
           <div
-            className={`flex items-center border-b border-line p-4 ${
+            className={`flex items-center border-b border-line/70 p-4 ${
               recolhido ? "justify-center" : "justify-between"
             }`}
           >
             {recolhido ? <LogoSimbolo /> : <Logo />}
           </div>
-          {renderMenu("lateral")}
+          <div className="min-h-0 flex-1 overflow-y-auto">{renderMenu("lateral")}</div>
           {rodape}
-          <div className="p-3">
+          <div className="border-t border-line/70 p-3">
             <button
               type="button"
               onClick={() => setRecolhido((v) => !v)}
               aria-label={recolhido ? "Expandir menu" : "Recolher menu"}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-ink-muted hover:bg-bg"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-muted hover:bg-bg hover:text-navy"
             >
               {recolhido ? (
                 <PanelLeftOpen size={20} strokeWidth={1.5} aria-hidden="true" />
@@ -296,11 +319,14 @@ export function AppShell({
         </div>
       </aside>
 
-      <main id="conteudo" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-        <div className="mb-4 hidden justify-end lg:flex">
+      <main id="conteudo" className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+        <div className="mb-2 hidden justify-end lg:flex">
           <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} />
         </div>
-        {children}
+        {/* A chave refaz a entrada suave a cada página. */}
+        <div key={pathname} className="animate-entrada">
+          {children}
+        </div>
       </main>
     </div>
   );

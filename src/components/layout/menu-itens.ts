@@ -1,5 +1,4 @@
 import {
-  Bell,
   CalendarClock,
   CalendarDays,
   CalendarOff,
@@ -42,7 +41,6 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/escalas/cadastros", rotulo: "Serviços e feriados", icone: MapPin, admin: true },
     ],
   },
-  { href: "/avisos", rotulo: "Avisos", icone: Bell },
   { href: "/cientifico", rotulo: "Científico", icone: FlaskConical, emBreve: true },
   { href: "/avaliacoes", rotulo: "Avaliações", icone: ClipboardCheck, emBreve: true },
   { href: "/admin/usuarios", rotulo: "Usuários", icone: Users, admin: true },

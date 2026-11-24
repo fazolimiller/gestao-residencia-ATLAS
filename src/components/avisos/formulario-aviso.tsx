@@ -6,7 +6,7 @@ import { useFormulario } from "@/lib/use-formulario";
 import { CATEGORIAS_AVISO } from "@/lib/avisos";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
-const SELECT = "mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink";
+const SELECT = "mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink";
 
 export type ValoresAviso = {
   id?: string;
@@ -62,7 +62,7 @@ export function FormularioAviso({
           maxLength={5000}
           defaultValue={inicial.texto}
           required
-          className="mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
+          className="mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink"
         />
       </div>
 

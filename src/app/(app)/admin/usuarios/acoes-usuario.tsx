@@ -72,7 +72,7 @@ export function AcoesUsuario({
           type="button"
           disabled={pendente}
           onClick={() => setPedido("senha")}
-          className="rounded-md border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg disabled:opacity-60"
+          className="rounded-lg border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg disabled:opacity-60"
         >
           Redefinir senha
         </button>
@@ -82,7 +82,7 @@ export function AcoesUsuario({
               type="button"
               disabled={pendente}
               onClick={() => setPedido("ativo")}
-              className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
             >
               {ativo ? "Desativar" : "Reativar"}
             </button>
@@ -90,7 +90,7 @@ export function AcoesUsuario({
               type="button"
               disabled={pendente}
               onClick={() => setPedido("excluir")}
-              className="rounded-md border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger/5 disabled:opacity-60"
+              className="rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger/5 disabled:opacity-60"
             >
               Excluir
             </button>
@@ -100,7 +100,7 @@ export function AcoesUsuario({
       <div aria-live="polite">
         {resultado?.ok && <p className="text-xs text-success">{resultado.ok}</p>}
         {resultado?.senhaTemporaria && (
-          <p className="mt-1 rounded-md bg-active px-2 py-1 font-mono text-sm text-navy">
+          <p className="mt-1 rounded-lg bg-active px-2 py-1 font-mono text-sm text-navy">
             {resultado.senhaTemporaria}
           </p>
         )}

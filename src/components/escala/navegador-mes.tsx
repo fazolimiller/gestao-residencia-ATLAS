@@ -20,7 +20,7 @@ export function NavegadorMes({
       <Link
         href={montarHref(mesVizinho(mes, -1))}
         aria-label="Mês anterior"
-        className="rounded-md border border-line bg-surface p-2 text-navy hover:bg-bg"
+        className="rounded-lg border border-line bg-surface p-2 text-navy hover:bg-bg"
       >
         <ChevronLeft size={18} aria-hidden="true" />
       </Link>
@@ -28,7 +28,7 @@ export function NavegadorMes({
       <Link
         href={montarHref(mesVizinho(mes, 1))}
         aria-label="Próximo mês"
-        className="rounded-md border border-line bg-surface p-2 text-navy hover:bg-bg"
+        className="rounded-lg border border-line bg-surface p-2 text-navy hover:bg-bg"
       >
         <ChevronRight size={18} aria-hidden="true" />
       </Link>

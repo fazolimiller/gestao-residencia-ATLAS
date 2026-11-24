@@ -6,7 +6,7 @@ import { criarUsuario } from "@/server/usuarios-acoes";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
 const SELECT =
-  "mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink";
+  "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink";
 
 export function FormularioNovoUsuario() {
   const [estado, acao, pendente] = useFormulario(criarUsuario, {});
@@ -45,10 +45,10 @@ export function FormularioNovoUsuario() {
       )}
       <Erro mensagem={estado.erro} />
       {estado.ok && (
-        <div role="status" className="rounded-md border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
+        <div role="status" className="rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
           <p>{estado.ok}</p>
           {estado.senhaTemporaria && (
-            <p className="mt-2 rounded-md bg-active px-2 py-1 font-mono text-base text-navy">
+            <p className="mt-2 rounded-lg bg-active px-2 py-1 font-mono text-base text-navy">
               {estado.senhaTemporaria}
             </p>
           )}

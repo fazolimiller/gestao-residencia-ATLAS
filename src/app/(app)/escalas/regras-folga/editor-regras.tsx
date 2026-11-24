@@ -80,7 +80,7 @@ export function EditorRegras({ iniciais }: { iniciais: CelulaRegra[] }) {
                         max={7}
                         value={valores[k] ?? 0}
                         onChange={(e) => setValores((v) => ({ ...v, [k]: Number(e.target.value) }))}
-                        className="w-20 rounded-md border border-line bg-surface px-2 py-1.5 text-sm"
+                        className="w-20 rounded-lg border border-line bg-surface px-2 py-1.5 text-sm"
                       />
                       {exemplos.has(k) && <div className="mt-1 text-[11px] text-warning">exemplo — confirme</div>}
                     </td>
@@ -104,7 +104,7 @@ export function EditorRegras({ iniciais }: { iniciais: CelulaRegra[] }) {
           type="button"
           disabled={pendente}
           onClick={salvar}
-          className="rounded-md bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+          className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
         >
           {pendente ? "Salvando..." : "Salvar regras"}
         </button>

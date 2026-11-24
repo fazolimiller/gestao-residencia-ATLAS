@@ -44,14 +44,14 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
         <button
           type="button"
           onClick={() => setDecisao("APPROVED")}
-          className="rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90"
+          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90"
         >
           Aprovar
         </button>
         <button
           type="button"
           onClick={() => setDecisao("REJECTED")}
-          className="rounded-md border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5"
+          className="rounded-lg border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5"
         >
           Recusar
         </button>
@@ -78,10 +78,10 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
           onChange={(e) => setObservacao(e.target.value)}
           rows={3}
           maxLength={500}
-          className="mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm"
+          className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
         />
         {erro && (
-          <p role="alert" className="mt-3 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+          <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
             {erro}
           </p>
         )}
@@ -90,7 +90,7 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
             type="button"
             onClick={fechar}
             disabled={pendente}
-            className="rounded-md border border-line px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
+            className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
           >
             Cancelar
           </button>
@@ -98,7 +98,7 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
             type="button"
             onClick={confirmar}
             disabled={pendente}
-            className={`rounded-md px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
+            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
               aprovando ? "bg-navy hover:bg-navy/90" : "bg-danger hover:bg-danger/90"
             }`}
           >

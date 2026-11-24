@@ -2,7 +2,7 @@
 
 import { useFormulario } from "@/lib/use-formulario";
 import { concluirPrimeiroAcesso } from "@/server/auth-acoes";
-import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
+import { BotaoPrimario, CampoSenha, Erro } from "@/components/ui/campos";
 
 export function FormularioPrimeiroAcesso({
   exigeSenha,
@@ -13,19 +13,19 @@ export function FormularioPrimeiroAcesso({
 }) {
   const [estado, acao, pendente] = useFormulario(concluirPrimeiroAcesso, {});
   return (
-    <form onSubmit={acao} className="flex flex-col gap-4">
+    <form onSubmit={acao} className="flex flex-col gap-5">
       {exigeSenha && (
         <>
-          <Campo rotulo="Senha temporária" id="senhaAtual" type="password" autoComplete="current-password" required />
-          <Campo rotulo="Nova senha (mínimo de 10 caracteres)" id="novaSenha" type="password" autoComplete="new-password" minLength={10} required />
-          <Campo rotulo="Confirme a nova senha" id="confirmacao" type="password" autoComplete="new-password" minLength={10} required />
+          <CampoSenha rotulo="Senha temporária" id="senhaAtual" autoComplete="current-password" required />
+          <CampoSenha rotulo="Nova senha (mínimo de 10 caracteres)" id="novaSenha" autoComplete="new-password" minLength={10} required />
+          <CampoSenha rotulo="Confirme a nova senha" id="confirmacao" autoComplete="new-password" minLength={10} required />
         </>
       )}
       <div
         tabIndex={0}
         role="region"
         aria-label="Texto do termo de uso e privacidade"
-        className="max-h-52 overflow-y-auto rounded-md border border-line bg-bg p-3 text-sm text-ink-secondary"
+        className="max-h-52 overflow-y-auto rounded-xl border border-line bg-bg p-4 text-sm leading-relaxed text-ink-secondary"
       >
         {termo.map((p) => (
           <p key={p} className="mb-2 last:mb-0">

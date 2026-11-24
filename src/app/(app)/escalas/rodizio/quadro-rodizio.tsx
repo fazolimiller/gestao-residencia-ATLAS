@@ -177,7 +177,7 @@ export function QuadroRodizio({
         )}
       </div>
 
-      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
         <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
           <caption className="sr-only">Quadro de rodízio de {ano}</caption>
           <thead className="border-b border-line text-ink-secondary">
@@ -206,7 +206,7 @@ export function QuadroRodizio({
                           onClick={() => proximo(r.id)}
                           aria-label={`Adicionar estágio ou férias para ${r.nome}`}
                           title="Adicionar o próximo estágio (começa logo depois do último)"
-                          className="shrink-0 rounded-md border border-line p-1 text-ink-muted hover:border-petrol hover:text-petrol-text"
+                          className="shrink-0 rounded-lg border border-line p-1 text-ink-muted hover:border-petrol hover:text-petrol-text"
                         >
                           <Plus size={14} aria-hidden="true" />
                         </button>
@@ -325,7 +325,7 @@ export function QuadroRodizio({
                   return (
                     <label
                       key={o.id}
-                      className={`flex cursor-pointer items-center justify-center rounded-md border px-2 py-2 text-center text-sm font-medium has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-turquoise ${
+                      className={`flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2 text-center text-sm font-medium has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-turquoise ${
                         marcado ? "border-navy bg-navy text-white" : "border-line text-ink-secondary hover:bg-bg"
                       }`}
                     >
@@ -359,7 +359,7 @@ export function QuadroRodizio({
                       fim: edicao.fimManual || !e.target.value ? edicao.fim : fimPadrao(e.target.value),
                     })
                   }
-                  className="mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm"
+                  className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
                 />
               </div>
               <div>
@@ -369,14 +369,14 @@ export function QuadroRodizio({
                   type="date"
                   value={edicao.fim}
                   onChange={(e) => setEdicao({ ...edicao, fim: e.target.value, fimManual: true })}
-                  className="mt-1 block w-full rounded-md border border-line bg-surface px-3 py-2 text-sm"
+                  className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
                 />
               </div>
             </div>
             <p className="mt-1 text-xs text-ink-muted">O término já vem 30 dias depois do início; mude só se for diferente.</p>
 
             {erro && (
-              <p role="alert" className="mt-3 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+              <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
                 {erro}
               </p>
             )}
@@ -388,7 +388,7 @@ export function QuadroRodizio({
                     type="button"
                     disabled={pendente}
                     onClick={() => setExcluindo(true)}
-                    className="rounded-md border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5 disabled:opacity-60"
+                    className="rounded-lg border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5 disabled:opacity-60"
                   >
                     Excluir
                   </button>
@@ -399,7 +399,7 @@ export function QuadroRodizio({
                   type="button"
                   disabled={pendente}
                   onClick={() => setEdicao(null)}
-                  className="rounded-md border border-line px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
+                  className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
                 >
                   Cancelar
                 </button>
@@ -407,7 +407,7 @@ export function QuadroRodizio({
                   type="button"
                   disabled={pendente}
                   onClick={salvar}
-                  className="rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
                 >
                   {pendente ? "Salvando..." : "Salvar"}
                 </button>

@@ -30,12 +30,12 @@ export default async function Usuarios() {
       <div className="mb-4">
         <Link
           href="/admin/usuarios/novo"
-          className="inline-block rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
+          className="inline-block rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
         >
           Nova conta
         </Link>
       </div>
-      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
         <table className="w-full min-w-[640px] text-left text-sm">
           <caption className="sr-only">Lista de usuários</caption>
           <thead className="border-b border-line text-ink-secondary">

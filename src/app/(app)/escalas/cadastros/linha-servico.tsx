@@ -27,7 +27,7 @@ function Edicao({ servico, aoFechar }: { servico: DadosServico; aoFechar: () => 
         <button
           type="button"
           onClick={aoFechar}
-          className="rounded-md border border-line px-4 py-2.5 text-sm font-medium text-ink-secondary hover:bg-bg"
+          className="rounded-lg border border-line px-4 py-2.5 text-sm font-medium text-ink-secondary hover:bg-bg"
         >
           Cancelar
         </button>
@@ -70,7 +70,7 @@ export function LinhaServico({ servico }: { servico: DadosServico }) {
         <button
           type="button"
           onClick={() => setEditando(true)}
-          className="rounded-md border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg"
+          className="rounded-lg border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg"
         >
           Editar
         </button>
@@ -83,7 +83,7 @@ export function LinhaServico({ servico }: { servico: DadosServico }) {
               setMensagem(r.erro ?? null);
             })
           }
-          className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
+          className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
         >
           {servico.ativo ? "Desativar" : "Reativar"}
         </button>

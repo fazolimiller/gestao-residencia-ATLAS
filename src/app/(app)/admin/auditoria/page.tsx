@@ -46,7 +46,7 @@ export default async function Auditoria({ searchParams }: PageProps<"/admin/audi
             name="acao"
             defaultValue={acao}
             placeholder="ex.: usuario.criado"
-            className="mt-1 rounded-md border border-line bg-surface px-3 py-2 text-sm"
+            className="mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"
           />
         </div>
         <div>
@@ -55,17 +55,17 @@ export default async function Auditoria({ searchParams }: PageProps<"/admin/audi
             id="ator"
             name="ator"
             defaultValue={ator}
-            className="mt-1 rounded-md border border-line bg-surface px-3 py-2 text-sm"
+            className="mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"
           />
         </div>
         <button
           type="submit"
-          className="rounded-md border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-bg"
+          className="rounded-lg border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-bg"
         >
           Filtrar
         </button>
       </form>
-      <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
+      <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
         <table className="w-full min-w-[640px] text-left text-sm">
           <caption className="sr-only">Registros de auditoria</caption>
           <thead className="border-b border-line text-ink-secondary">

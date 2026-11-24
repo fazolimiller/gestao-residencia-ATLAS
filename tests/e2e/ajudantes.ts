@@ -15,7 +15,7 @@ export async function irPara(page: Page, caminho: string) {
 async function enviarLogin(page: Page, email: string, senha: string) {
   await irPara(page, "/login");
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(senha);
+  await page.getByLabel("Senha", { exact: true }).fill(senha);
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
@@ -27,9 +27,9 @@ export async function entrarComoAdmin(page: Page) {
 /** Conclui o primeiro acesso (nova senha + aceite do termo) a partir da tela de primeiro acesso. */
 export async function concluirPrimeiroAcesso(page: Page) {
   await expect(page.getByRole("heading", { name: "Primeiro acesso" })).toBeVisible();
-  await page.getByLabel("Senha temporária").fill(SENHA_TEMPORARIA);
-  await page.getByLabel("Nova senha (mínimo de 10 caracteres)").fill(SENHA_E2E);
-  await page.getByLabel("Confirme a nova senha").fill(SENHA_E2E);
+  await page.getByLabel("Senha temporária", { exact: true }).fill(SENHA_TEMPORARIA);
+  await page.getByLabel("Nova senha (mínimo de 10 caracteres)", { exact: true }).fill(SENHA_E2E);
+  await page.getByLabel("Confirme a nova senha", { exact: true }).fill(SENHA_E2E);
   await page.getByLabel("Li e aceito o termo de uso e privacidade.").check();
   await page.getByRole("button", { name: "Concluir e entrar" }).click();
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();

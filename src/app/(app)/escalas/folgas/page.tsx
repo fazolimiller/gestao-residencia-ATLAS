@@ -251,7 +251,7 @@ async function VisaoCoordenacao({ hoje }: { hoje: Date }) {
                     </div>
                     {p.justification && <div className="mt-1 text-xs text-ink-secondary">Motivo: {p.justification}</div>}
                     {linhas.length > 0 ? (
-                      <div className="mt-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-ink">
+                      <div className="mt-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-ink">
                         <strong className="text-warning">No período, {nome} tem:</strong>
                         <ul className="mt-1 list-disc pl-4">
                           {linhas.map((l) => (

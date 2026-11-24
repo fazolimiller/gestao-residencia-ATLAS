@@ -19,7 +19,7 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
       <button
         type="button"
         onClick={reset}
-        className="mt-6 rounded-md bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
+        className="mt-6 rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
       >
         Tentar de novo
       </button>
