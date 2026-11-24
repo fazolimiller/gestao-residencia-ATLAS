@@ -9,10 +9,7 @@ export default async function Login() {
   if (await obterUsuario()) redirect("/");
   return (
     <>
-      <h1 className="text-xl font-semibold text-navy">Entrar</h1>
-      <p className="mb-5 mt-1 text-sm text-ink-secondary">
-        Use o e-mail e a senha fornecidos pela coordenação.
-      </p>
+      <h1 className="mb-5 text-xl font-semibold text-navy">Entrar</h1>
       <FormularioLogin />
     </>
   );
