@@ -35,7 +35,7 @@ export function Logo({ comSubtitulo = false, grande = false }: LogoProps) {
         <div className="mt-2 h-px w-full bg-gold" aria-hidden="true" />
         {comSubtitulo && (
           <div
-            className={`mt-2 font-semibold uppercase tracking-wide text-petrol ${
+            className={`mt-2 font-semibold uppercase tracking-wide text-petrol-text ${
               grande ? "text-xs" : "text-[10px]"
             }`}
           >

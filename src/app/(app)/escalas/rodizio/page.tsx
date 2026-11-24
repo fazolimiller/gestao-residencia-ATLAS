@@ -62,7 +62,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
             key={a}
             href={`/escalas/rodizio?ano=${a}`}
             aria-current={a === ano ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 ${a === ano ? "bg-active font-medium text-petrol" : "text-ink-secondary hover:bg-surface"}`}
+            className={`rounded-md px-3 py-1.5 ${a === ano ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-surface"}`}
           >
             {a}
           </Link>
@@ -76,7 +76,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
       )}
 
       <div className="mb-3 flex flex-wrap gap-3 text-xs text-ink-secondary" aria-label="Legenda">
-        <span className="rounded bg-active px-2 py-1 text-petrol">Estágio interno</span>
+        <span className="rounded bg-active px-2 py-1 text-petrol-text">Estágio interno</span>
         <span className="rounded bg-navy/10 px-2 py-1 text-navy">Estágio externo</span>
         <span className="rounded bg-success/10 px-2 py-1 text-success">Férias</span>
         {coordenacao && <span className="rounded px-2 py-1 ring-1 ring-warning">Contorno amarelo: períodos sobrepostos</span>}

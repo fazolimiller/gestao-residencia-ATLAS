@@ -2,7 +2,8 @@
 :root {
   /* Cores da marca */
   --atlas-navy: #17324d;        /* principal */
-  --atlas-petrol: #287c89;      /* secundária, links, estados ativos */
+  --atlas-petrol: #287c89;      /* secundária, estados ativos (fundos, filetes, ícones grandes) */
+  --atlas-petrol-text: #226e7a; /* petróleo para TEXTO pequeno (contraste mínimo 4,5:1 também sobre fundos claros) */
   --atlas-turquoise: #48a6a6;   /* destaque gráfico (não usar como texto sobre fundo claro) */
   --atlas-gold: #c9a24a;        /* refinamento gráfico (não usar como texto sobre fundo claro) */
 
@@ -17,8 +18,8 @@
 
   /* Estados (provisórios) */
   --atlas-danger: #b3261e;
-  --atlas-warning: #b26a00;
-  --atlas-success: #2e7d5b;
+  --atlas-warning: #955a00;     /* ajustado de #b26a00 para atingir contraste 4,5:1 */
+  --atlas-success: #276f50;     /* ajustado de #2e7d5b para atingir contraste 4,5:1 */
 
   /* Forma e tipografia */
   --atlas-radius-md: 12px;

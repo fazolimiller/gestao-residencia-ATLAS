@@ -85,7 +85,7 @@ export default async function Avisos() {
       />
 
       {!coordenacao && naoLidos > 0 && (
-        <p role="status" className="mb-4 text-sm font-medium text-petrol">
+        <p role="status" className="mb-4 text-sm font-medium text-petrol-text">
           {naoLidos} aviso{naoLidos > 1 ? "s" : ""} não lido{naoLidos > 1 ? "s" : ""}. Abra para marcar como lido.
         </p>
       )}

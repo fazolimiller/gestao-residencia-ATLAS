@@ -75,7 +75,7 @@ export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: 
                 type="button"
                 disabled={pendente}
                 onClick={() => iniciar(async () => void (await marcarTodasLidas()))}
-                className="text-xs font-medium text-petrol hover:underline disabled:opacity-60"
+                className="text-xs font-medium text-petrol-text hover:underline disabled:opacity-60"
               >
                 Marcar todas como lidas
               </button>

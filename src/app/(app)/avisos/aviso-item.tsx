@@ -26,7 +26,7 @@ export type ItemAviso = {
 const COR_CATEGORIA: Record<string, string> = {
   Prova: "bg-warning/10 text-warning",
   Obrigação: "bg-danger/10 text-danger",
-  Evento: "bg-active text-petrol",
+  Evento: "bg-active text-petrol-text",
   Geral: "bg-bg text-ink-secondary",
 };
 
@@ -49,7 +49,7 @@ export function AvisoItem({ item }: { item: ItemAviso }) {
           className={`flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 ${lido ? "" : "bg-active/50"}`}
         >
           {!lido && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-petrol" role="img" aria-label="Não lido" />}
-          {item.fixado && <Pin size={14} className="shrink-0 text-petrol" aria-label="Fixado" />}
+          {item.fixado && <Pin size={14} className="shrink-0 text-petrol-text" aria-label="Fixado" />}
           <span className={`min-w-0 flex-1 text-sm text-navy ${lido ? "font-medium" : "font-semibold"}`}>{item.titulo}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COR_CATEGORIA[item.categoria] ?? COR_CATEGORIA.Geral}`}>
             {item.categoria}
@@ -73,7 +73,7 @@ export function AvisoItem({ item }: { item: ItemAviso }) {
               </p>
               {item.gestao.faltam.length > 0 && (
                 <details>
-                  <summary className="cursor-pointer text-xs font-medium text-petrol">
+                  <summary className="cursor-pointer text-xs font-medium text-petrol-text">
                     Quem ainda não leu ({item.gestao.faltam.length})
                   </summary>
                   <ul className="mt-2 list-disc pl-5 text-xs text-ink-secondary">

@@ -31,7 +31,7 @@ function limitesMes(ano: number, mes: number) {
 
 function estiloChip(p: PeriodoQuadro) {
   if (p.tipo === "VACATION") return "bg-success/10 text-success";
-  return p.servicoTipo === "EXTERNAL" ? "bg-navy/10 text-navy" : "bg-active text-petrol";
+  return p.servicoTipo === "EXTERNAL" ? "bg-navy/10 text-navy" : "bg-active text-petrol-text";
 }
 
 type Edicao = {
@@ -206,7 +206,7 @@ export function QuadroRodizio({
                           onClick={() => proximo(r.id)}
                           aria-label={`Adicionar estágio ou férias para ${r.nome}`}
                           title="Adicionar o próximo estágio (começa logo depois do último)"
-                          className="shrink-0 rounded-md border border-line p-1 text-ink-muted hover:border-petrol hover:text-petrol"
+                          className="shrink-0 rounded-md border border-line p-1 text-ink-muted hover:border-petrol hover:text-petrol-text"
                         >
                           <Plus size={14} aria-hidden="true" />
                         </button>
@@ -250,7 +250,7 @@ export function QuadroRodizio({
                               type="button"
                               onClick={() => novo(r.id, ini)}
                               aria-label={`Adicionar estágio ou férias para ${r.nome} em ${MESES[mes]} de ${ano}`}
-                              className="flex w-full items-center justify-center rounded border border-dashed border-transparent py-0.5 text-ink-muted opacity-0 hover:border-petrol hover:text-petrol focus-visible:opacity-100 group-hover/celula:opacity-100"
+                              className="flex w-full items-center justify-center rounded border border-dashed border-transparent py-0.5 text-ink-muted opacity-0 hover:border-petrol hover:text-petrol-text focus-visible:opacity-100 group-hover/celula:opacity-100"
                             >
                               <Plus size={12} aria-hidden="true" />
                             </button>

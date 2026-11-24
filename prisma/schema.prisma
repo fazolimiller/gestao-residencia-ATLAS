@@ -401,3 +401,13 @@ model AnnouncementRead {
   @@index([userId])
   @@map("announcement_read")
 }
+
+// Contadores do limite de tentativas de login (guardados no banco para valerem com várias instâncias).
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}

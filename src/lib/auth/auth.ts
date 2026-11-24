@@ -32,10 +32,12 @@ export const auth = betterAuth({
   // Limite de tentativas de login (por IP).
   rateLimit: {
     enabled: true,
+    storage: "database",
     window: 60,
     max: 100,
     customRules: {
-      "/sign-in/email": { window: 60, max: 5 },
+      // 5 tentativas por minuto por IP. LOGIN_RATE_MAX só deve ser alterada em testes automatizados.
+      "/sign-in/email": { window: 60, max: Number(process.env.LOGIN_RATE_MAX) || 5 },
     },
   },
   databaseHooks: {

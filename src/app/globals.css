@@ -4,6 +4,7 @@
 @theme inline {
   --color-navy: var(--atlas-navy);
   --color-petrol: var(--atlas-petrol);
+  --color-petrol-text: var(--atlas-petrol-text);
   --color-turquoise: var(--atlas-turquoise);
   --color-gold: var(--atlas-gold);
   --color-bg: var(--atlas-bg);

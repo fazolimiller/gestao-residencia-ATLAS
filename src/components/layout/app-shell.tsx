@@ -92,9 +92,9 @@ export function AppShell({
               onClick={() => setAbertoMobile(false)}
               className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium ${
                 atual && !subitens
-                  ? "bg-active text-petrol"
+                  ? "bg-active text-petrol-text"
                   : atual
-                    ? "text-petrol"
+                    ? "text-petrol-text"
                     : "text-ink-secondary hover:bg-bg"
               }`}
             >
@@ -117,7 +117,7 @@ export function AppShell({
                         onClick={() => setAbertoMobile(false)}
                         className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
                           subAtual
-                            ? "bg-active font-medium text-petrol"
+                            ? "bg-active font-medium text-petrol-text"
                             : "text-ink-secondary hover:bg-bg"
                         }`}
                       >

@@ -71,7 +71,7 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
                   href={`/escalas/cadastros?ano=${a}`}
                   aria-current={a === ano ? "page" : undefined}
                   className={`rounded-md px-3 py-1.5 ${
-                    a === ano ? "bg-active font-medium text-petrol" : "text-ink-secondary hover:bg-bg"
+                    a === ano ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-bg"
                   }`}
                 >
                   {a}

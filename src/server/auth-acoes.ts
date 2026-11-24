@@ -9,6 +9,7 @@ import { obterUsuario } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { TERMO_VERSAO } from "@/lib/termo";
+import { limparTentativas, obterIp, tentativaDeLoginExcedeu } from "@/lib/limite-tentativas";
 
 export type EstadoForm = { erro?: string };
 
@@ -24,6 +25,11 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
   });
   if (!lido.success) return { erro: lido.error.issues[0].message };
 
+  const ip = await obterIp();
+  if (await tentativaDeLoginExcedeu(ip, lido.data.email)) {
+    return { erro: "Muitas tentativas. Aguarde um minuto e tente de novo." };
+  }
+
   try {
     await auth.api.signInEmail({
       body: { email: lido.data.email, password: lido.data.senha },
@@ -36,6 +42,7 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
     // Mensagem única para não revelar se o e-mail existe.
     return { erro: "E-mail ou senha incorretos, ou conta desativada." };
   }
+  await limparTentativas(ip, lido.data.email);
   redirect("/");
 }
 

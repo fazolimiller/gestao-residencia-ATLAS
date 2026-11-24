@@ -72,7 +72,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           {pedidosPendentes === 0 ? (
             "Nenhuma folga aguardando decisão."
           ) : (
-            <Link href="/escalas/folgas" className="font-medium text-petrol underline-offset-2 hover:underline">
+            <Link href="/escalas/folgas" className="font-medium text-petrol-text underline-offset-2 hover:underline">
               {pedidosPendentes} pedido{pedidosPendentes > 1 ? "s" : ""} aguardando decisão
             </Link>
           )}
@@ -81,7 +81,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           {avisosNaoLidos === 0 ? (
             "Você não tem avisos novos."
           ) : (
-            <Link href="/avisos" className="font-medium text-petrol underline-offset-2 hover:underline">
+            <Link href="/avisos" className="font-medium text-petrol-text underline-offset-2 hover:underline">
               {avisosNaoLidos} aviso{avisosNaoLidos > 1 ? "s" : ""} para ler
             </Link>
           )}

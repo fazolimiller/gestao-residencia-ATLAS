@@ -141,7 +141,7 @@ export function CelulaEscala({
               setMensagem(null);
             }}
             aria-label={`Adicionar residente em ${rotuloColuna} em ${dataBr}`}
-            className="flex w-fit items-center gap-0.5 rounded-md border border-dashed border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-petrol hover:text-petrol"
+            className="flex w-fit items-center gap-0.5 rounded-md border border-dashed border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-petrol hover:text-petrol-text"
           >
             <Plus size={12} aria-hidden="true" />
             {itens.length === 0 ? "Adicionar" : "Mais um"}

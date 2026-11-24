@@ -21,7 +21,9 @@ Fonte de verdade para telas, ícones e documentos. O desenho completo (pranchas 
 | Borda | | `#E1E7EE` |
 | Fundo de item ativo | | `#E6F2F3` |
 
-Cores de estado (provisórias, ajuste se precisar): perigo `#B3261E`, alerta `#B26A00`, sucesso `#2E7D5B`.
+Cores de estado (provisórias, ajuste se precisar): perigo `#B3261E`, alerta `#955A00` e sucesso `#276F50` (alerta e sucesso foram escurecidos em relação ao rascunho original para atingir contraste 4,5:1).
+
+Para **texto pequeno** em petróleo (links, itens ativos do menu, rótulos) use `--atlas-petrol-text` (`#226E7A`): o petróleo `#287C89` fica abaixo de 4,5:1 sobre o fundo de item ativo (`#E6F2F3`).
 
 Uso:
 - Fundos claros (branco e cinza suave) na maior parte da interface; azul-marinho para títulos, botões primários e menu escuro.
