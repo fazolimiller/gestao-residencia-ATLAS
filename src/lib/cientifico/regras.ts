@@ -274,13 +274,16 @@ export function validarEquipe(
 // Permissões dependentes de contexto
 // ---------------------------------------------------------------------------
 
-/** Edita dados, etapas, CEP, produções e arquivos do projeto: participantes (qualquer papel) e coordenação. */
+/** Edita dados, CEP, produções e arquivos do projeto: participantes (qualquer papel) e coordenação. */
 export function podeEditarProjeto(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
   return perfil === "COORDINATOR" || papel !== null;
 }
 
-/** Define prazos (prazo do trabalho e data prevista das etapas): só a coordenação e o orientador do trabalho. */
-export function podeDefinirPrazos(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
+/**
+ * Conduz as etapas e os prazos: concluir, avançar ou reabrir etapas, definir a data prevista das etapas
+ * e o prazo do trabalho. Só a coordenação e o orientador do trabalho.
+ */
+export function podeConduzirEtapas(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
   return perfil === "COORDINATOR" || papel === "ADVISOR";
 }
 

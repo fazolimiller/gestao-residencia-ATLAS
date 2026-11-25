@@ -3,7 +3,7 @@ import { entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
 
 const PDF_MINIMO = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
-test("trabalho científico: residente cria e atualiza, colega só baixa, coordenação exclui", async ({ browser }) => {
+test("trabalho científico: residente cria e atualiza, colega só baixa, coordenação conduz as etapas e exclui", async ({ browser }) => {
   const titulo = "Analgesia multimodal em cirurgia bariátrica (teste automático)";
 
   const ctxAutor = await browser.newContext();
@@ -28,17 +28,11 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   await expect(autor.getByText("Editar equipe", { exact: false })).toHaveCount(0);
   const urlTrabalho = autor.url();
 
-  // 2) Concluir a etapa atual passa a próxima para "em andamento".
+  // 2) O residente acompanha as etapas, mas não conclui nem avança: isso é da coordenação e do orientador.
   await expect(autor.getByRole("button", { name: "Planejamento: em andamento" })).toBeVisible();
-  await autor.getByRole("button", { name: "Concluir etapa" }).click();
-  await expect(autor.getByText("Etapa atualizada.")).toBeVisible();
-  await expect(autor.getByRole("button", { name: "Planejamento: concluída" })).toBeVisible();
-  await expect(autor.getByRole("button", { name: "Elaboração do projeto: em andamento" })).toBeVisible();
-
-  // 3) Marcar uma etapa como "não se aplica".
-  await autor.getByRole("button", { name: /^Coleta de dados:/ }).click();
-  await autor.getByRole("button", { name: "Não se aplica" }).click();
-  await expect(autor.getByRole("button", { name: "Coleta de dados: não se aplica" })).toBeVisible();
+  await expect(autor.getByRole("button", { name: "Concluir etapa" })).toHaveCount(0);
+  await expect(autor.getByRole("button", { name: "Não se aplica" })).toHaveCount(0);
+  await expect(autor.getByText("A coordenação e o orientador concluem as etapas")).toBeVisible();
 
   // 4) Dados do CEP preenchidos pelo próprio residente.
   await autor.getByText("Atualizar dados do CEP").click();
@@ -53,6 +47,17 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   await autor.getByRole("button", { name: "Enviar documento" }).click();
   await expect(autor.getByText("Documento enviado.")).toBeVisible();
   await expect(autor.getByText(/protocolo\.pdf/)).toBeVisible();
+
+  // 5b) Produção registrada já com o arquivo anexado.
+  await autor.getByText("Registrar nova produção").click();
+  await autor.getByLabel("Título do trabalho apresentado ou publicado").fill("Pôster de analgesia (teste automático)");
+  await autor.getByLabel("Nome do evento").fill("Congresso fictício de anestesiologia");
+  await autor.getByLabel(/^Arquivo \(opcional/).setInputFiles({ name: "poster.pdf", mimeType: "application/pdf", buffer: PDF_MINIMO });
+  await autor.getByRole("button", { name: "Registrar produção" }).click();
+  await expect(autor.getByText("Produção registrada.")).toBeVisible();
+  const producao = autor.getByRole("article").filter({ hasText: "Pôster de analgesia (teste automático)" });
+  await expect(producao.getByText(/poster\.pdf/)).toBeVisible();
+  await expect(producao.getByRole("button", { name: "Anexar arquivo" })).toBeVisible();
 
   // 6) Arquivo com macro é recusado.
   await autor.locator('input[type="file"]').first().setInputFiles({ name: "planilha.xlsm", mimeType: "application/vnd.ms-excel.sheet.macroEnabled.12", buffer: Buffer.from("x") });
@@ -86,6 +91,15 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   await admin.getByLabel("Orientador").selectOption({ label: "Preceptor Um (Preceptor)" });
   await admin.getByRole("button", { name: "Salvar equipe" }).click();
   await expect(admin.getByText("Equipe atualizada.")).toBeVisible();
+
+  // 8c) A coordenação conclui a etapa atual (a próxima passa a "em andamento") e marca "não se aplica".
+  await admin.getByRole("button", { name: "Concluir etapa" }).click();
+  await expect(admin.getByText("Etapa atualizada.")).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Planejamento: concluída" })).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Elaboração do projeto: em andamento" })).toBeVisible();
+  await admin.getByRole("button", { name: /^Coleta de dados:/ }).click();
+  await admin.getByRole("button", { name: "Não se aplica" }).click();
+  await expect(admin.getByRole("button", { name: "Coleta de dados: não se aplica" })).toBeVisible();
 
   // 9) Só a coordenação exclui o trabalho (com confirmação) e ele some da lista.
   await expect(colega.getByText("Zona da coordenação")).toHaveCount(0);
@@ -190,13 +204,15 @@ test("Modelos é uma pasta da Biblioteca com setinha; coordenação cria subpast
   await ctxResidente.close();
 });
 
-test("prazo vencido aparece no Início e no sino de todos os participantes; só coordenação e orientador definem prazos", async ({ browser }) => {
+test("prazo vencido aparece no Início e no sino de todos os participantes; só coordenação e orientador conduzem etapas e prazos", async ({ browser }) => {
   const ctxResp = await browser.newContext();
   const ctxColab = await browser.newContext();
   const ctxFora = await browser.newContext();
+  const ctxOrientador = await browser.newContext();
   const resp = await ctxResp.newPage();
   const colab = await ctxColab.newPage();
   const fora = await ctxFora.newPage();
+  const orientador = await ctxOrientador.newPage();
 
   // Trabalho de exemplo do seed: etapa "Aguardando aprovação" com data prevista vencida
   // (responsável me2.1, orientador preceptor1, colaborador me1.1).
@@ -217,15 +233,20 @@ test("prazo vencido aparece no Início e no sino de todos os participantes; só 
   await painel.getByRole("link", { name: /Aguardando aprovação/ }).click();
   await expect(resp.getByRole("heading", { name: /Bloqueio do plano eretor/, level: 1 })).toBeVisible();
 
-  // O residente responsável atualiza a etapa, mas não define prazos.
+  // O residente responsável não conclui etapas nem define prazos.
+  const urlTrabalho = resp.url();
   await resp.getByRole("button", { name: /^Aguardando aprovação:/ }).click();
+  await expect(resp.getByRole("button", { name: "Concluir etapa" })).toHaveCount(0);
   await expect(resp.getByRole("button", { name: "Salvar data" })).toHaveCount(0);
   await resp.getByText("Editar dados do trabalho").click();
   await expect(resp.getByLabel("Prazo previsto (opcional)")).toHaveCount(0);
 
-  // Resolver a pendência (concluir a etapa) faz o aviso sumir para todos.
-  await resp.getByRole("button", { name: "Concluir etapa" }).click();
-  await expect(resp.getByText("Etapa atualizada.")).toBeVisible();
+  // O orientador conclui a etapa, e o aviso some para todos.
+  await entrarComoResidente(orientador, "preceptor1@atlas.test");
+  await irPara(orientador, urlTrabalho);
+  await orientador.getByRole("button", { name: /^Aguardando aprovação:/ }).click();
+  await orientador.getByRole("button", { name: "Concluir etapa" }).click();
+  await expect(orientador.getByText("Etapa atualizada.")).toBeVisible();
   await irPara(resp, "/");
   await expect(resp.getByText(/Prazos vencidos/)).toHaveCount(0);
   await irPara(colab, "/");
@@ -234,6 +255,7 @@ test("prazo vencido aparece no Início e no sino de todos os participantes; só 
   await ctxResp.close();
   await ctxColab.close();
   await ctxFora.close();
+  await ctxOrientador.close();
 });
 
 test("coordenação define a data prevista da etapa com o botão Salvar data", async ({ page }) => {

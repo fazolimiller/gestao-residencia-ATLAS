@@ -8,7 +8,7 @@ import {
   nomeDePastaValido,
   pendenciasDoUsuario,
   podeApagarDocumento,
-  podeDefinirPrazos,
+  podeConduzirEtapas,
   podeEditarDocumento,
   podeEditarProjeto,
   podeGerenciarEquipe,
@@ -190,14 +190,14 @@ describe("equipe do projeto", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("prazos: só a coordenação e o orientador definem", () => {
-    expect(podeDefinirPrazos("COORDINATOR", null)).toBe(true);
-    expect(podeDefinirPrazos("PRECEPTOR", "ADVISOR")).toBe(true);
-    expect(podeDefinirPrazos("COORDINATOR", "ADVISOR")).toBe(true);
-    expect(podeDefinirPrazos("RESIDENT", "LEAD")).toBe(false);
-    expect(podeDefinirPrazos("RESIDENT", "COLLABORATOR")).toBe(false);
-    expect(podeDefinirPrazos("PRECEPTOR", "COLLABORATOR")).toBe(false);
-    expect(podeDefinirPrazos("PRECEPTOR", null)).toBe(false);
+  it("etapas e prazos: só a coordenação e o orientador conduzem", () => {
+    expect(podeConduzirEtapas("COORDINATOR", null)).toBe(true);
+    expect(podeConduzirEtapas("PRECEPTOR", "ADVISOR")).toBe(true);
+    expect(podeConduzirEtapas("COORDINATOR", "ADVISOR")).toBe(true);
+    expect(podeConduzirEtapas("RESIDENT", "LEAD")).toBe(false);
+    expect(podeConduzirEtapas("RESIDENT", "COLLABORATOR")).toBe(false);
+    expect(podeConduzirEtapas("PRECEPTOR", "COLLABORATOR")).toBe(false);
+    expect(podeConduzirEtapas("PRECEPTOR", null)).toBe(false);
   });
 
   it("só a coordenação gerencia a equipe depois de criado o trabalho", () => {

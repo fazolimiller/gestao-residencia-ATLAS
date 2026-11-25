@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Pencil, Upload } from "lucide-react";
+import { TEXTO_ACEITOS } from "@/lib/cientifico/arquivos";
 import { comentar, excluirProducao, salvarCep, salvarProducao } from "@/server/cientifico-acoes";
 import { useFormulario } from "@/lib/use-formulario";
 import { AreaTexto, BotaoPrimario, Campo, CampoSelect, Erro } from "@/components/ui/campos";
@@ -127,6 +129,8 @@ function FormularioProducao({
 }) {
   const [tipo, setTipo] = useState<string>(inicial?.tipo ?? "CONGRESS");
   const formulario = useRef<HTMLFormElement>(null);
+  // Ids únicos na página (há outros formulários com "titulo", "link"...), para cada rótulo achar o seu campo.
+  const ident = (campo: string) => `producao-${campo}-${inicial?.id ?? "nova"}`;
   const [estado, aoEnviar, pendente] = useFormulario(async (anterior, dados) => {
     const r = await salvarProducao(projetoId, anterior, dados);
     if (r.ok) {
@@ -141,7 +145,8 @@ function FormularioProducao({
       <div className="grid gap-3 sm:grid-cols-2">
         <CampoSelect
           rotulo="Tipo"
-          id="tipo"
+          id={ident("tipo")}
+          name="tipo"
           value={tipo}
           onChange={(e) => setTipo(e.target.value)}
           opcoes={[
@@ -151,28 +156,45 @@ function FormularioProducao({
         />
         <CampoSelect
           rotulo="Situação"
-          id="situacao"
+          id={ident("situacao")}
+          name="situacao"
           defaultValue={inicial?.situacao ?? "SUBMITTED"}
           opcoes={Object.entries(ROTULO_SITUACAO_PRODUCAO).map(([valor, rotulo]) => ({ valor, rotulo }))}
         />
       </div>
-      <Campo rotulo="Título do trabalho apresentado ou publicado" id="titulo" defaultValue={inicial?.titulo} required />
+      <Campo rotulo="Título do trabalho apresentado ou publicado" id={ident("titulo")} name="titulo" defaultValue={inicial?.titulo} required />
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo
           rotulo={tipo === "CONGRESS" ? "Nome do evento" : "Periódico"}
-          id="local"
+          id={ident("local")}
+          name="local"
           defaultValue={inicial?.local}
          
           required
         />
         {tipo === "CONGRESS" && (
-          <Campo rotulo="Modalidade (pôster, oral...)" id="modalidade" defaultValue={inicial?.modalidade} />
+          <Campo rotulo="Modalidade (pôster, oral...)" id={ident("modalidade")} name="modalidade" defaultValue={inicial?.modalidade} />
         )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Campo rotulo="Data" id="data" type="date" defaultValue={inicial?.dataIso} />
-        <Campo rotulo="Link ou DOI (opcional)" id="link" defaultValue={inicial?.link} />
+        <Campo rotulo="Data" id={ident("data")} name="data" type="date" defaultValue={inicial?.dataIso} />
+        <Campo rotulo="Link ou DOI (opcional)" id={ident("link")} name="link" defaultValue={inicial?.link} />
       </div>
+      {!inicial && (
+        <div>
+          <label htmlFor="arquivo-producao" className="block text-sm font-medium text-navy">
+            Arquivo (opcional: PDF do artigo, pôster ou apresentação; {TEXTO_ACEITOS}; até 20 MB)
+          </label>
+          <input
+            id="arquivo-producao"
+            name="arquivo"
+            type="file"
+            accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.png,.jpg,.jpeg"
+            className="mt-1.5 block w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-active file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-petrol-text"
+          />
+          <p className="mt-1 text-xs text-ink-muted">Depois de registrar, você pode anexar mais arquivos ou links.</p>
+        </div>
+      )}
       <Mensagens erro={estado.erro} ok={estado.ok} />
       <BotaoPrimario pendente={pendente}>
         {pendente ? "Salvando..." : inicial ? "Salvar produção" : "Registrar produção"}
@@ -190,7 +212,10 @@ export function PainelProducoes({
   producoes: ProducaoTela[];
   podeEditar: boolean;
 }) {
-  const [editando, setEditando] = useState<string | null>(null);
+  // Painel aberto em cada produção: editar os dados ou anexar arquivo.
+  const [aberto, setAberto] = useState<{ id: string; painel: "editar" | "anexar" } | null>(null);
+  const alternar = (id: string, painel: "editar" | "anexar") =>
+    setAberto(aberto?.id === id && aberto.painel === painel ? null : { id, painel });
   return (
     <div className="flex flex-col gap-4">
       {producoes.length === 0 && <p className="text-sm text-ink-muted">Nenhuma produção registrada ainda.</p>}
@@ -228,11 +253,21 @@ export function PainelProducoes({
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setEditando(editando === p.id ? null : p.id)}
-                aria-expanded={editando === p.id}
-                className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg"
+                onClick={() => alternar(p.id, "anexar")}
+                aria-expanded={aberto?.id === p.id && aberto.painel === "anexar"}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg"
               >
-                {editando === p.id ? "Fechar" : "Editar produção e anexar arquivo"}
+                <Upload size={14} aria-hidden="true" />
+                Anexar arquivo
+              </button>
+              <button
+                type="button"
+                onClick={() => alternar(p.id, "editar")}
+                aria-expanded={aberto?.id === p.id && aberto.painel === "editar"}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg"
+              >
+                <Pencil size={14} aria-hidden="true" />
+                Editar produção
               </button>
               <BotaoAcao
                 acao={excluirProducao.bind(null, projetoId, p.id)}
@@ -244,13 +279,16 @@ export function PainelProducoes({
               />
             </div>
           )}
-          {podeEditar && editando === p.id && (
-            <div className="mt-3 grid gap-4 rounded-xl border border-line bg-bg/60 p-4 lg:grid-cols-2">
-              <FormularioProducao projetoId={projetoId} inicial={p} aoSalvar={() => setEditando(null)} />
-              <div>
-                <h4 className="mb-2 text-sm font-semibold text-navy">Anexar arquivo a esta produção</h4>
-                <EnvioDocumento projetoId={projetoId} producaoId={p.id} rotuloBotao="Anexar" />
-              </div>
+          {podeEditar && aberto?.id === p.id && (
+            <div className="mt-3 rounded-xl border border-line bg-bg/60 p-4">
+              {aberto.painel === "editar" ? (
+                <FormularioProducao projetoId={projetoId} inicial={p} aoSalvar={() => setAberto(null)} />
+              ) : (
+                <>
+                  <h4 className="mb-2 text-sm font-semibold text-navy">Anexar arquivo a esta produção</h4>
+                  <EnvioDocumento projetoId={projetoId} producaoId={p.id} rotuloBotao="Anexar" />
+                </>
+              )}
             </div>
           )}
         </article>

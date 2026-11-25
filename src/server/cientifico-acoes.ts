@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
-import { apagarObjetos } from "@/lib/armazenamento";
+import { apagarObjetos, armazenamento } from "@/lib/armazenamento";
+import { lerArquivo } from "@/lib/cientifico/conteudo";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import { notificar } from "@/lib/notificacoes";
@@ -19,7 +20,7 @@ import {
   aplicarMudancaDeEtapa,
   etapaAtual,
   etapasIniciais,
-  podeDefinirPrazos,
+  podeConduzirEtapas,
   podeEditarProjeto,
   podeGerenciarEquipe,
   resolverEquipe,
@@ -161,7 +162,7 @@ export async function atualizarProjeto(projetoId: string, _: EstadoCientifico, d
   if (!atual) return { erro: "Trabalho não encontrado." };
 
   // Prazo só muda pela coordenação ou pelo orientador; para os demais, vale o prazo atual.
-  const prazo = podeDefinirPrazos(usuario.perfil, papel)
+  const prazo = podeConduzirEtapas(usuario.perfil, papel)
     ? texto(dados.get("prazo"))
     : (atual.dueDate?.toISOString().slice(0, 10) ?? undefined);
   const lido = esquemaEdicao.safeParse({
@@ -248,7 +249,7 @@ export async function mudarEtapa(projetoId: string, etapa: string, estado: strin
   if (!e.success || !s.success) return { erro: "Etapa ou estado inválido." };
 
   const { usuario, papel } = await usuarioEPapel(projetoId);
-  if (!podeEditarProjeto(usuario.perfil, papel)) return { erro: "Você não participa deste trabalho." };
+  if (!podeConduzirEtapas(usuario.perfil, papel)) return { erro: "Só a coordenação e o orientador mudam as etapas." };
 
   const passos = await db.projectStep.findMany({ where: { projectId: projetoId } });
   if (passos.length === 0) return { erro: "Trabalho não encontrado." };
@@ -280,7 +281,7 @@ export async function definirDataDaEtapa(projetoId: string, etapa: string, data:
   if (data && paraDiaCalendario(data) === null) return { erro: "Informe uma data válida." };
 
   const { usuario, papel } = await usuarioEPapel(projetoId);
-  if (!podeDefinirPrazos(usuario.perfil, papel)) return { erro: "Só a coordenação e o orientador definem prazos." };
+  if (!podeConduzirEtapas(usuario.perfil, papel)) return { erro: "Só a coordenação e o orientador definem prazos." };
 
   try {
     await db.projectStep.update({
@@ -379,6 +380,9 @@ export async function salvarProducao(projetoId: string, _: EstadoCientifico, dad
   if (v.link && !/^https?:\/\//i.test(v.link) && !/^10\.\d{4,9}\//.test(v.link)) {
     return { erro: "O link deve começar com https:// (ou ser um DOI, como 10.1234/abc)." };
   }
+  // Ao registrar, já dá para anexar um arquivo (PDF do artigo, pôster, apresentação).
+  const arquivo = v.id ? null : await lerArquivo(dados.get("arquivo"));
+  if (arquivo && !arquivo.ok) return { erro: arquivo.erro };
 
   const campos = {
     kind: v.tipo,
@@ -395,8 +399,28 @@ export async function salvarProducao(projetoId: string, _: EstadoCientifico, dad
     await db.projectProduction.update({ where: { id: v.id }, data: campos });
     await registrarEvento(projetoId, `Produção atualizada: ${v.titulo}.`, usuario.id);
   } else {
-    await db.projectProduction.create({ data: { ...campos, projectId: projetoId, createdById: usuario.id } });
+    const criada = await db.projectProduction.create({
+      data: { ...campos, projectId: projetoId, createdById: usuario.id },
+      select: { id: true },
+    });
     await registrarEvento(projetoId, `Produção registrada: ${v.titulo}.`, usuario.id);
+    if (arquivo) {
+      await armazenamento().guardar(arquivo.chave, arquivo.dados, arquivo.tipo);
+      await db.document.create({
+        data: {
+          title: arquivo.nomeArquivo.replace(/\.[^.]+$/, ""),
+          projectId: projetoId,
+          productionId: criada.id,
+          ownerId: usuario.id,
+          storage: "FILE",
+          storageKey: arquivo.chave,
+          fileName: arquivo.nomeArquivo,
+          mimeType: arquivo.tipo,
+          sizeBytes: arquivo.tamanho,
+        },
+      });
+      await registrarEvento(projetoId, `Documento enviado: ${arquivo.nomeArquivo}.`, usuario.id);
+    }
   }
   revalidarProjeto(projetoId);
   return { ok: v.id ? "Produção atualizada." : "Produção registrada." };

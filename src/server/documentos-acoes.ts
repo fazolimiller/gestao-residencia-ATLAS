@@ -4,15 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { exigirPermissao, exigirUsuario } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
-import { apagarObjetos, armazenamento, novaChave } from "@/lib/armazenamento";
+import { apagarObjetos, armazenamento } from "@/lib/armazenamento";
 import { db } from "@/lib/db";
-import {
-  TIPOS_ACEITOS,
-  extensaoDe,
-  nomeDeArquivoSeguro,
-  validarArquivo,
-  validarLink,
-} from "@/lib/cientifico/arquivos";
+import { lerConteudo } from "@/lib/cientifico/conteudo";
 import {
   NIVEL_MAXIMO_PASTAS,
   nomeDePastaValido,
@@ -34,42 +28,6 @@ function texto(v: FormDataEntryValue | null): string | undefined {
 function revalidarDocumentos(projetoId?: string | null) {
   if (projetoId) revalidatePath(`/cientifico/trabalhos/${projetoId}`);
   revalidatePath("/cientifico/biblioteca");
-}
-
-type EntradaDeConteudo =
-  | { ok: false; erro: string }
-  | {
-      ok: true;
-      storage: "FILE";
-      chave: string;
-      nomeArquivo: string;
-      tipo: string;
-      tamanho: number;
-      dados: Buffer;
-    }
-  | { ok: true; storage: "LINK"; url: string };
-
-/** Lê e valida o conteúdo enviado no formulário: um arquivo ou um link externo. */
-async function lerConteudo(dados: FormData): Promise<EntradaDeConteudo> {
-  const modo = dados.get("modo") === "link" ? "link" : "arquivo";
-  if (modo === "link") {
-    const r = validarLink(String(dados.get("link") ?? ""));
-    return r.ok ? { ok: true, storage: "LINK", url: r.url } : { ok: false, erro: r.erro };
-  }
-  const arquivo = dados.get("arquivo");
-  if (!(arquivo instanceof File) || arquivo.size === 0) return { ok: false, erro: "Escolha um arquivo para enviar." };
-  const nome = nomeDeArquivoSeguro(arquivo.name);
-  const r = validarArquivo(nome, arquivo.size);
-  if (!r.ok) return { ok: false, erro: r.erro };
-  return {
-    ok: true,
-    storage: "FILE",
-    chave: novaChave(),
-    nomeArquivo: nome,
-    tipo: TIPOS_ACEITOS[extensaoDe(nome)],
-    tamanho: arquivo.size,
-    dados: Buffer.from(await arquivo.arrayBuffer()),
-  };
 }
 
 function titulo(dados: FormData, padrao: string): string {

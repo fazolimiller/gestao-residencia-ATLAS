@@ -77,19 +77,17 @@ function DataDaEtapa({
 
 /**
  * Linha do tempo gráfica com as 11 etapas. Cada etapa é um botão: ao escolher uma, o painel abaixo mostra
- * os detalhes e, para quem pode editar, as ações (concluir, em andamento, não se aplica, reabrir).
- * A data prevista (prazo da etapa) só é definida pela coordenação e pelo orientador.
+ * os detalhes. Só a coordenação e o orientador conduzem as etapas (concluir, em andamento, não se aplica,
+ * reabrir) e definem a data prevista; os demais participantes acompanham.
  */
 export function LinhaDoTempo({
   projetoId,
   passos,
-  podeEditar,
-  podeDefinirPrazo,
+  podeConduzir,
 }: {
   projetoId: string;
   passos: PassoTela[];
-  podeEditar: boolean;
-  podeDefinirPrazo: boolean;
+  podeConduzir: boolean;
 }) {
   const inicial = passos.find((p) => p.estado === "IN_PROGRESS")?.etapa ?? passos.find((p) => p.estado === "PENDING")?.etapa ?? passos[0].etapa;
   const [selecionada, setSelecionada] = useState<Etapa>(inicial);
@@ -163,9 +161,8 @@ export function LinhaDoTempo({
           <div className="flex gap-2"><dt className="text-ink-muted">Concluída em:</dt><dd className="text-navy">{passo.concluida ?? "—"}</dd></div>
         </dl>
 
-        {(podeEditar || podeDefinirPrazo) && (
+        {podeConduzir ? (
           <div className="mt-3 flex flex-col gap-3">
-            {podeEditar && (
             <div className="flex flex-wrap gap-2">
               {passo.estado !== "DONE" && (
                 <button type="button" disabled={pendente} onClick={() => mudar("DONE")} className={`${BOTAO} border-navy bg-navy text-white hover:bg-navy/90`}>
@@ -188,9 +185,7 @@ export function LinhaDoTempo({
                 </button>
               )}
             </div>
-            )}
-            {podeDefinirPrazo && (
-              <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
                 <DataDaEtapa
                   key={`${passo.etapa}-${passo.previstaIso ?? ""}`}
                   inicial={passo.previstaIso ?? ""}
@@ -200,9 +195,12 @@ export function LinhaDoTempo({
                 <p className="text-xs text-ink-muted">
                   Etapa com data vencida e não concluída aparece como atrasada no Início de todos os participantes e da coordenação.
                 </p>
-              </div>
-            )}
+            </div>
           </div>
+        ) : (
+          <p className="mt-3 text-xs text-ink-muted">
+            A coordenação e o orientador concluem as etapas e definem os prazos. Combine com eles o avanço do trabalho.
+          </p>
         )}
         <p role="status" className="mt-2 min-h-5 text-sm">
           {mensagem?.erro && <span className="text-danger">{mensagem.erro}</span>}
