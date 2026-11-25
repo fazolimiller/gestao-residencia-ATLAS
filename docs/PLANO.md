@@ -60,7 +60,7 @@ Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 - Notificações dentro do sistema (sino). E-mail e WhatsApp estão fora do plano por enquanto.
 
 ### 3.4 Científico (Passo 2)
-Aba "Científico" no menu lateral (hoje aparece como "Em breve"; substitui o antigo "Pesquisa"), com três subitens: **Trabalhos**, **Biblioteca** (que inclui a pasta fixa **Modelos**) e **Relatórios** (só coordenação). **Implementado** (Passo 2). Esquema do banco em `prisma/schema.prisma` (modelos `Project`, `ProjectMember`, `ProjectStep`, `EthicsReview`, `ProjectProduction`, `ProjectUpdate`, `Folder` e `Document`) e regras de integridade na migração `cientifico`.
+Aba "Científico" no menu lateral (hoje aparece como "Em breve"; substitui o antigo "Pesquisa"), com três subitens: **Trabalhos**, **Biblioteca** (que inclui a pasta **Modelos**) e **Relatórios** (só coordenação). **Implementado** (Passo 2). Esquema do banco em `prisma/schema.prisma` (modelos `Project`, `ProjectMember`, `ProjectStep`, `EthicsReview`, `ProjectProduction`, `ProjectUpdate`, `Folder` e `Document`) e regras de integridade na migração `cientifico`.
 
 **Trabalhos (gerenciador de projetos científicos).** Cada projeto tem:
 - Título, descrição e **tipo de estudo**: Relato de caso, Série de casos, Observacional retrospectivo, Observacional prospectivo, Ensaio clínico, Metanálise ou Outro (com descrição). Não há campo de "finalidade" (TCC, publicação etc.).
@@ -77,7 +77,7 @@ Aba "Científico" no menu lateral (hoje aparece como "Em breve"; substitui o ant
 
 **Biblioteca.** Pastas e subpastas (até 4 níveis) com materiais de apoio. Preceptores e coordenação enviam arquivos ou links; todos baixam. Só a coordenação cria e organiza pastas e edita ou substitui documentos; o preceptor que enviou um arquivo pode **apagar apenas os que ele mesmo enviou**.
 
-**Modelos (pasta da Biblioteca).** Pasta fixa na raiz da Biblioteca, com as mesmas regras, cujas subpastas institucionais fixas são: Modelos de projetos científicos, TCLE, Documentos CEP/CONEP, Relatos de caso, Artigos científicos, Apresentações, Protocolos, Regulamentos, Documentos administrativos e Outros. A coordenação pode criar subpastas dentro delas.
+**Modelos (pasta da Biblioteca).** Pasta na raiz da Biblioteca, com as mesmas regras, que já vem com as subpastas: Modelos de projetos científicos, TCLE, Documentos CEP/CONEP, Relatos de caso, Artigos científicos, Apresentações, Protocolos, Regulamentos, Documentos administrativos e Outros. A coordenação pode criar subpastas dentro delas.
 
 **Documentos (em projetos e na Biblioteca).** Cada documento mostra título, **responsável** (quem enviou), **data da última atualização** e tem download aberto a todos. **Não há histórico de versões:** ao substituir o arquivo, só a versão mais nova é mantida. Quem edita o projeto (ou, na Biblioteca e nos Modelos, a coordenação) pode substituir; apagar segue a mesma regra, e o preceptor apaga na Biblioteca e nos Modelos só o que ele mesmo enviou. Pode ser um **arquivo** (.pdf, .docx, .xlsx, .pptx e imagens, até cerca de 20 MB, guardado em armazenamento de objetos compatível com S3, inicialmente Cloudflare R2) ou um **link externo** (por exemplo, Google Drive) para arquivos maiores ou edição colaborativa. A tela de envio avisa para **anonimizar dados de pacientes**. Arquivos com macros (.docm, .xlsm) são recusados.
 

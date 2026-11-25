@@ -291,9 +291,8 @@ export async function renomearPasta(pastaId: string, _: EstadoDocumento, dados: 
   const ator = await exigirPermissao("biblioteca.gerenciar");
   const nome = String(dados.get("nome") ?? "").trim();
   if (!nomeDePastaValido(nome)) return { erro: "Informe um nome de pasta de até 80 caracteres, sem barras." };
-  const pasta = await db.folder.findUnique({ where: { id: pastaId }, select: { locked: true, parentId: true } });
+  const pasta = await db.folder.findUnique({ where: { id: pastaId }, select: { parentId: true } });
   if (!pasta) return { erro: "Pasta não encontrada." };
-  if (pasta.locked) return { erro: "As pastas fixas (Modelos e suas categorias) não podem ser renomeadas." };
   const duplicada = await db.folder.findFirst({
     where: { parentId: pasta.parentId, name: nome, NOT: { id: pastaId } },
     select: { id: true },
@@ -305,15 +304,14 @@ export async function renomearPasta(pastaId: string, _: EstadoDocumento, dados: 
   return { ok: "Pasta renomeada." };
 }
 
-/** Só pastas vazias (sem subpastas nem documentos) e que não sejam fixas. */
+/** Só pastas vazias (sem subpastas nem documentos). */
 export async function excluirPasta(pastaId: string): Promise<EstadoDocumento> {
   const ator = await exigirPermissao("biblioteca.gerenciar");
   const pasta = await db.folder.findUnique({
     where: { id: pastaId },
-    select: { locked: true, _count: { select: { children: true, documents: true } } },
+    select: { _count: { select: { children: true, documents: true } } },
   });
   if (!pasta) return { erro: "Pasta não encontrada." };
-  if (pasta.locked) return { erro: "As pastas fixas (Modelos e suas categorias) não podem ser apagadas." };
   if (pasta._count.children > 0 || pasta._count.documents > 0) {
     return { erro: "Esvazie a pasta (documentos e subpastas) antes de apagá-la." };
   }

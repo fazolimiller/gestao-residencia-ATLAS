@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Folder, Lock } from "lucide-react";
+import { ChevronRight, Folder } from "lucide-react";
 import type { UsuarioSessao } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { arvoreDePastas, carregarPasta } from "@/lib/cientifico/consultas";
@@ -7,33 +7,7 @@ import { paraDocumentoTela } from "@/lib/cientifico/apresentacao";
 import { podeEnviarDocumento } from "@/lib/cientifico/regras";
 import { EnvioDocumento, ListaDocumentos } from "./documentos";
 import { AcoesDaPasta, NovaPasta } from "./pastas-ui";
-
-type No = { id: string; name: string; parentId: string | null; locked: boolean };
-
-function Arvore({ nos, paiId, atualId, base }: { nos: No[]; paiId: string | null; atualId: string | undefined; base: string }) {
-  const filhos = nos.filter((n) => n.parentId === paiId);
-  if (filhos.length === 0) return null;
-  return (
-    <ul className={paiId ? "ml-4 border-l border-line pl-2" : ""}>
-      {filhos.map((n) => (
-        <li key={n.id}>
-          <Link
-            href={`${base}?pasta=${n.id}`}
-            aria-current={n.id === atualId ? "true" : undefined}
-            className={`flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm ${
-              n.id === atualId ? "bg-active font-semibold text-petrol-text" : "text-ink-secondary hover:bg-bg"
-            }`}
-          >
-            <Folder size={16} aria-hidden="true" className="shrink-0" />
-            <span className="min-w-0 break-words">{n.name}</span>
-            {n.locked && <Lock size={13} aria-label="Categoria fixa" className="ml-auto shrink-0 text-ink-muted" />}
-          </Link>
-          <Arvore nos={nos} paiId={n.id} atualId={atualId} base={base} />
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { ArvorePastas } from "./arvore-pastas";
 
 /** Biblioteca: pastas à esquerda, conteúdo da pasta à direita. */
 export async function Repositorio({
@@ -57,7 +31,7 @@ export async function Repositorio({
         {nos.length === 0 ? (
           <p className="px-2 py-2 text-sm text-ink-muted">Nenhuma pasta criada.</p>
         ) : (
-          <Arvore nos={nos} paiId={null} atualId={pasta.atual?.id} base={base} />
+          <ArvorePastas nos={nos} atualId={pasta.atual?.id} base={base} />
         )}
         {gerencia && (
           <details className="mt-3 rounded-xl border border-line">
@@ -127,16 +101,9 @@ export async function Repositorio({
                     <h4 className="mb-3 text-sm font-medium text-navy">Nova subpasta dentro de “{pasta.atual.name}”</h4>
                     <NovaPasta paiId={pasta.atual.id} rotulo="Criar subpasta" />
                   </div>
-                  {pasta.atual.locked ? (
-                    <p className="flex items-start gap-2 rounded-xl border border-line p-4 text-sm text-ink-secondary">
-                      <Lock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                      Esta é uma pasta institucional fixa: não pode ser renomeada nem apagada. Você pode criar subpastas dentro dela.
-                    </p>
-                  ) : (
-                    <div className="rounded-xl border border-line p-4">
-                      <AcoesDaPasta pastaId={pasta.atual.id} nome={pasta.atual.name} />
-                    </div>
-                  )}
+                  <div className="rounded-xl border border-line p-4">
+                    <AcoesDaPasta pastaId={pasta.atual.id} nome={pasta.atual.name} />
+                  </div>
                 </div>
               </section>
             )}

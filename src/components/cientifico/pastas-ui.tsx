@@ -24,7 +24,7 @@ export function NovaPasta({ paiId, rotulo = "Nova pasta" }: { paiId: string | nu
   );
 }
 
-/** Renomear e apagar a pasta atual (não aparece nas pastas fixas). */
+/** Renomear e apagar a pasta atual. */
 export function AcoesDaPasta({ pastaId, nome }: { pastaId: string; nome: string }) {
   const [estado, aoEnviar, pendente] = useFormulario(renomearPasta.bind(null, pastaId));
   return (

@@ -612,15 +612,13 @@ model ProjectUpdate {
   @@map("project_update")
 }
 
-// Pastas da Biblioteca (a pasta fixa "Modelos" e suas categorias ficam dentro dela). Árvore de até 4 níveis (limite aplicado no servidor).
+// Pastas da Biblioteca (a pasta "Modelos" e suas categorias ficam dentro dela). Árvore de até 4 níveis (limite aplicado no servidor).
 model Folder {
   id          String   @id @default(cuid())
   name        String
   parentId    String?
   parent      Folder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Restrict)
   children    Folder[] @relation("FolderTree")
-  // Pasta "Modelos" e suas categorias institucionais: não podem ser renomeadas nem apagadas.
-  locked      Boolean  @default(false)
   sortOrder   Int      @default(0)
   createdById String?
   createdBy   User?    @relation("FolderCreator", fields: [createdById], references: [id], onDelete: SetNull)

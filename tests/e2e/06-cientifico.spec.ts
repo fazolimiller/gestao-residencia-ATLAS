@@ -144,7 +144,7 @@ test("Biblioteca: preceptor envia e só apaga o que ele mesmo enviou; residente 
   await ctxResidente.close();
 });
 
-test("Modelos é uma pasta fixa da Biblioteca; coordenação cria subpasta, e o residente não acessa os relatórios", async ({ browser }) => {
+test("Modelos é uma pasta da Biblioteca com setinha; coordenação cria subpasta, e o residente não acessa os relatórios", async ({ browser }) => {
   const ctxAdmin = await browser.newContext();
   const ctxResidente = await browser.newContext();
   const admin = await ctxAdmin.newPage();
@@ -152,9 +152,12 @@ test("Modelos é uma pasta fixa da Biblioteca; coordenação cria subpasta, e o 
 
   await entrarComoAdmin(admin);
   await irPara(admin, "/cientifico/biblioteca?pasta=pasta-modelos");
-  await expect(admin.getByRole("navigation", { name: "Pastas" }).getByRole("link", { name: /^TCLE/ })).toBeVisible();
-  await admin.getByRole("navigation", { name: "Pastas" }).getByRole("link", { name: /^TCLE/ }).click();
-  await expect(admin.getByText("pasta institucional fixa", { exact: false })).toBeVisible();
+  const menuPastas = admin.getByRole("navigation", { name: "Pastas" });
+  // Recolhida por padrão: abre com a setinha.
+  await expect(menuPastas.getByRole("link", { name: /^TCLE/ })).toHaveCount(0);
+  await menuPastas.getByRole("button", { name: "Abrir subpastas de Modelos" }).click();
+  await menuPastas.getByRole("link", { name: /^TCLE/ }).click();
+  await expect(admin.getByRole("button", { name: "Renomear" })).toBeVisible();
   await admin.getByLabel("Nome da pasta").last().fill("TCLE pediátrico (teste)");
   await admin.getByRole("button", { name: "Criar subpasta" }).click();
   await expect(admin.getByText("Pasta criada.")).toBeVisible();

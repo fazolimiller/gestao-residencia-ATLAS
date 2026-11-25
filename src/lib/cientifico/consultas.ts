@@ -129,12 +129,12 @@ export async function carregarPasta(pastaId: string | undefined) {
   const raizes = await db.folder.findMany({
     where: { parentId: null },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, locked: true },
+    select: { id: true, name: true },
   });
   const atualId = pastaId ?? raizes[0]?.id;
   if (!atualId) return { raizes, atual: null as null, caminho: [] as { id: string; name: string }[], subpastas: [], documentos: [] };
 
-  const atual = await db.folder.findFirst({ where: { id: atualId }, select: { id: true, name: true, locked: true, parentId: true } });
+  const atual = await db.folder.findFirst({ where: { id: atualId }, select: { id: true, name: true, parentId: true } });
   if (!atual) return { raizes, atual: null as null, caminho: [], subpastas: [], documentos: [] };
 
   const caminho: { id: string; name: string }[] = [];
@@ -150,7 +150,7 @@ export async function carregarPasta(pastaId: string | undefined) {
     db.folder.findMany({
       where: { parentId: atual.id },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, locked: true },
+      select: { id: true, name: true },
     }),
     db.document.findMany({
       where: { folderId: atual.id },
@@ -166,6 +166,6 @@ export async function arvoreDePastas() {
   return db.folder.findMany({
     where: {},
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, parentId: true, locked: true },
+    select: { id: true, name: true, parentId: true },
   });
 }
