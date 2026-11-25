@@ -75,12 +75,10 @@ function CamposDoProjeto({ v, comSituacao }: { v: ValoresProjeto; comSituacao: b
 export function FormularioNovoProjeto({
   pessoas,
   perfil,
-  usuarioId,
   hoje,
 }: {
   pessoas: PessoaOpcao[];
   perfil: "COORDINATOR" | "PRECEPTOR" | "RESIDENT";
-  usuarioId: string;
   hoje: string;
 }) {
   const [estado, aoEnviar, pendente] = useFormulario(criarProjeto);
@@ -92,19 +90,24 @@ export function FormularioNovoProjeto({
       />
       <div className="rounded-2xl border border-line bg-bg/60 p-4">
         <h3 className="mb-3 text-sm font-semibold text-navy">Equipe</h3>
-        <p className="mb-3 text-xs text-ink-muted">
-          {perfil === "RESIDENT" && "Você será o responsável pelo trabalho. Escolha o orientador e quem mais participa."}
-          {perfil === "PRECEPTOR" && "Você será o orientador. Escolha o residente responsável e quem mais participa."}
-          {perfil === "COORDINATOR" && "Escolha o residente responsável. Se não indicar um orientador, você orienta."}
+        <p className="text-xs text-ink-muted">
+          {perfil === "RESIDENT" &&
+            "Você será o autor e responsável pelo trabalho. Orientador e outros participantes são incluídos pela coordenação."}
+          {perfil === "PRECEPTOR" && "Você será o orientador. Escolha o residente responsável; outros participantes são incluídos pela coordenação."}
+          {perfil === "COORDINATOR" && "Escolha o residente responsável, o orientador (se não indicar, você orienta) e os colaboradores."}
         </p>
-        <SeletorEquipe
-          pessoas={pessoas}
-          escolheResponsavel={perfil !== "RESIDENT"}
-          escolheOrientador={perfil !== "PRECEPTOR"}
-          orientadorPadraoEuMesmo={perfil === "COORDINATOR"}
-          excluirIds={perfil === "COORDINATOR" ? [] : [usuarioId]}
-          sufixo="novo"
-        />
+        {perfil !== "RESIDENT" && (
+          <div className="mt-3">
+            <SeletorEquipe
+              pessoas={pessoas}
+              escolheResponsavel
+              escolheOrientador={perfil === "COORDINATOR"}
+              escolheColaboradores={perfil === "COORDINATOR"}
+              rotuloSemOrientador="Eu mesmo(a)"
+              sufixo="novo"
+            />
+          </div>
+        )}
       </div>
       <Mensagens estado={estado} />
       <BotaoPrimario pendente={pendente}>{pendente ? "Criando..." : "Criar trabalho"}</BotaoPrimario>

@@ -10,6 +10,7 @@ import {
   podeApagarDocumento,
   podeEditarDocumento,
   podeEditarProjeto,
+  podeGerenciarEquipe,
   podeEnviarDocumento,
   projetoAtrasado,
   resolverEquipe,
@@ -136,55 +137,58 @@ describe("equipe do projeto", () => {
     ["c1", { id: "c1", perfil: "COORDINATOR" }],
   ]);
 
-  it("residente que cria é o responsável e escolhe o orientador", () => {
-    const r = resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "p1", colaboradorIds: ["r2"] }, pessoas);
-    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: "p1", collaboratorIds: ["r2"] } });
-  });
-
-  it("residente que cria sem orientador: erro", () => {
+  it("residente que cria é o autor e responsável, sem orientador e sem colaboradores", () => {
     const r = resolverEquipe({ criador: pessoas.get("r1")!, colaboradorIds: [] }, pessoas);
-    expect(r).toEqual({ ok: false, erro: "Escolha o orientador." });
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: undefined, collaboratorIds: [] } });
   });
 
-  it("residente não escolhe outro responsável (o campo é ignorado)", () => {
+  it("residente não escolhe responsável, orientador nem colaboradores (os campos são ignorados)", () => {
     const r = resolverEquipe(
-      { criador: pessoas.get("r1")!, responsavelId: "r2", orientadorId: "p1", colaboradorIds: [] },
+      { criador: pessoas.get("r1")!, responsavelId: "r2", orientadorId: "p1", colaboradorIds: ["r2"] },
       pessoas,
     );
-    expect(r.ok && r.equipe.leadId).toBe("r1");
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: undefined, collaboratorIds: [] } });
   });
 
-  it("preceptor que cria é o orientador e escolhe o residente responsável", () => {
+  it("preceptor que cria é o orientador e escolhe o residente responsável, sem colaboradores", () => {
     const r = resolverEquipe({ criador: pessoas.get("p1")!, responsavelId: "r2", colaboradorIds: ["r1"] }, pessoas);
-    expect(r).toEqual({ ok: true, equipe: { leadId: "r2", advisorId: "p1", collaboratorIds: ["r1"] } });
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r2", advisorId: "p1", collaboratorIds: [] } });
     expect(resolverEquipe({ criador: pessoas.get("p1")!, colaboradorIds: [] }, pessoas)).toEqual({
       ok: false,
       erro: "Escolha o residente responsável.",
     });
   });
 
-  it("coordenador escolhe o responsável e, por padrão, orienta", () => {
-    const r = resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", colaboradorIds: [] }, pessoas);
-    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: "c1", collaboratorIds: [] } });
+  it("coordenador escolhe o responsável e os colaboradores e, por padrão, orienta", () => {
+    const r = resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", colaboradorIds: ["r2"] }, pessoas);
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: "c1", collaboratorIds: ["r2"] } });
+    const outro = resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", orientadorId: "p1", colaboradorIds: [] }, pessoas);
+    expect(outro.ok && outro.equipe.advisorId).toBe("p1");
   });
 
   it("o responsável precisa ser residente e o orientador não pode ser residente", () => {
     expect(resolverEquipe({ criador: pessoas.get("p1")!, responsavelId: "c1", colaboradorIds: [] }, pessoas).ok).toBe(false);
-    expect(resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "r2", colaboradorIds: [] }, pessoas).ok).toBe(false);
-    expect(resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "inexistente", colaboradorIds: [] }, pessoas).ok).toBe(false);
+    expect(resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", orientadorId: "r2", colaboradorIds: [] }, pessoas).ok).toBe(false);
+    expect(resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", orientadorId: "inexistente", colaboradorIds: [] }, pessoas).ok).toBe(false);
   });
 
   it("colaboradores repetidos, o responsável e o orientador não entram duas vezes", () => {
     const r = resolverEquipe(
-      { criador: pessoas.get("r1")!, orientadorId: "p1", colaboradorIds: ["r2", "r2", "r1", "p1"] },
+      { criador: pessoas.get("c1")!, responsavelId: "r1", orientadorId: "p1", colaboradorIds: ["r2", "r2", "r1", "p1"] },
       pessoas,
     );
     expect(r.ok && r.equipe.collaboratorIds).toEqual(["r2"]);
   });
 
   it("colaborador desconhecido: erro", () => {
-    const r = resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "p1", colaboradorIds: ["x"] }, pessoas);
+    const r = resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", colaboradorIds: ["x"] }, pessoas);
     expect(r.ok).toBe(false);
+  });
+
+  it("só a coordenação gerencia a equipe depois de criado o trabalho", () => {
+    expect(podeGerenciarEquipe("COORDINATOR")).toBe(true);
+    expect(podeGerenciarEquipe("PRECEPTOR")).toBe(false);
+    expect(podeGerenciarEquipe("RESIDENT")).toBe(false);
   });
 });
 

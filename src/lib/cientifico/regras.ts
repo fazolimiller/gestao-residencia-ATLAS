@@ -205,19 +205,20 @@ export type EscolhaDeEquipe = {
   criador: PessoaDaEquipe;
   /** Responsável escolhido (ignorado quando o criador é residente: ele mesmo é o responsável). */
   responsavelId?: string;
-  /** Orientador escolhido (ignorado quando o criador é preceptor: ele mesmo é o orientador). */
+  /** Orientador escolhido (só vale para a coordenação; o preceptor que cria é o orientador). */
   orientadorId?: string;
+  /** Só vale para a coordenação. */
   colaboradorIds: readonly string[];
 };
 
-export type EquipeResolvida = { leadId: string; advisorId: string; collaboratorIds: string[] };
+export type EquipeResolvida = { leadId: string; advisorId?: string; collaboratorIds: string[] };
 
 /**
  * Resolve e valida a equipe de um projeto novo.
- * - Residente cria: ele é o responsável e escolhe o orientador (preceptor ou coordenador).
- * - Preceptor cria: ele é o orientador e escolhe o residente responsável.
- * - Coordenador cria: escolhe o residente responsável e o orientador (por padrão, ele mesmo).
- * Colaboradores são opcionais e não podem repetir responsável ou orientador.
+ * - Residente cria: ele é o responsável e autor; o trabalho nasce sem orientador e sem colaboradores.
+ * - Preceptor cria: ele é o orientador e escolhe o residente responsável; sem colaboradores.
+ * - Coordenador cria: escolhe o residente responsável, o orientador (por padrão, ele mesmo) e os colaboradores.
+ * Quem não é coordenador não inclui orientador nem outros participantes: isso fica com a coordenação.
  */
 export function resolverEquipe(
   escolha: EscolhaDeEquipe,
@@ -226,35 +227,37 @@ export function resolverEquipe(
   const { criador } = escolha;
   let leadId: string | undefined;
   let advisorId: string | undefined;
+  let colaboradorIds: readonly string[] = [];
 
   if (criador.perfil === "RESIDENT") {
     leadId = criador.id;
-    advisorId = escolha.orientadorId;
   } else if (criador.perfil === "PRECEPTOR") {
     advisorId = criador.id;
     leadId = escolha.responsavelId;
   } else {
     leadId = escolha.responsavelId;
     advisorId = escolha.orientadorId || criador.id;
+    colaboradorIds = escolha.colaboradorIds;
   }
 
   if (!leadId) return { ok: false, erro: "Escolha o residente responsável." };
-  if (!advisorId) return { ok: false, erro: "Escolha o orientador." };
-  return validarEquipe(leadId, advisorId, escolha.colaboradorIds, pessoas);
+  return validarEquipe(leadId, advisorId, colaboradorIds, pessoas);
 }
 
 /** Confere perfis e duplicidades de uma equipe já definida (também usada ao editar a equipe). */
 export function validarEquipe(
   leadId: string,
-  advisorId: string,
+  advisorId: string | undefined,
   colaboradorIds: readonly string[],
   pessoas: ReadonlyMap<string, PessoaDaEquipe>,
 ): { ok: true; equipe: EquipeResolvida } | { ok: false; erro: string } {
   const lead = pessoas.get(leadId);
   if (!lead || lead.perfil !== "RESIDENT") return { ok: false, erro: "O responsável precisa ser um residente ativo." };
-  const advisor = pessoas.get(advisorId);
-  if (!advisor || advisor.perfil === "RESIDENT") {
-    return { ok: false, erro: "O orientador precisa ser um preceptor ou coordenador ativo." };
+  if (advisorId) {
+    const advisor = pessoas.get(advisorId);
+    if (!advisor || advisor.perfil === "RESIDENT") {
+      return { ok: false, erro: "O orientador precisa ser um preceptor ou coordenador ativo." };
+    }
   }
 
   const colaboradores = [...new Set(colaboradorIds)].filter((id) => id !== leadId && id !== advisorId);
@@ -273,9 +276,9 @@ export function podeEditarProjeto(perfil: Perfil, papel: PapelNoProjeto | null):
   return perfil === "COORDINATOR" || papel !== null;
 }
 
-/** Muda responsável, orientador e colaboradores: responsável, orientador e coordenação (não os colaboradores). */
-export function podeGerenciarEquipe(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
-  return perfil === "COORDINATOR" || papel === "LEAD" || papel === "ADVISOR";
+/** Muda responsável, orientador e demais participantes: só a coordenação. */
+export function podeGerenciarEquipe(perfil: Perfil): boolean {
+  return perfil === "COORDINATOR";
 }
 
 export type ContextoDocumento = { area: "PROJECT" | "LIBRARY" };

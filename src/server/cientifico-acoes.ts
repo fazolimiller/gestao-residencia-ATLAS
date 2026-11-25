@@ -78,7 +78,7 @@ async function pessoasAtivas(ids: string[]): Promise<Map<string, PessoaDaEquipe>
   return new Map(usuarios.map((u) => [u.id, { id: u.id, perfil: u.role }]));
 }
 
-/** Cria um trabalho. Residente: é o responsável e escolhe o orientador. Preceptor: é o orientador e escolhe o residente responsável. */
+/** Cria um trabalho. Residente: é o responsável e autor. Preceptor: é o orientador e escolhe o residente. Coordenação: escolhe toda a equipe. */
 export async function criarProjeto(_: EstadoCientifico, dados: FormData): Promise<EstadoCientifico> {
   const ator = await exigirPermissao("cientifico.criar");
   const lido = esquemaNovoProjeto.safeParse({
@@ -118,7 +118,7 @@ export async function criarProjeto(_: EstadoCientifico, dados: FormData): Promis
       members: {
         create: [
           { userId: leadId, role: "LEAD" },
-          { userId: advisorId, role: "ADVISOR" },
+          ...(advisorId ? [{ userId: advisorId, role: "ADVISOR" as const }] : []),
           ...collaboratorIds.map((userId) => ({ userId, role: "COLLABORATOR" as const })),
         ],
       },
@@ -129,7 +129,7 @@ export async function criarProjeto(_: EstadoCientifico, dados: FormData): Promis
   });
 
   await notificar(
-    [leadId, advisorId, ...collaboratorIds].filter((id) => id !== ator.id),
+    [leadId, advisorId, ...collaboratorIds].filter((id): id is string => !!id && id !== ator.id),
     { tipo: "PROJECT_ADDED", mensagem: `Você foi incluído no trabalho: ${v.titulo}`, link: `/cientifico/trabalhos/${criado.id}` },
   );
   await registrarAuditoria({
@@ -137,7 +137,7 @@ export async function criarProjeto(_: EstadoCientifico, dados: FormData): Promis
     acao: "projeto.criado",
     entidade: "project",
     entidadeId: criado.id,
-    resumo: { participantes: 2 + collaboratorIds.length },
+    resumo: { participantes: 1 + (advisorId ? 1 : 0) + collaboratorIds.length },
   });
   revalidarProjeto(criado.id);
   redirect(`/cientifico/trabalhos/${criado.id}`);
@@ -191,19 +191,16 @@ export async function atualizarProjeto(projetoId: string, _: EstadoCientifico, d
   return { ok: "Dados salvos." };
 }
 
-/** Muda responsável, orientador e colaboradores. Responsável, orientador e coordenação. */
+/** Muda responsável, orientador e colaboradores. Só a coordenação. */
 export async function salvarEquipe(projetoId: string, _: EstadoCientifico, dados: FormData): Promise<EstadoCientifico> {
-  const { usuario, papel } = await usuarioEPapel(projetoId);
-  if (!podeGerenciarEquipe(usuario.perfil, papel)) {
-    return { erro: "Só o responsável, o orientador e a coordenação mudam a equipe." };
-  }
+  const { usuario } = await usuarioEPapel(projetoId);
+  if (!podeGerenciarEquipe(usuario.perfil)) return { erro: "Só a coordenação muda a equipe do trabalho." };
   const leadId = texto(dados.get("responsavelId"));
   const advisorId = texto(dados.get("orientadorId"));
   const colaboradorIds = dados.getAll("colaboradorIds").filter((x): x is string => typeof x === "string" && x !== "");
   if (!leadId) return { erro: "Escolha o residente responsável." };
-  if (!advisorId) return { erro: "Escolha o orientador." };
 
-  const pessoas = await pessoasAtivas([leadId, advisorId, ...colaboradorIds]);
+  const pessoas = await pessoasAtivas([leadId, advisorId, ...colaboradorIds].filter((x): x is string => !!x));
   const r = validarEquipe(leadId, advisorId, colaboradorIds, pessoas);
   if (!r.ok) return { erro: r.erro };
   const { equipe } = r;
@@ -214,14 +211,14 @@ export async function salvarEquipe(projetoId: string, _: EstadoCientifico, dados
     db.projectMember.createMany({
       data: [
         { projectId: projetoId, userId: equipe.leadId, role: "LEAD" },
-        { projectId: projetoId, userId: equipe.advisorId, role: "ADVISOR" },
+        ...(equipe.advisorId ? [{ projectId: projetoId, userId: equipe.advisorId, role: "ADVISOR" as const }] : []),
         ...equipe.collaboratorIds.map((userId) => ({ projectId: projetoId, userId, role: "COLLABORATOR" as const })),
       ],
     }),
   ]);
   await registrarEvento(projetoId, "Equipe do trabalho atualizada.", usuario.id);
 
-  const novos = [equipe.leadId, equipe.advisorId, ...equipe.collaboratorIds].filter((id) => !antes.has(id) && id !== usuario.id);
+  const novos = [equipe.leadId, equipe.advisorId, ...equipe.collaboratorIds].filter((id): id is string => !!id && !antes.has(id) && id !== usuario.id);
   if (novos.length > 0) {
     const proj = await db.project.findUnique({ where: { id: projetoId }, select: { title: true } });
     await notificar(novos, {

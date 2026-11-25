@@ -70,9 +70,9 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
   const hoje = hojeDia();
   const papel = projeto.members.find((m) => m.userId === usuario.id)?.role ?? null;
   const podeEditar = podeEditarProjeto(usuario.perfil, papel);
-  const podeEquipe = podeGerenciarEquipe(usuario.perfil, papel);
+  const podeEquipe = podeGerenciarEquipe(usuario.perfil);
   const contextoProjeto = { area: "PROJECT" as const };
-  const pessoas = podeEquipe || podeEditar ? await pessoasParaEscolha() : [];
+  const pessoas = podeEquipe ? await pessoasParaEscolha() : [];
 
   const lead = projeto.members.find((m) => m.role === "LEAD");
   const advisor = projeto.members.find((m) => m.role === "ADVISOR");

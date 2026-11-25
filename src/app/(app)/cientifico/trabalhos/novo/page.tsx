@@ -27,7 +27,6 @@ export default async function NovoTrabalho() {
         <FormularioNovoProjeto
           pessoas={pessoas}
           perfil={usuario.perfil}
-          usuarioId={usuario.id}
           hoje={hojeDia().toISOString().slice(0, 10)}
         />
       </section>

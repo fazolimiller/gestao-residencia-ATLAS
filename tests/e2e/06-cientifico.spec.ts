@@ -13,17 +13,19 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   const colega = await ctxColega.newPage();
   const admin = await ctxAdmin.newPage();
 
-  // 1) O residente cria o trabalho e escolhe o orientador; ele vira o responsável.
+  // 1) O residente cria o trabalho e vira o autor e responsável; orientador e participantes ficam com a coordenação.
   await entrarComoResidente(autor, "me2.2@atlas.test");
   await irPara(autor, "/cientifico/trabalhos/novo");
   await autor.getByLabel("Título").fill(titulo);
   await autor.getByLabel("Tipo de estudo").selectOption("CASE_SERIES");
-  await autor.getByLabel("Orientador").selectOption({ label: "Preceptor Um (Preceptor)" });
+  await expect(autor.getByLabel("Orientador")).toHaveCount(0);
+  await expect(autor.getByText("Colaboradores (opcional)")).toHaveCount(0);
   await autor.getByRole("button", { name: "Criar trabalho" }).click();
   await expect(autor).toHaveURL(/\/cientifico\/trabalhos\/[a-z0-9]+$/);
   await expect(autor.getByRole("heading", { name: titulo, level: 1 })).toBeVisible();
   await expect(autor.getByText("Responsável", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("Residente ME2 2 (ME2)");
-  await expect(autor.getByText("Orientador", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("Preceptor Um");
+  await expect(autor.getByText("Orientador", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("—");
+  await expect(autor.getByText("Editar equipe", { exact: false })).toHaveCount(0);
   const urlTrabalho = autor.url();
 
   // 2) Concluir a etapa atual passa a próxima para "em andamento".
@@ -77,9 +79,16 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   expect([307, 308, 401, 403, 302]).toContain(semLogin.status());
   await anonimo.close();
 
+  // 8b) Só a coordenação inclui o orientador.
+  await entrarComoAdmin(admin);
+  await irPara(admin, urlTrabalho);
+  await admin.getByText("Editar equipe", { exact: false }).click();
+  await admin.getByLabel("Orientador").selectOption({ label: "Preceptor Um (Preceptor)" });
+  await admin.getByRole("button", { name: "Salvar equipe" }).click();
+  await expect(admin.getByText("Equipe atualizada.")).toBeVisible();
+
   // 9) Só a coordenação exclui o trabalho (com confirmação) e ele some da lista.
   await expect(colega.getByText("Zona da coordenação")).toHaveCount(0);
-  await entrarComoAdmin(admin);
   await irPara(admin, urlTrabalho);
   await admin.getByRole("button", { name: "Excluir trabalho" }).click();
   const dialogo = admin.getByRole("dialog", { name: "Excluir o trabalho?" });
