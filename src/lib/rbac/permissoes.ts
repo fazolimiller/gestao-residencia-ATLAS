@@ -15,8 +15,16 @@ export type Acao =
   | "folga.pedir"
   | "folga.decidir"
   | "aviso.publicar"
-  | "aviso.ler";
+  | "aviso.ler"
+  | "cientifico.ver" // trabalhos, Biblioteca e Modelos (todos veem e baixam)
+  | "cientifico.criar" // criar trabalho científico
+  | "biblioteca.enviar" // enviar arquivo à Biblioteca e aos Modelos
+  | "biblioteca.gerenciar" // pastas, substituir/editar documentos e apagar qualquer um
+  | "cientifico.excluir_projeto"
+  | "cientifico.relatorios";
 
+// As permissões por projeto (quem participa) e por documento (quem enviou) dependem de contexto
+// e ficam em `src/lib/cientifico/regras.ts`; aqui estão só as que dependem apenas do perfil.
 const MATRIZ: Record<Perfil, readonly Acao[]> = {
   COORDINATOR: [
     "usuarios.gerenciar",
@@ -29,9 +37,15 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "folga.decidir",
     "aviso.publicar",
     "aviso.ler",
+    "cientifico.ver",
+    "cientifico.criar",
+    "biblioteca.enviar",
+    "biblioteca.gerenciar",
+    "cientifico.excluir_projeto",
+    "cientifico.relatorios",
   ],
-  PRECEPTOR: ["escala.ver_publicada", "aviso.ler"],
-  RESIDENT: ["escala.ver_publicada", "folga.pedir", "aviso.ler"],
+  PRECEPTOR: ["escala.ver_publicada", "aviso.ler", "cientifico.ver", "cientifico.criar", "biblioteca.enviar"],
+  RESIDENT: ["escala.ver_publicada", "folga.pedir", "aviso.ler", "cientifico.ver", "cientifico.criar"],
 };
 
 export function podeFazer(perfil: Perfil, acao: Acao): boolean {

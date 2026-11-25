@@ -19,12 +19,7 @@ export async function GET(request: Request) {
   const mes = normalizarMes(new URL(request.url).searchParams.get("mes"));
   const dados = await montarEscalaParaExportar(mes, usuario);
 
-  let logoPng: Uint8Array | undefined;
-  try {
-    logoPng = await readFile(path.join(process.cwd(), "public", "marca", "atlas-simbolo-colorido-512.png"));
-  } catch {
-    logoPng = undefined; // Sem o logo o PDF sai igual, só sem a imagem.
-  }
+  const logoPng = await readFile(path.join(process.cwd(), "public", "marca", "atlas-simbolo-colorido-512.png"));
 
   const pdf = await gerarPdfEscala({ ...dados, logoPng });
   await registrarAuditoria({ atorId: usuario.id, acao: "escala.exportada", entidade: "schedule", resumo: { mes } });

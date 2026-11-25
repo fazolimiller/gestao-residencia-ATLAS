@@ -38,6 +38,8 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       // Os testes fazem muitos logins seguidos; o limite de 5 por minuto fica mais alto só aqui.
       LOGIN_RATE_MAX: "200",
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_DIR: ".armazenamento-e2e",
     },
   },
 });

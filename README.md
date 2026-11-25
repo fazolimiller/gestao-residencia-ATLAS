@@ -24,6 +24,9 @@ O app abre em http://localhost:3000.
 | `BETTER_AUTH_SECRET` | Segredo das sessões. Gere um valor aleatório longo. |
 | `BETTER_AUTH_URL` | Endereço do app (`http://localhost:3000` em desenvolvimento). |
 | `SEED_PASSWORD` | (opcional) senha temporária das contas fictícias do seed. |
+| `STORAGE_DRIVER` | Onde ficam os arquivos do Científico: `local` (disco, padrão em desenvolvimento) ou `s3` (armazenamento de objetos compatível com S3, como Cloudflare R2). **Em produção, escolha explicitamente.** |
+| `STORAGE_LOCAL_DIR` | Pasta do driver `local` (padrão `armazenamento`, ignorada pelo git). |
+| `STORAGE_S3_ENDPOINT`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_S3_REGION` | Dados do driver `s3` (região padrão `auto`). O bucket deve ser **privado**: o download passa pelo servidor, que confere a sessão. |
 
 ## Usuários de teste (somente desenvolvimento)
 Criados por `npm run db:seed`, todos fictícios (domínio `.test`). A senha temporária inicial é `Atlas-Dev-2026`; no primeiro acesso cada conta troca a senha e aceita o termo.
@@ -41,6 +44,9 @@ Para voltar ao estado inicial do banco de desenvolvimento: `npx prisma migrate r
 ## Dados de demonstração das escalas
 O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio de 2026 dos 18 residentes (estágios de 30 dias e férias), escala de 24/11 a 30/11 **publicada** e de dezembro de 2026 em **rascunho** (Endoscopia, Ambulatório, diurno e noturno), com dois dias sem cobertura no ambulatório para exibir o alerta, e uma regra de folga de exemplo (ME1, plantão no sábado, folga 2 dias depois), marcada como exemplo até a coordenação confirmar.
 
+## Dados de demonstração do Científico
+O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa "Aguardando aprovação" **atrasada** (gera pendência no sino do responsável `me2.1` e do orientador `preceptor1`), um observacional retrospectivo com prazo vencido e uma metanálise já publicada, além de duas produções e dois documentos de exemplo (em forma de link) na Biblioteca. As pastas padrão (a pasta "Geral", a pasta "Modelos" e suas 10 categorias) vêm das migrações.
+
 ## Escalas (o que cada tela faz)
 - **Quadro de rodízio:** estágios e férias por residente e mês, agrupados por ano (todos veem). A coordenação adiciona com o + (a linha sugere o início logo depois do último período, com 30 dias), clica em um período para editar ou excluir (com confirmação), e vê o resumo de residentes por serviço por mês. Períodos sobrepostos ficam com contorno amarelo.
 - **Escala do mês:** uma tabela com uma linha por dia. Colunas: Endoscopia, Ambulatório (escalas diárias, só em dia útil), Diurno 7h–19h (só fim de semana e feriado; em dia útil é rotina) e Noturno 19h–22h (todos os dias). A coordenação adiciona quantos residentes forem necessários em cada célula (o mínimo de Endoscopia e Ambulatório é 1, configurável em Serviços e feriados), remove, escala o mesmo residente em vários dias, vê os alertas e publica o mês. Itens em rascunho só a coordenação vê. O plantão é criado ao escalar a primeira pessoa e some quando a última sai.
@@ -52,13 +58,21 @@ O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio d
 - **Regras de folga:** a coordenação define quantos dias depois de cada tipo de plantão o residente folga; as folgas planejadas são geradas ao escalar o plantão.
 - Os alertas (`src/lib/escala/regras`) apenas avisam, não bloqueiam. O noturno não é obrigatório.
 
+## Científico (o que cada tela faz)
+- **Trabalhos:** lista de todos os projetos científicos (todos veem), com filtros (todos, meus, atrasados, concluídos), busca pelo título e uma mini linha do tempo em cada cartão. Qualquer usuário cria um trabalho: o **residente** é o responsável e escolhe o orientador; o **preceptor** é o orientador e escolhe o residente responsável; a **coordenação** escolhe o responsável (e, se quiser, outro orientador). Colaboradores são opcionais.
+- **Página do trabalho:** dados, equipe, **linha do tempo gráfica com as 11 etapas** (concluir, marcar em andamento, "não se aplica", data prevista de cada etapa), arquivos do trabalho, **produções** (congressos e publicações, com arquivo anexo), bloco do **CEP** (protocolo, datas e resultado) e **histórico** (eventos automáticos e comentários). Edita quem participa (responsável, orientador, colaboradores) e a coordenação; os demais só veem e baixam. A equipe só é alterada por responsável, orientador e coordenação. **Só a coordenação exclui** um trabalho (com confirmação, definitivo, apaga os arquivos).
+- **Pendências:** ao abrir o sistema, o sino lista os trabalhos com prazo ou etapa vencidos em que a pessoa é responsável ou orientadora. A pendência fica no sino até ser resolvida no trabalho (concluir a etapa, mudar a data ou a situação).
+- **Biblioteca:** pastas e subpastas (até 4 níveis). A pasta fixa **Modelos** fica na raiz e já traz as 10 categorias fixas (projetos científicos, TCLE, CEP/CONEP, relatos de caso, artigos, apresentações, protocolos, regulamentos, documentos administrativos e outros). Preceptores e coordenação enviam arquivos ou links; todos baixam; só a coordenação edita, substitui, gerencia pastas e apaga qualquer documento. O preceptor apaga apenas o que ele mesmo enviou.
+- **Arquivos:** `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`, `.png` e `.jpg` até 20 MB (formatos com macro são recusados). Acima disso, use um **link externo** (https). Substituir um arquivo mantém só a versão mais nova. A tela de envio lembra de anonimizar dados de pacientes.
+- **Relatórios** (coordenação): trabalhos ativos por orientador, pendências por residente e produção do ano, com exportação em PDF.
+
 ## Comandos
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
 | `npm run check` | Lint, tipos e testes |
 | `npm test` | Testes de unidade (Vitest) |
-| `npm run e2e` | Testes de ponta a ponta (Playwright): login, escala, folgas e avisos. Usam o Microsoft Edge instalado, um banco `atlas_e2e` recriado a cada execução e uma cópia de produção na porta 3100; não mexem no banco nem no servidor de desenvolvimento. Exigem o Docker ligado. |
+| `npm run e2e` | Testes de ponta a ponta (Playwright): login, escala, folgas, avisos, PDF e Científico. Usam o Microsoft Edge instalado, um banco `atlas_e2e` recriado a cada execução e uma cópia de produção na porta 3100; não mexem no banco nem no servidor de desenvolvimento. Exigem o Docker ligado. |
 | `npx prisma migrate dev` | Aplica migrações no banco local |
 | `npm run db:seed` | Popula contas fictícias |
 

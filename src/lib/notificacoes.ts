@@ -1,7 +1,12 @@
 import "server-only";
 import { db } from "@/lib/db";
 
-export type TipoNotificacao = "LEAVE_REQUESTED" | "LEAVE_DECIDED" | "SCHEDULE_PUBLISHED" | "ANNOUNCEMENT";
+export type TipoNotificacao =
+  | "LEAVE_REQUESTED"
+  | "LEAVE_DECIDED"
+  | "SCHEDULE_PUBLISHED"
+  | "ANNOUNCEMENT"
+  | "PROJECT_ADDED";
 
 /** Cria a mesma notificação para vários usuários. */
 export async function notificar(

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Logo, LogoSimbolo } from "./logo";
-import { Sino, type ItemNotificacao } from "./sino";
+import { Sino, type ItemNotificacao, type PendenciaSino } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
 import { ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
@@ -73,7 +73,7 @@ export function AppShell({
 }: {
   children: React.ReactNode;
   usuario: { nome: string; perfil: Perfil };
-  notificacoes: { itens: ItemNotificacao[]; naoLidas: number };
+  notificacoes: { itens: ItemNotificacao[]; naoLidas: number; pendencias: PendenciaSino[] };
 }) {
   const pathname = usePathname();
   const [recolhido, setRecolhido] = useState(false);
@@ -243,7 +243,7 @@ export function AppShell({
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur-md lg:hidden">
         <Logo />
         <div className="flex items-center gap-2">
-          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} />
+          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} pendencias={notificacoes.pendencias} />
           <button
             type="button"
             aria-label="Abrir menu"
@@ -321,7 +321,7 @@ export function AppShell({
 
       <main id="conteudo" className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
         <div className="mb-2 hidden justify-end lg:flex">
-          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} />
+          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} pendencias={notificacoes.pendencias} />
         </div>
         {/* A chave refaz a entrada suave a cada página. */}
         <div key={pathname} className="animate-entrada">

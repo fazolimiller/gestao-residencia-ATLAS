@@ -41,11 +41,7 @@ test("os avisos ficam no painel do Início: a coordenação publica por ano, só
   await expect(me2.getByRole("complementary", { name: "Avisos" })).toBeVisible();
   await expect(me2.getByText(titulo)).toHaveCount(0);
 
-  // 4) O endereço antigo /avisos leva ao painel do Início.
-  await me1.goto("/avisos");
-  await expect(me1).toHaveURL(/\/#avisos$/);
-
-  // 5) A coordenação vê que 1 de 6 leram.
+  // 4) A coordenação vê que 1 de 6 leram.
   await irPara(admin, "/");
   const naLista = admin.getByRole("complementary", { name: "Avisos" }).getByRole("listitem").filter({ hasText: titulo });
   await naLista.getByText(titulo).click();

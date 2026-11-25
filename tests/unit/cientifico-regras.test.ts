@@ -1,0 +1,244 @@
+import { describe, expect, it } from "vitest";
+import {
+  ETAPAS,
+  aplicarMudancaDeEtapa,
+  etapaAtrasada,
+  etapaAtual,
+  etapasIniciais,
+  nomeDePastaValido,
+  pendenciasDoUsuario,
+  podeApagarDocumento,
+  podeEditarDocumento,
+  podeEditarProjeto,
+  podeEnviarDocumento,
+  projetoAtrasado,
+  resolverEquipe,
+  type PassoDaLinha,
+  type PessoaDaEquipe,
+} from "@/lib/cientifico/regras";
+
+const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+function passos(): PassoDaLinha[] {
+  return etapasIniciais().map((e) => ({ ...e, plannedDate: null, doneDate: null }));
+}
+
+describe("etapas", () => {
+  it("projeto novo: 11 etapas, a primeira em andamento", () => {
+    const p = passos();
+    expect(p).toHaveLength(11);
+    expect(p[0].state).toBe("IN_PROGRESS");
+    expect(p.slice(1).every((x) => x.state === "PENDING")).toBe(true);
+    expect(etapaAtual(p)).toBe("PLANNING");
+  });
+
+  it("concluir a etapa atual grava a data e passa a próxima para em andamento", () => {
+    const r = aplicarMudancaDeEtapa(passos(), "PLANNING", "DONE", dia("2026-05-01"));
+    expect(r[0]).toMatchObject({ state: "DONE", doneDate: dia("2026-05-01") });
+    expect(r[1].state).toBe("IN_PROGRESS");
+    expect(etapaAtual(r)).toBe("PROJECT_DRAFTING");
+  });
+
+  it("'não se aplica' pula a etapa sem data de conclusão e segue para a próxima", () => {
+    let r = aplicarMudancaDeEtapa(passos(), "PLANNING", "DONE", dia("2026-05-01"));
+    r = aplicarMudancaDeEtapa(r, "PROJECT_DRAFTING", "SKIPPED", dia("2026-05-02"));
+    expect(r[1]).toMatchObject({ state: "SKIPPED", doneDate: null });
+    expect(etapaAtual(r)).toBe("CEP_SUBMISSION");
+  });
+
+  it("marcar outra etapa como em andamento rebaixa a anterior para pendente", () => {
+    const r = aplicarMudancaDeEtapa(passos(), "DATA_COLLECTION", "IN_PROGRESS", dia("2026-05-01"));
+    expect(r.filter((p) => p.state === "IN_PROGRESS")).toHaveLength(1);
+    expect(etapaAtual(r)).toBe("DATA_COLLECTION");
+    expect(r[0].state).toBe("PENDING");
+  });
+
+  it("reabrir uma etapa concluída limpa a data de conclusão", () => {
+    let r = aplicarMudancaDeEtapa(passos(), "PLANNING", "DONE", dia("2026-05-01"));
+    r = aplicarMudancaDeEtapa(r, "PLANNING", "PENDING", dia("2026-05-03"));
+    expect(r[0]).toMatchObject({ state: "PENDING", doneDate: null });
+    // A tela reabre uma etapa como "em andamento": a que estava em andamento volta a pendente.
+    r = aplicarMudancaDeEtapa(r, "PLANNING", "IN_PROGRESS", dia("2026-05-03"));
+    expect(r[0]).toMatchObject({ state: "IN_PROGRESS", doneDate: null });
+    expect(r[1].state).toBe("PENDING");
+  });
+
+  it("com todas as etapas resolvidas, a etapa atual é Encerrado", () => {
+    let r = passos();
+    for (const e of ETAPAS) r = aplicarMudancaDeEtapa(r, e, "DONE", dia("2026-06-01"));
+    expect(etapaAtual(r)).toBe("CLOSED");
+    expect(r.every((p) => p.state === "DONE")).toBe(true);
+  });
+});
+
+describe("atrasos", () => {
+  const hoje = dia("2026-11-25");
+
+  it("etapa atrasada: data prevista vencida e não concluída", () => {
+    expect(etapaAtrasada({ state: "IN_PROGRESS", plannedDate: dia("2026-11-24") }, hoje)).toBe(true);
+    expect(etapaAtrasada({ state: "PENDING", plannedDate: dia("2026-11-25") }, hoje)).toBe(false);
+    expect(etapaAtrasada({ state: "DONE", plannedDate: dia("2026-01-01") }, hoje)).toBe(false);
+    expect(etapaAtrasada({ state: "SKIPPED", plannedDate: dia("2026-01-01") }, hoje)).toBe(false);
+    expect(etapaAtrasada({ state: "PENDING", plannedDate: null }, hoje)).toBe(false);
+  });
+
+  it("projeto atrasado: ativo, prazo vencido e etapas em aberto", () => {
+    const abertas = [{ state: "PENDING" as const }];
+    expect(projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-11-01") }, abertas, hoje)).toBe(true);
+    expect(projetoAtrasado({ situation: "SUSPENDED", dueDate: dia("2026-11-01") }, abertas, hoje)).toBe(false);
+    expect(projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-12-01") }, abertas, hoje)).toBe(false);
+    expect(projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-11-01") }, [{ state: "DONE" }], hoje)).toBe(false);
+  });
+
+  const projeto = {
+    id: "p1",
+    title: "Trabalho de teste",
+    situation: "ACTIVE" as const,
+    dueDate: dia("2026-11-01"),
+    members: [
+      { userId: "res", role: "LEAD" as const },
+      { userId: "ori", role: "ADVISOR" as const },
+      { userId: "col", role: "COLLABORATOR" as const },
+    ],
+    steps: [
+      { stage: "PLANNING" as const, state: "DONE" as const, plannedDate: dia("2026-03-01") },
+      { stage: "WRITING" as const, state: "IN_PROGRESS" as const, plannedDate: dia("2026-10-15") },
+    ],
+  };
+
+  it("avisa o responsável e o orientador, não o colaborador", () => {
+    expect(pendenciasDoUsuario("res", [projeto], hoje).map((p) => p.tipo)).toEqual(["ETAPA", "PROJETO"]);
+    expect(pendenciasDoUsuario("ori", [projeto], hoje)).toHaveLength(2);
+    expect(pendenciasDoUsuario("col", [projeto], hoje)).toEqual([]);
+    expect(pendenciasDoUsuario("outro", [projeto], hoje)).toEqual([]);
+  });
+
+  it("a pendência some quando é resolvida", () => {
+    const resolvido = {
+      ...projeto,
+      steps: [projeto.steps[0], { ...projeto.steps[1], state: "DONE" as const }],
+      dueDate: dia("2027-01-01"),
+    };
+    expect(pendenciasDoUsuario("res", [resolvido], hoje)).toEqual([]);
+  });
+
+  it("projeto suspenso ou cancelado não gera pendência", () => {
+    expect(pendenciasDoUsuario("res", [{ ...projeto, situation: "SUSPENDED" }], hoje)).toEqual([]);
+    expect(pendenciasDoUsuario("res", [{ ...projeto, situation: "CANCELLED" }], hoje)).toEqual([]);
+  });
+});
+
+describe("equipe do projeto", () => {
+  const pessoas = new Map<string, PessoaDaEquipe>([
+    ["r1", { id: "r1", perfil: "RESIDENT" }],
+    ["r2", { id: "r2", perfil: "RESIDENT" }],
+    ["p1", { id: "p1", perfil: "PRECEPTOR" }],
+    ["c1", { id: "c1", perfil: "COORDINATOR" }],
+  ]);
+
+  it("residente que cria é o responsável e escolhe o orientador", () => {
+    const r = resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "p1", colaboradorIds: ["r2"] }, pessoas);
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: "p1", collaboratorIds: ["r2"] } });
+  });
+
+  it("residente que cria sem orientador: erro", () => {
+    const r = resolverEquipe({ criador: pessoas.get("r1")!, colaboradorIds: [] }, pessoas);
+    expect(r).toEqual({ ok: false, erro: "Escolha o orientador." });
+  });
+
+  it("residente não escolhe outro responsável (o campo é ignorado)", () => {
+    const r = resolverEquipe(
+      { criador: pessoas.get("r1")!, responsavelId: "r2", orientadorId: "p1", colaboradorIds: [] },
+      pessoas,
+    );
+    expect(r.ok && r.equipe.leadId).toBe("r1");
+  });
+
+  it("preceptor que cria é o orientador e escolhe o residente responsável", () => {
+    const r = resolverEquipe({ criador: pessoas.get("p1")!, responsavelId: "r2", colaboradorIds: ["r1"] }, pessoas);
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r2", advisorId: "p1", collaboratorIds: ["r1"] } });
+    expect(resolverEquipe({ criador: pessoas.get("p1")!, colaboradorIds: [] }, pessoas)).toEqual({
+      ok: false,
+      erro: "Escolha o residente responsável.",
+    });
+  });
+
+  it("coordenador escolhe o responsável e, por padrão, orienta", () => {
+    const r = resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", colaboradorIds: [] }, pessoas);
+    expect(r).toEqual({ ok: true, equipe: { leadId: "r1", advisorId: "c1", collaboratorIds: [] } });
+  });
+
+  it("o responsável precisa ser residente e o orientador não pode ser residente", () => {
+    expect(resolverEquipe({ criador: pessoas.get("p1")!, responsavelId: "c1", colaboradorIds: [] }, pessoas).ok).toBe(false);
+    expect(resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "r2", colaboradorIds: [] }, pessoas).ok).toBe(false);
+    expect(resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "inexistente", colaboradorIds: [] }, pessoas).ok).toBe(false);
+  });
+
+  it("colaboradores repetidos, o responsável e o orientador não entram duas vezes", () => {
+    const r = resolverEquipe(
+      { criador: pessoas.get("r1")!, orientadorId: "p1", colaboradorIds: ["r2", "r2", "r1", "p1"] },
+      pessoas,
+    );
+    expect(r.ok && r.equipe.collaboratorIds).toEqual(["r2"]);
+  });
+
+  it("colaborador desconhecido: erro", () => {
+    const r = resolverEquipe({ criador: pessoas.get("r1")!, orientadorId: "p1", colaboradorIds: ["x"] }, pessoas);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("permissões por contexto", () => {
+  it("edita o projeto: qualquer participante e a coordenação; residente de fora não", () => {
+    expect(podeEditarProjeto("RESIDENT", "COLLABORATOR")).toBe(true);
+    expect(podeEditarProjeto("PRECEPTOR", "ADVISOR")).toBe(true);
+    expect(podeEditarProjeto("COORDINATOR", null)).toBe(true);
+    expect(podeEditarProjeto("RESIDENT", null)).toBe(false);
+    expect(podeEditarProjeto("PRECEPTOR", null)).toBe(false);
+  });
+
+  const biblioteca = { area: "LIBRARY" as const };
+  const projeto = { area: "PROJECT" as const };
+
+  it("Biblioteca: preceptor e coordenação enviam; residente não", () => {
+    expect(podeEnviarDocumento({ perfil: "PRECEPTOR", contexto: biblioteca, papelNoProjeto: null })).toBe(true);
+    expect(podeEnviarDocumento({ perfil: "COORDINATOR", contexto: biblioteca, papelNoProjeto: null })).toBe(true);
+    expect(podeEnviarDocumento({ perfil: "RESIDENT", contexto: biblioteca, papelNoProjeto: null })).toBe(false);
+  });
+
+  it("Biblioteca: só a coordenação edita; o preceptor só apaga o que enviou", () => {
+    expect(podeEditarDocumento({ perfil: "PRECEPTOR", contexto: biblioteca, papelNoProjeto: null })).toBe(false);
+    expect(podeEditarDocumento({ perfil: "COORDINATOR", contexto: biblioteca, papelNoProjeto: null })).toBe(true);
+    const base = { contexto: biblioteca, papelNoProjeto: null, donoId: "p1" };
+    expect(podeApagarDocumento({ ...base, perfil: "PRECEPTOR", usuarioId: "p1" })).toBe(true);
+    expect(podeApagarDocumento({ ...base, perfil: "PRECEPTOR", usuarioId: "p2" })).toBe(false);
+    expect(podeApagarDocumento({ ...base, perfil: "COORDINATOR", usuarioId: "c1" })).toBe(true);
+    expect(podeApagarDocumento({ ...base, perfil: "RESIDENT", usuarioId: "p1" })).toBe(false);
+  });
+
+  it("projeto: participantes e coordenação enviam, editam e apagam; quem não participa não", () => {
+    for (const papel of ["LEAD", "ADVISOR", "COLLABORATOR"] as const) {
+      expect(podeEnviarDocumento({ perfil: "RESIDENT", contexto: projeto, papelNoProjeto: papel })).toBe(true);
+      expect(podeEditarDocumento({ perfil: "RESIDENT", contexto: projeto, papelNoProjeto: papel })).toBe(true);
+      expect(
+        podeApagarDocumento({ perfil: "RESIDENT", usuarioId: "u", donoId: "outro", contexto: projeto, papelNoProjeto: papel }),
+      ).toBe(true);
+    }
+    expect(podeEnviarDocumento({ perfil: "RESIDENT", contexto: projeto, papelNoProjeto: null })).toBe(false);
+    expect(podeEnviarDocumento({ perfil: "PRECEPTOR", contexto: projeto, papelNoProjeto: null })).toBe(false);
+    expect(podeEditarDocumento({ perfil: "RESIDENT", contexto: projeto, papelNoProjeto: null })).toBe(false);
+    expect(
+      podeApagarDocumento({ perfil: "PRECEPTOR", usuarioId: "p1", donoId: "p1", contexto: projeto, papelNoProjeto: null }),
+    ).toBe(false);
+    expect(podeEnviarDocumento({ perfil: "COORDINATOR", contexto: projeto, papelNoProjeto: null })).toBe(true);
+  });
+});
+
+describe("pastas", () => {
+  it("valida o nome", () => {
+    expect(nomeDePastaValido("Estatística")).toBe(true);
+    expect(nomeDePastaValido("  ")).toBe(false);
+    expect(nomeDePastaValido("a/b")).toBe(false);
+    expect(nomeDePastaValido("x".repeat(81))).toBe(false);
+  });
+});

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Bell } from "lucide-react";
 import { marcarLida, marcarTodasLidas } from "@/server/notificacoes-acoes";
 
 export type ItemNotificacao = {
@@ -13,8 +14,20 @@ export type ItemNotificacao = {
   quando: string;
 };
 
-/** Sino de notificações dentro do sistema: contador de não lidas e lista das mais recentes. */
-export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: number }) {
+/** Pendência de prazo (trabalhos científicos). Calculada ao abrir o sistema e só some quando é resolvida. */
+export type PendenciaSino = { chave: string; mensagem: string; link: string };
+
+/** Sino de notificações dentro do sistema: pendências, contador de não lidas e lista das mais recentes. */
+export function Sino({
+  itens,
+  naoLidas: naoLidasNotificacoes,
+  pendencias = [],
+}: {
+  itens: ItemNotificacao[];
+  naoLidas: number;
+  pendencias?: PendenciaSino[];
+}) {
+  const naoLidas = naoLidasNotificacoes + pendencias.length;
   const [aberto, setAberto] = useState(false);
   const [pendente, iniciar] = useTransition();
   const raiz = useRef<HTMLDivElement>(null);
@@ -70,7 +83,7 @@ export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: 
         >
           <div className="flex items-center justify-between border-b border-line bg-bg/60 px-4 py-3">
             <h2 className="text-sm font-semibold text-navy">Notificações</h2>
-            {naoLidas > 0 && (
+            {naoLidasNotificacoes > 0 && (
               <button
                 type="button"
                 disabled={pendente}
@@ -81,9 +94,31 @@ export function Sino({ itens, naoLidas }: { itens: ItemNotificacao[]; naoLidas: 
               </button>
             )}
           </div>
-          {itens.length === 0 ? (
+          {pendencias.length > 0 && (
+            <div className="border-b border-line bg-danger/5">
+              <h3 className="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-danger">
+                Pendências ({pendencias.length})
+              </h3>
+              <ul className="max-h-48 divide-y divide-danger/10 overflow-y-auto">
+                {pendencias.map((p) => (
+                  <li key={p.chave}>
+                    <Link
+                      href={p.link}
+                      onClick={() => setAberto(false)}
+                      className="flex items-start gap-2 px-4 py-3 text-sm text-ink hover:bg-danger/5"
+                    >
+                      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+                      <span>{p.mensagem}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="px-4 pb-3 text-xs text-ink-muted">A pendência some quando for resolvida no trabalho.</p>
+            </div>
+          )}
+          {itens.length === 0 && pendencias.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-ink-muted">Nenhuma notificação por enquanto.</p>
-          ) : (
+          ) : itens.length === 0 ? null : (
             <ul className="max-h-96 divide-y divide-line overflow-y-auto">
               {itens.map((item) => (
                 <li key={item.id}>

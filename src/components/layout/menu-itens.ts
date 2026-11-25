@@ -1,4 +1,6 @@
 import {
+  BarChart3,
+  Library,
   CalendarClock,
   CalendarDays,
   CalendarOff,
@@ -41,7 +43,16 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/escalas/cadastros", rotulo: "Serviços e feriados", icone: MapPin, admin: true },
     ],
   },
-  { href: "/cientifico", rotulo: "Científico", icone: FlaskConical, emBreve: true },
+  {
+    href: "/cientifico",
+    rotulo: "Científico",
+    icone: FlaskConical,
+    subitens: [
+      { href: "/cientifico/trabalhos", rotulo: "Trabalhos", icone: FlaskConical },
+      { href: "/cientifico/biblioteca", rotulo: "Biblioteca", icone: Library },
+      { href: "/cientifico/relatorios", rotulo: "Relatórios", icone: BarChart3, admin: true },
+    ],
+  },
   { href: "/avaliacoes", rotulo: "Avaliações", icone: ClipboardCheck, emBreve: true },
   { href: "/admin/usuarios", rotulo: "Usuários", icone: Users, admin: true },
   { href: "/admin/auditoria", rotulo: "Auditoria", icone: History, admin: true },

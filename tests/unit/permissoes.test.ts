@@ -13,6 +13,12 @@ const TODAS: Acao[] = [
   "folga.decidir",
   "aviso.publicar",
   "aviso.ler",
+  "cientifico.ver",
+  "cientifico.criar",
+  "biblioteca.enviar",
+  "biblioteca.gerenciar",
+  "cientifico.excluir_projeto",
+  "cientifico.relatorios",
 ];
 
 function permitidas(perfil: Perfil) {
@@ -24,12 +30,25 @@ describe("matriz de permissões", () => {
     expect(permitidas("COORDINATOR")).toEqual(TODAS.filter((a) => a !== "folga.pedir").sort());
   });
 
-  it("preceptor só vê escala publicada e lê avisos", () => {
-    expect(permitidas("PRECEPTOR")).toEqual(["aviso.ler", "escala.ver_publicada"]);
+  it("preceptor vê escala publicada, lê avisos, cria trabalhos e envia à Biblioteca", () => {
+    expect(permitidas("PRECEPTOR")).toEqual(
+      ["aviso.ler", "biblioteca.enviar", "cientifico.criar", "cientifico.ver", "escala.ver_publicada"].sort(),
+    );
   });
 
-  it("residente vê escala publicada, pede folga e lê avisos", () => {
-    expect(permitidas("RESIDENT")).toEqual(["aviso.ler", "escala.ver_publicada", "folga.pedir"]);
+  it("residente vê escala publicada, pede folga, lê avisos e cria trabalhos", () => {
+    expect(permitidas("RESIDENT")).toEqual(
+      ["aviso.ler", "cientifico.criar", "cientifico.ver", "escala.ver_publicada", "folga.pedir"].sort(),
+    );
+  });
+
+  it("só a coordenação gerencia a Biblioteca, exclui trabalhos e vê relatórios", () => {
+    for (const perfil of ["PRECEPTOR", "RESIDENT"] as const) {
+      expect(podeFazer(perfil, "biblioteca.gerenciar")).toBe(false);
+      expect(podeFazer(perfil, "cientifico.excluir_projeto")).toBe(false);
+      expect(podeFazer(perfil, "cientifico.relatorios")).toBe(false);
+    }
+    expect(podeFazer("RESIDENT", "biblioteca.enviar")).toBe(false);
   });
 
   it("somente a coordenação publica aviso, decide folga e vê rascunho e auditoria", () => {

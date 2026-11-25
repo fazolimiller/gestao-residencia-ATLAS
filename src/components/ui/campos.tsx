@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type InputHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 
 const CLASSE_CAMPO =
@@ -17,6 +17,50 @@ export function Campo({
         {rotulo}
       </label>
       <input id={id} name={id} className={CLASSE_CAMPO} {...props} />
+    </div>
+  );
+}
+
+export function CampoSelect({
+  rotulo,
+  id,
+  opcoes,
+  ajuda,
+  ...props
+}: {
+  rotulo: string;
+  id: string;
+  opcoes: { valor: string; rotulo: string }[];
+  ajuda?: string;
+} & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-navy">
+        {rotulo}
+      </label>
+      <select id={id} name={id} className={CLASSE_CAMPO} {...props}>
+        {opcoes.map((o) => (
+          <option key={o.valor} value={o.valor}>
+            {o.rotulo}
+          </option>
+        ))}
+      </select>
+      {ajuda && <p className="mt-1 text-xs text-ink-muted">{ajuda}</p>}
+    </div>
+  );
+}
+
+export function AreaTexto({
+  rotulo,
+  id,
+  ...props
+}: { rotulo: string; id: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-navy">
+        {rotulo}
+      </label>
+      <textarea id={id} name={id} rows={4} className={CLASSE_CAMPO} {...props} />
     </div>
   );
 }

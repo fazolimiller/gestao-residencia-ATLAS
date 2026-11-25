@@ -10,3 +10,7 @@ src/generated/
 .next-e2e/
 test-results/
 playwright-report/
+
+# Arquivos do Científico em desenvolvimento (driver local)
+armazenamento/
+.armazenamento-e2e/

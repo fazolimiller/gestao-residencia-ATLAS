@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   // Permite compilar uma segunda cópia (testes e2e) sem atrapalhar o servidor de desenvolvimento.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // Envio de arquivos do Científico pelas ações do servidor: 20 MB de arquivo + folga para o formulário.
+  experimental: { serverActions: { bodySizeLimit: "22mb" } },
   async headers() {
     return [{ source: "/:path*", headers: cabecalhosDeSeguranca }];
   },

@@ -93,7 +93,6 @@ export async function criarUsuario(
 
 export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");
-  z.string().min(1).parse(usuarioId);
 
   const alvo = await db.user.findUnique({
     where: { id: usuarioId },
@@ -132,7 +131,6 @@ export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
  */
 export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");
-  z.string().min(1).parse(usuarioId);
 
   if (usuarioId === ator.id) return { erro: "Você não pode excluir a própria conta." };
 
@@ -164,7 +162,6 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
 
 export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");
-  z.string().min(1).parse(usuarioId);
 
   const conta = await db.account.findFirst({
     where: { userId: usuarioId, providerId: "credential" },

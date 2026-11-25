@@ -5,9 +5,9 @@ import { z } from "zod";
 import { exigirPermissao, exigirUsuario } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { paraDiaCalendario } from "@/lib/datas";
+import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import { CATEGORIAS_AVISO } from "@/lib/avisos";
-import { destinatariosDoAviso, filtroDeAvisosVisiveis, hojeBrasil } from "@/lib/avisos-servidor";
+import { destinatariosDoAviso, filtroDeAvisosVisiveis } from "@/lib/avisos-servidor";
 import { notificar } from "@/lib/notificacoes";
 
 export type EstadoAviso = { erro?: string; ok?: string };
@@ -43,7 +43,6 @@ function vazio(v: FormDataEntryValue | null): string | undefined {
 }
 
 function revalidarAvisos() {
-  revalidatePath("/avisos");
   revalidatePath("/");
 }
 
@@ -110,7 +109,6 @@ export async function salvarAviso(_: EstadoAviso, dados: FormData): Promise<Esta
 
 export async function alternarFixado(id: string): Promise<EstadoAviso> {
   const ator = await exigirPermissao("aviso.publicar");
-  z.string().min(1).parse(id);
   const aviso = await db.announcement.findUnique({ where: { id }, select: { pinned: true } });
   if (!aviso) return { erro: "Aviso não encontrado." };
   await db.announcement.update({ where: { id }, data: { pinned: !aviso.pinned } });
@@ -126,7 +124,6 @@ export async function alternarFixado(id: string): Promise<EstadoAviso> {
 
 export async function excluirAviso(id: string): Promise<EstadoAviso> {
   const ator = await exigirPermissao("aviso.publicar");
-  z.string().min(1).parse(id);
   try {
     await db.announcement.delete({ where: { id } });
   } catch {
@@ -140,7 +137,6 @@ export async function excluirAviso(id: string): Promise<EstadoAviso> {
 /** Confirma a leitura do aviso pelo usuário logado (só avisos destinados a ele). */
 export async function marcarAvisoLido(id: string): Promise<void> {
   const usuario = await exigirUsuario();
-  z.string().min(1).parse(id);
 
   const visivel = await db.announcement.findFirst({
     where: { id, ...(await filtroDeAvisosVisiveis(usuario)) },
@@ -153,6 +149,5 @@ export async function marcarAvisoLido(id: string): Promise<void> {
     create: { announcementId: id, userId: usuario.id },
     update: {},
   });
-  revalidatePath("/avisos");
   revalidatePath("/");
 }

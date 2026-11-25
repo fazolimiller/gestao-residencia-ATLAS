@@ -41,6 +41,13 @@ model User {
   announcements     Announcement[]
   announcementReads AnnouncementRead[]
 
+  projectsCreated    Project[]           @relation("ProjectCreator")
+  projectMemberships ProjectMember[]     @relation("ProjectMemberUser")
+  productionsCreated ProjectProduction[] @relation("ProductionCreator")
+  projectUpdates     ProjectUpdate[]     @relation("ProjectUpdateAuthor")
+  foldersCreated     Folder[]            @relation("FolderCreator")
+  documentsOwned     Document[]          @relation("DocumentOwner")
+
   @@map("user")
 }
 
@@ -410,4 +417,257 @@ model RateLimit {
   lastRequest BigInt
 
   @@map("rateLimit")
+}
+
+// ---------------------------------------------------------------------------
+// Científico: trabalhos e biblioteca
+// ---------------------------------------------------------------------------
+
+enum StudyType {
+  CASE_REPORT // Relato de caso
+  CASE_SERIES // Série de casos
+  RETROSPECTIVE_OBSERVATIONAL // Observacional retrospectivo
+  PROSPECTIVE_OBSERVATIONAL // Observacional prospectivo
+  CLINICAL_TRIAL // Ensaio clínico
+  META_ANALYSIS // Metanálise
+  OTHER // Outro (descrever em studyTypeOther)
+}
+
+// As 11 etapas da linha do tempo, na ordem de exibição.
+enum ProjectStage {
+  PLANNING // Planejamento
+  PROJECT_DRAFTING // Elaboração do projeto
+  CEP_SUBMISSION // Submissão ao CEP
+  AWAITING_APPROVAL // Aguardando aprovação
+  DATA_COLLECTION // Coleta de dados
+  STATISTICAL_ANALYSIS // Análise estatística
+  WRITING // Redação
+  SUBMITTED // Submetido
+  UNDER_REVIEW // Em revisão
+  PUBLISHED // Publicado
+  CLOSED // Encerrado
+}
+
+enum StepState {
+  PENDING
+  IN_PROGRESS
+  DONE
+  SKIPPED // "Não se aplica" a este tipo de trabalho
+}
+
+// Situação geral do projeto, fora da linha do tempo. "Atrasado" não é gravado: é calculado.
+enum ProjectSituation {
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum ProjectRole {
+  LEAD // Responsável (um por projeto)
+  ADVISOR // Orientador (preceptor ou coordenador)
+  COLLABORATOR
+}
+
+model Project {
+  id             String           @id @default(cuid())
+  title          String
+  description    String?
+  studyType      StudyType
+  studyTypeOther String?
+  // Fixo em "Anestesiologia" por enquanto; texto simples para facilitar outros programas no futuro.
+  program        String           @default("Anestesiologia")
+  startDate      DateTime         @db.Date
+  // Prazo previsto do projeto inteiro.
+  dueDate        DateTime?        @db.Date
+  situation      ProjectSituation @default(ACTIVE)
+  // Etapa atual (primeira que não está concluída nem "não se aplica"). Guardada para filtrar a lista;
+  // recalculada pelo servidor sempre que uma etapa muda.
+  currentStage   ProjectStage     @default(PLANNING)
+  createdById    String
+  createdBy      User             @relation("ProjectCreator", fields: [createdById], references: [id])
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  members     ProjectMember[]
+  steps       ProjectStep[]
+  ethics      EthicsReview?
+  productions ProjectProduction[]
+  documents   Document[]
+  updates     ProjectUpdate[]
+
+  @@index([situation, currentStage])
+  @@index([dueDate])
+  @@map("project")
+}
+
+// Quem participa do projeto. Quem tem linha aqui (ou é da coordenação) pode editar.
+// Regra no servidor: pelo menos um ADVISOR; exatamente um LEAD (índice parcial na migração).
+model ProjectMember {
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation("ProjectMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  role      ProjectRole
+  addedAt   DateTime    @default(now())
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_member")
+}
+
+// Uma linha por etapa e por projeto; as 11 são criadas junto com o projeto.
+model ProjectStep {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage       ProjectStage
+  state       StepState    @default(PENDING)
+  plannedDate DateTime?    @db.Date
+  doneDate    DateTime?    @db.Date
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([projectId, stage])
+  @@index([plannedDate])
+  @@map("project_step")
+}
+
+enum EthicsResult {
+  SUBMITTED // Submetido, aguardando parecer
+  PENDING_ISSUES // Com pendência
+  APPROVED
+  REJECTED
+}
+
+// Bloco do comitê de ética (CEP). Um por projeto; o residente alimenta.
+model EthicsReview {
+  projectId      String        @id
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Número do protocolo (CAAE).
+  protocolNumber String?
+  submittedAt    DateTime?     @db.Date
+  opinionAt      DateTime?     @db.Date
+  result         EthicsResult?
+  updatedAt      DateTime      @updatedAt
+
+  @@map("ethics_review")
+}
+
+enum ProductionKind {
+  CONGRESS // Apresentação em congresso
+  PUBLICATION // Publicação em periódico
+}
+
+enum ProductionStatus {
+  SUBMITTED
+  ACCEPTED
+  PRESENTED // Congresso
+  PUBLISHED // Publicação
+  REJECTED
+}
+
+// Produção gerada pelo projeto. Os arquivos (.pdf do artigo, .ppt apresentado) ficam em Document.
+model ProjectProduction {
+  id          String           @id @default(cuid())
+  projectId   String
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind        ProductionKind
+  title       String
+  // Nome do evento (congresso) ou do periódico (publicação).
+  venue       String
+  // Pôster, oral, e-pôster etc. (congresso).
+  modality    String?
+  status      ProductionStatus
+  date        DateTime?        @db.Date
+  // Link ou DOI.
+  url         String?
+  createdById String
+  createdBy   User             @relation("ProductionCreator", fields: [createdById], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  documents Document[]
+
+  @@index([projectId])
+  @@index([date])
+  @@map("project_production")
+}
+
+enum UpdateKind {
+  EVENT // Gerado pelo sistema (mudança de etapa, arquivo enviado, produção registrada)
+  COMMENT // Escrito por uma pessoa
+}
+
+// Histórico de atualizações do projeto.
+model ProjectUpdate {
+  id        String     @id @default(cuid())
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind      UpdateKind
+  authorId  String?
+  author    User?      @relation("ProjectUpdateAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  message   String
+  createdAt DateTime   @default(now())
+
+  @@index([projectId, createdAt])
+  @@map("project_update")
+}
+
+// Pastas da Biblioteca (a pasta fixa "Modelos" e suas categorias ficam dentro dela). Árvore de até 4 níveis (limite aplicado no servidor).
+model Folder {
+  id          String   @id @default(cuid())
+  name        String
+  parentId    String?
+  parent      Folder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Folder[] @relation("FolderTree")
+  // Pasta "Modelos" e suas categorias institucionais: não podem ser renomeadas nem apagadas.
+  locked      Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdById String?
+  createdBy   User?    @relation("FolderCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  documents Document[]
+
+  // Nome único dentro da mesma pasta-pai (para a raiz, há um índice parcial na migração).
+  @@unique([parentId, name])
+  @@index([parentId])
+  @@map("folder")
+}
+
+enum DocumentStorage {
+  FILE // Guardado no armazenamento de objetos (S3 compatível ou disco local em desenvolvimento)
+  LINK // Link externo (ex.: Google Drive)
+}
+
+// Um documento pertence a UMA pasta da Biblioteca OU a UM projeto (e, opcionalmente, a uma produção).
+// Não há histórico de versões: ao substituir o arquivo, só a versão mais nova é mantida.
+model Document {
+  id           String             @id @default(cuid())
+  title        String
+  description  String?
+  folderId     String?
+  folder       Folder?            @relation(fields: [folderId], references: [id], onDelete: Restrict)
+  projectId    String?
+  project      Project?           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  productionId String?
+  production   ProjectProduction? @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  // Responsável pelo documento (quem enviou). Na Biblioteca, o preceptor só apaga o que é seu.
+  ownerId      String
+  owner        User               @relation("DocumentOwner", fields: [ownerId], references: [id])
+  storage      DocumentStorage
+  // FILE: chave do objeto no armazenamento (nunca uma URL pública). O download passa pelo servidor.
+  storageKey   String?            @unique
+  fileName     String?
+  mimeType     String?
+  sizeBytes    Int?
+  // LINK: endereço externo (somente https).
+  url          String?
+  createdAt    DateTime           @default(now())
+  // Data da última atualização exibida na lista.
+  updatedAt    DateTime           @updatedAt
+
+  @@index([folderId])
+  @@index([projectId])
+  @@index([ownerId])
+  @@map("document")
 }

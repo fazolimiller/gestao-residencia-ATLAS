@@ -1,0 +1,329 @@
+/**
+ * Regras do módulo Científico. Funções puras (sem banco nem sessão), para testar e reaproveitar
+ * no servidor e na interface. O controle real de acesso é sempre refeito no servidor.
+ */
+import type { Perfil } from "@/lib/rbac/permissoes";
+
+// ---------------------------------------------------------------------------
+// Etapas e situação
+// ---------------------------------------------------------------------------
+
+export const ETAPAS = [
+  "PLANNING",
+  "PROJECT_DRAFTING",
+  "CEP_SUBMISSION",
+  "AWAITING_APPROVAL",
+  "DATA_COLLECTION",
+  "STATISTICAL_ANALYSIS",
+  "WRITING",
+  "SUBMITTED",
+  "UNDER_REVIEW",
+  "PUBLISHED",
+  "CLOSED",
+] as const;
+export type Etapa = (typeof ETAPAS)[number];
+
+export const ROTULO_ETAPA: Record<Etapa, string> = {
+  PLANNING: "Planejamento",
+  PROJECT_DRAFTING: "Elaboração do projeto",
+  CEP_SUBMISSION: "Submissão ao CEP",
+  AWAITING_APPROVAL: "Aguardando aprovação",
+  DATA_COLLECTION: "Coleta de dados",
+  STATISTICAL_ANALYSIS: "Análise estatística",
+  WRITING: "Redação",
+  SUBMITTED: "Submetido",
+  UNDER_REVIEW: "Em revisão",
+  PUBLISHED: "Publicado",
+  CLOSED: "Encerrado",
+};
+
+export type EstadoEtapa = "PENDING" | "IN_PROGRESS" | "DONE" | "SKIPPED";
+export const ESTADOS_ETAPA: readonly EstadoEtapa[] = ["PENDING", "IN_PROGRESS", "DONE", "SKIPPED"];
+
+export const ROTULO_ESTADO: Record<EstadoEtapa, string> = {
+  PENDING: "Pendente",
+  IN_PROGRESS: "Em andamento",
+  DONE: "Concluída",
+  SKIPPED: "Não se aplica",
+};
+
+export type SituacaoProjeto = "ACTIVE" | "SUSPENDED" | "CANCELLED";
+export const ROTULO_SITUACAO: Record<SituacaoProjeto, string> = {
+  ACTIVE: "Ativo",
+  SUSPENDED: "Suspenso",
+  CANCELLED: "Cancelado",
+};
+
+export const TIPOS_ESTUDO = [
+  "CASE_REPORT",
+  "CASE_SERIES",
+  "RETROSPECTIVE_OBSERVATIONAL",
+  "PROSPECTIVE_OBSERVATIONAL",
+  "CLINICAL_TRIAL",
+  "META_ANALYSIS",
+  "OTHER",
+] as const;
+export type TipoEstudo = (typeof TIPOS_ESTUDO)[number];
+
+export const ROTULO_TIPO_ESTUDO: Record<TipoEstudo, string> = {
+  CASE_REPORT: "Relato de caso",
+  CASE_SERIES: "Série de casos",
+  RETROSPECTIVE_OBSERVATIONAL: "Observacional retrospectivo",
+  PROSPECTIVE_OBSERVATIONAL: "Observacional prospectivo",
+  CLINICAL_TRIAL: "Ensaio clínico",
+  META_ANALYSIS: "Metanálise",
+  OTHER: "Outro",
+};
+
+export type PassoDaLinha = {
+  stage: Etapa;
+  state: EstadoEtapa;
+  plannedDate: Date | null;
+  doneDate: Date | null;
+};
+
+/** As 11 etapas de um projeto novo: a primeira em andamento e as demais pendentes. */
+export function etapasIniciais(): { stage: Etapa; state: EstadoEtapa }[] {
+  return ETAPAS.map((stage, i) => ({ stage, state: i === 0 ? "IN_PROGRESS" : "PENDING" }));
+}
+
+/** Etapa atual: a primeira em andamento; senão a primeira pendente; se não sobrar nenhuma, "Encerrado". */
+export function etapaAtual(passos: readonly Pick<PassoDaLinha, "stage" | "state">[]): Etapa {
+  const ordenados = [...passos].sort((a, b) => ETAPAS.indexOf(a.stage) - ETAPAS.indexOf(b.stage));
+  return (
+    ordenados.find((p) => p.state === "IN_PROGRESS")?.stage ??
+    ordenados.find((p) => p.state === "PENDING")?.stage ??
+    "CLOSED"
+  );
+}
+
+/**
+ * Aplica a mudança de estado de UMA etapa e devolve a lista completa já coerente:
+ * - concluir grava a data de conclusão de hoje (se ainda não houver);
+ * - só uma etapa fica "em andamento"; se nenhuma ficar, a primeira pendente assume.
+ */
+export function aplicarMudancaDeEtapa(
+  passos: readonly PassoDaLinha[],
+  etapa: Etapa,
+  novo: EstadoEtapa,
+  hoje: Date,
+): PassoDaLinha[] {
+  const lista = passos.map((p) => ({ ...p }));
+  const alvo = lista.find((p) => p.stage === etapa);
+  if (!alvo) return lista;
+
+  alvo.state = novo;
+  if (novo === "DONE") alvo.doneDate = alvo.doneDate ?? hoje;
+  else alvo.doneDate = null;
+
+  if (novo === "IN_PROGRESS") {
+    for (const p of lista) if (p !== alvo && p.state === "IN_PROGRESS") p.state = "PENDING";
+  } else if (!lista.some((p) => p.state === "IN_PROGRESS")) {
+    const proxima = [...lista]
+      .sort((a, b) => ETAPAS.indexOf(a.stage) - ETAPAS.indexOf(b.stage))
+      .find((p) => p.state === "PENDING");
+    if (proxima) proxima.state = "IN_PROGRESS";
+  }
+  return lista;
+}
+
+/** Etapa atrasada: data prevista já passou e a etapa não foi concluída nem dispensada. */
+export function etapaAtrasada(p: Pick<PassoDaLinha, "state" | "plannedDate">, hoje: Date): boolean {
+  return p.plannedDate !== null && p.plannedDate < hoje && p.state !== "DONE" && p.state !== "SKIPPED";
+}
+
+/** Projeto atrasado: ativo, com prazo vencido e ainda sem todas as etapas resolvidas. */
+export function projetoAtrasado(
+  p: { situation: SituacaoProjeto; dueDate: Date | null },
+  passos: readonly Pick<PassoDaLinha, "state">[],
+  hoje: Date,
+): boolean {
+  if (p.situation !== "ACTIVE" || p.dueDate === null || p.dueDate >= hoje) return false;
+  return passos.some((s) => s.state !== "DONE" && s.state !== "SKIPPED");
+}
+
+// ---------------------------------------------------------------------------
+// Pendências (avisos de atraso): calculadas ao abrir o sistema; somem quando a pendência é resolvida
+// ---------------------------------------------------------------------------
+
+export type ProjetoParaPendencia = {
+  id: string;
+  title: string;
+  situation: SituacaoProjeto;
+  dueDate: Date | null;
+  members: { userId: string; role: PapelNoProjeto }[];
+  steps: Pick<PassoDaLinha, "stage" | "state" | "plannedDate">[];
+};
+
+export type Pendencia = {
+  projetoId: string;
+  titulo: string;
+  tipo: "PROJETO" | "ETAPA";
+  etapa?: Etapa;
+  dataPrevista: Date;
+};
+
+/** Pendências de atraso do usuário: só dos projetos em que ele é responsável ou orientador. */
+export function pendenciasDoUsuario(
+  usuarioId: string,
+  projetos: readonly ProjetoParaPendencia[],
+  hoje: Date,
+): Pendencia[] {
+  const saida: Pendencia[] = [];
+  for (const proj of projetos) {
+    if (proj.situation !== "ACTIVE") continue;
+    const papel = proj.members.find((m) => m.userId === usuarioId)?.role;
+    if (papel !== "LEAD" && papel !== "ADVISOR") continue;
+
+    if (projetoAtrasado(proj, proj.steps, hoje) && proj.dueDate) {
+      saida.push({ projetoId: proj.id, titulo: proj.title, tipo: "PROJETO", dataPrevista: proj.dueDate });
+    }
+    for (const passo of proj.steps) {
+      if (etapaAtrasada(passo, hoje) && passo.plannedDate) {
+        saida.push({
+          projetoId: proj.id,
+          titulo: proj.title,
+          tipo: "ETAPA",
+          etapa: passo.stage,
+          dataPrevista: passo.plannedDate,
+        });
+      }
+    }
+  }
+  return saida.sort((a, b) => a.dataPrevista.getTime() - b.dataPrevista.getTime());
+}
+
+// ---------------------------------------------------------------------------
+// Equipe do projeto
+// ---------------------------------------------------------------------------
+
+export type PapelNoProjeto = "LEAD" | "ADVISOR" | "COLLABORATOR";
+
+export type PessoaDaEquipe = { id: string; perfil: Perfil };
+
+export type EscolhaDeEquipe = {
+  criador: PessoaDaEquipe;
+  /** Responsável escolhido (ignorado quando o criador é residente: ele mesmo é o responsável). */
+  responsavelId?: string;
+  /** Orientador escolhido (ignorado quando o criador é preceptor: ele mesmo é o orientador). */
+  orientadorId?: string;
+  colaboradorIds: readonly string[];
+};
+
+export type EquipeResolvida = { leadId: string; advisorId: string; collaboratorIds: string[] };
+
+/**
+ * Resolve e valida a equipe de um projeto novo.
+ * - Residente cria: ele é o responsável e escolhe o orientador (preceptor ou coordenador).
+ * - Preceptor cria: ele é o orientador e escolhe o residente responsável.
+ * - Coordenador cria: escolhe o residente responsável e o orientador (por padrão, ele mesmo).
+ * Colaboradores são opcionais e não podem repetir responsável ou orientador.
+ */
+export function resolverEquipe(
+  escolha: EscolhaDeEquipe,
+  pessoas: ReadonlyMap<string, PessoaDaEquipe>,
+): { ok: true; equipe: EquipeResolvida } | { ok: false; erro: string } {
+  const { criador } = escolha;
+  let leadId: string | undefined;
+  let advisorId: string | undefined;
+
+  if (criador.perfil === "RESIDENT") {
+    leadId = criador.id;
+    advisorId = escolha.orientadorId;
+  } else if (criador.perfil === "PRECEPTOR") {
+    advisorId = criador.id;
+    leadId = escolha.responsavelId;
+  } else {
+    leadId = escolha.responsavelId;
+    advisorId = escolha.orientadorId || criador.id;
+  }
+
+  if (!leadId) return { ok: false, erro: "Escolha o residente responsável." };
+  if (!advisorId) return { ok: false, erro: "Escolha o orientador." };
+  return validarEquipe(leadId, advisorId, escolha.colaboradorIds, pessoas);
+}
+
+/** Confere perfis e duplicidades de uma equipe já definida (também usada ao editar a equipe). */
+export function validarEquipe(
+  leadId: string,
+  advisorId: string,
+  colaboradorIds: readonly string[],
+  pessoas: ReadonlyMap<string, PessoaDaEquipe>,
+): { ok: true; equipe: EquipeResolvida } | { ok: false; erro: string } {
+  const lead = pessoas.get(leadId);
+  if (!lead || lead.perfil !== "RESIDENT") return { ok: false, erro: "O responsável precisa ser um residente ativo." };
+  const advisor = pessoas.get(advisorId);
+  if (!advisor || advisor.perfil === "RESIDENT") {
+    return { ok: false, erro: "O orientador precisa ser um preceptor ou coordenador ativo." };
+  }
+
+  const colaboradores = [...new Set(colaboradorIds)].filter((id) => id !== leadId && id !== advisorId);
+  for (const id of colaboradores) {
+    if (!pessoas.has(id)) return { ok: false, erro: "Um dos colaboradores escolhidos não foi encontrado." };
+  }
+  return { ok: true, equipe: { leadId, advisorId, collaboratorIds: colaboradores } };
+}
+
+// ---------------------------------------------------------------------------
+// Permissões dependentes de contexto
+// ---------------------------------------------------------------------------
+
+/** Edita dados, etapas, CEP, produções e arquivos do projeto: participantes (qualquer papel) e coordenação. */
+export function podeEditarProjeto(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
+  return perfil === "COORDINATOR" || papel !== null;
+}
+
+/** Muda responsável, orientador e colaboradores: responsável, orientador e coordenação (não os colaboradores). */
+export function podeGerenciarEquipe(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
+  return perfil === "COORDINATOR" || papel === "LEAD" || papel === "ADVISOR";
+}
+
+export type ContextoDocumento = { area: "PROJECT" | "LIBRARY" };
+
+/** Quem pode apagar um documento. Biblioteca: a coordenação apaga qualquer um; o preceptor, só os que enviou. */
+export function podeApagarDocumento(args: {
+  perfil: Perfil;
+  usuarioId: string;
+  donoId: string;
+  contexto: ContextoDocumento;
+  papelNoProjeto: PapelNoProjeto | null;
+}): boolean {
+  const { perfil, usuarioId, donoId, contexto, papelNoProjeto } = args;
+  if (perfil === "COORDINATOR") return true;
+  if (contexto.area === "PROJECT") return papelNoProjeto !== null;
+  return perfil === "PRECEPTOR" && donoId === usuarioId;
+}
+
+/** Quem pode substituir o arquivo ou editar os dados de um documento. */
+export function podeEditarDocumento(args: {
+  perfil: Perfil;
+  contexto: ContextoDocumento;
+  papelNoProjeto: PapelNoProjeto | null;
+}): boolean {
+  const { perfil, contexto, papelNoProjeto } = args;
+  if (perfil === "COORDINATOR") return true;
+  return contexto.area === "PROJECT" && papelNoProjeto !== null;
+}
+
+/** Quem pode enviar um documento novo para o contexto. */
+export function podeEnviarDocumento(args: {
+  perfil: Perfil;
+  contexto: ContextoDocumento;
+  papelNoProjeto: PapelNoProjeto | null;
+}): boolean {
+  const { perfil, contexto, papelNoProjeto } = args;
+  if (perfil === "COORDINATOR") return true;
+  if (contexto.area === "PROJECT") return papelNoProjeto !== null;
+  return perfil === "PRECEPTOR";
+}
+
+// ---------------------------------------------------------------------------
+// Pastas
+// ---------------------------------------------------------------------------
+
+export const NIVEL_MAXIMO_PASTAS = 4;
+
+export function nomeDePastaValido(nome: string): boolean {
+  const n = nome.trim();
+  return n.length >= 1 && n.length <= 80 && !/[\\/\u0000-\u001f]/.test(n);
+}

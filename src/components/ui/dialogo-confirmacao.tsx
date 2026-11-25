@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 /**
  * Janela de confirmação acessível (elemento <dialog> nativo: foco preso, Esc fecha).
@@ -28,6 +28,7 @@ export function DialogoConfirmacao({
   aoCancelar: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
 
   useEffect(() => {
     const dialogo = ref.current;
@@ -40,14 +41,14 @@ export function DialogoConfirmacao({
     <dialog
       ref={ref}
       onClose={aoCancelar}
-      aria-labelledby="dialogo-titulo"
-      aria-describedby="dialogo-mensagem"
+      aria-labelledby={`${id}-titulo`}
+      aria-describedby={`${id}-mensagem`}
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-6 text-ink shadow-lg backdrop:bg-navy/40"
     >
-      <h2 id="dialogo-titulo" className="text-lg font-semibold text-navy">
+      <h2 id={`${id}-titulo`} className="text-lg font-semibold text-navy">
         {titulo}
       </h2>
-      <p id="dialogo-mensagem" className="mt-2 text-sm text-ink-secondary">
+      <p id={`${id}-mensagem`} className="mt-2 text-sm text-ink-secondary">
         {mensagem}
       </p>
       {erro && (

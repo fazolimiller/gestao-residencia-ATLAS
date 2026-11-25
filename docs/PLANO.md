@@ -32,8 +32,8 @@ Cada usuário entra com o seu login e vê só o que o perfil permite.
 | Perfil | O que faz |
 |---|---|
 | **Coordenador** | Tudo: usuários, configurações, auditoria, monta e publica escalas, aprova folgas, publica avisos, vê relatórios e resultados agregados. Tem função de admin |
-| **Preceptor** | Vê escalas, lê avisos, responde pesquisas; nas fases futuras avalia residentes e orienta trabalhos. |
-| **Residente** | Vê a própria escala e a geral, pede folga, lê avisos; nas fases futuras envia trabalhos e responde avaliações. |
+| **Preceptor** | Vê escalas, lê avisos, responde pesquisas; no Científico orienta e edita os trabalhos em que participa e envia arquivos à Biblioteca (incluindo a pasta Modelos); na fase futura avalia residentes. |
+| **Residente** | Vê a própria escala e a geral, pede folga, lê avisos; no Científico cria trabalhos, edita aqueles em que participa e vê e baixa todos os outros; na fase futura responde avaliações. |
 
 Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 
@@ -60,11 +60,30 @@ Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 - Notificações dentro do sistema (sino). E-mail e WhatsApp estão fora do plano por enquanto.
 
 ### 3.4 Científico (Passo 2)
-Aba "Científico" no menu lateral (hoje aparece como "Em breve"; substitui o antigo "Pesquisa").
-- **Banco de dados de trabalhos científicos:** título, tipo (TCC, artigo, resumo de congresso, etc.), situação (ativo, concluído, arquivado), residentes responsáveis e orientador.
-- **Linha do tempo por projeto:** etapas (ideia, protocolo, comitê de ética, coleta, redação, submissão), prazos, situação de cada etapa e **pendências**.
-- **Documentos e modelos:** repositório por projeto, com versões; biblioteca de modelos e listas de verificação por etapa (**[decidir]** onde hospedar os documentos).
-- **Relatórios da COREME:** trabalhos ativos, produção científica, pendências por residente e por orientador, com exportação em PDF.
+Aba "Científico" no menu lateral (hoje aparece como "Em breve"; substitui o antigo "Pesquisa"), com três subitens: **Trabalhos**, **Biblioteca** (que inclui a pasta fixa **Modelos**) e **Relatórios** (só coordenação). **Implementado** (Passo 2). Esquema do banco em `prisma/schema.prisma` (modelos `Project`, `ProjectMember`, `ProjectStep`, `EthicsReview`, `ProjectProduction`, `ProjectUpdate`, `Folder` e `Document`) e regras de integridade na migração `cientifico`.
+
+**Trabalhos (gerenciador de projetos científicos).** Cada projeto tem:
+- Título, descrição e **tipo de estudo**: Relato de caso, Série de casos, Observacional retrospectivo, Observacional prospectivo, Ensaio clínico, Metanálise ou Outro (com descrição). Não há campo de "finalidade" (TCC, publicação etc.).
+- **Programa de residência:** Anestesiologia, fixo por enquanto (guardado no banco para permitir outros programas no futuro).
+- **Participantes:** um **responsável** (residente), um **orientador** (preceptor ou coordenador da instituição) e **colaboradores** (residentes ou preceptores).
+- Data de início e **prazo previsto**, próprios de cada projeto.
+- **Linha do tempo gráfica** com a lista completa das 11 etapas, na ordem: Planejamento, Elaboração do projeto, Submissão ao CEP, Aguardando aprovação, Coleta de dados, Análise estatística, Redação, Submetido, Em revisão, Publicado e Encerrado. Cada etapa fica *pendente*, *em andamento*, *concluída* ou *não se aplica* (quem edita pula as que não valem para aquele tipo de trabalho), com data prevista e data de conclusão opcionais. O **status** do projeto é a etapa atual; *atrasada* é calculada (data prevista vencida e etapa não concluída). Além disso, o projeto pode ficar **Suspenso** ou **Cancelado**.
+- **Comitê de ética (CEP):** bloco de campos preenchido pelo próprio residente: número do protocolo (CAAE), data de submissão, data do parecer e resultado (submetido, com pendência, aprovado, reprovado).
+- **Produções:** vários registros por projeto (apresentação em congresso ou publicação), com evento ou periódico, modalidade, data, situação, link/DOI e arquivo anexo (por exemplo, o .pdf do artigo publicado ou o .ppt apresentado).
+- **Arquivos do projeto** (upload ou link) e **histórico de atualizações**: eventos automáticos (mudança de etapa, arquivo enviado, produção registrada) e comentários.
+- **Quem vê e quem edita:** todos os usuários veem todos os projetos e baixam todos os arquivos. Editam o projeto (dados, etapas, CEP, produções, arquivos) o responsável, os colaboradores, o orientador e a coordenação. Só a coordenação exclui um projeto, com aviso de confirmação; a exclusão é definitiva (sem retenção) e apaga também os arquivos.
+- **Avisos de atraso:** prazo vencido (do projeto ou de uma etapa) marca o item como atrasado. O aviso é **calculado ao abrir o sistema** e aparece na seção "Pendências" do sino do responsável e do orientador; **só some quando a pendência é resolvida** (etapa concluída ou dispensada, data ajustada, trabalho suspenso, cancelado ou encerrado). Não há agendador: nada é gravado como notificação.
+- **Quem cria:** qualquer usuário. O residente é o responsável e escolhe o orientador e os colaboradores; o preceptor é o orientador e escolhe o residente responsável e os colaboradores; a coordenação escolhe o responsável e, se quiser, outro orientador.
+
+**Biblioteca.** Pastas e subpastas (até 4 níveis) com materiais de apoio. Preceptores e coordenação enviam arquivos ou links; todos baixam. Só a coordenação cria e organiza pastas e edita ou substitui documentos; o preceptor que enviou um arquivo pode **apagar apenas os que ele mesmo enviou**.
+
+**Modelos (pasta da Biblioteca).** Pasta fixa na raiz da Biblioteca, com as mesmas regras, cujas subpastas institucionais fixas são: Modelos de projetos científicos, TCLE, Documentos CEP/CONEP, Relatos de caso, Artigos científicos, Apresentações, Protocolos, Regulamentos, Documentos administrativos e Outros. A coordenação pode criar subpastas dentro delas.
+
+**Documentos (em projetos e na Biblioteca).** Cada documento mostra título, **responsável** (quem enviou), **data da última atualização** e tem download aberto a todos. **Não há histórico de versões:** ao substituir o arquivo, só a versão mais nova é mantida. Quem edita o projeto (ou, na Biblioteca e nos Modelos, a coordenação) pode substituir; apagar segue a mesma regra, e o preceptor apaga na Biblioteca e nos Modelos só o que ele mesmo enviou. Pode ser um **arquivo** (.pdf, .docx, .xlsx, .pptx e imagens, até cerca de 20 MB, guardado em armazenamento de objetos compatível com S3, inicialmente Cloudflare R2) ou um **link externo** (por exemplo, Google Drive) para arquivos maiores ou edição colaborativa. A tela de envio avisa para **anonimizar dados de pacientes**. Arquivos com macros (.docm, .xlsm) são recusados.
+
+**Relatórios da COREME** (coordenação): trabalhos ativos por ano e por orientador, pendências por residente e por orientador, produção do período (congressos e publicações), com exportação em PDF.
+
+**Fora do primeiro corte:** checklists por etapa, busca de texto dentro dos arquivos e edição simultânea dentro do sistema.
 
 ### 3.5 Avaliações (Passo 3)
 Aba "Avaliações" no menu lateral (hoje aparece como "Em breve"), com subseções:
@@ -138,7 +157,7 @@ Ver `brand/README.md`. Resumo: bússola em rosa dos ventos, azul-marinho #17324D
 |---|---|---|
 | **0. Fundação** | Repositório, Docker, Next.js, tokens da marca, login, perfis, seeds, CI (lint, tipos, testes). | Login por perfil funciona e as rotas respeitam permissões. |
 | **1. MVP** | Escalas (estágios e plantões, calendário, feriados, alertas), pedidos de folga, avisos, notificações internas, menu lateral e telas com a marca. | Coordenação monta e publica uma escala de um mês; residente pede folga e é avisado da decisão; avisos chegam por perfil. |
-| **2. Científico** | Aba Científico: banco de trabalhos científicos, residentes responsáveis, linha do tempo das etapas, pendências e relatórios da COREME. | Cada residente acompanha seu trabalho; coordenação vê os trabalhos ativos, as pendências e exporta o relatório. |
+| **2. Científico** | Aba Científico: Trabalhos (participantes, linha do tempo de 11 etapas, CEP, produções, arquivos e histórico), Biblioteca com a pasta Modelos (pastas, upload/link) e relatórios da COREME. Armazenamento de arquivos em S3 compatível, com link externo para arquivos grandes. | Cada residente acompanha seu trabalho; qualquer usuário encontra e baixa documentos; coordenação vê os trabalhos ativos, as pendências e exporta o relatório. |
 | **3. Avaliações** | Aba Avaliações: subseção Pesquisa (pesquisas anônimas sobre preceptores e chefes) e Desempenho (avaliação por competências e histórico de notas). | Pesquisas anônimas com resultados agregados e mínimo de respostas; preceptores avaliam ao fim do estágio e o residente vê o histórico. |
 | **4. Dashboard** | Tela Início como painel de indicadores. | Coordenação e residentes enxergam o essencial da residência em uma tela. |
 

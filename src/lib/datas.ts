@@ -33,3 +33,13 @@ export function paraDiaCalendario(texto: string): Date | null {
   const data = new Date(`${texto}T00:00:00Z`);
   return Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== texto ? null : data;
 }
+
+/** Hoje no fuso da residência, como "aaaa-mm-dd". */
+export function hojeBrasil(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: FUSO });
+}
+
+/** Hoje no fuso da residência, como data de calendário (meia-noite UTC). */
+export function hojeDia(): Date {
+  return new Date(`${hojeBrasil()}T00:00:00Z`);
+}

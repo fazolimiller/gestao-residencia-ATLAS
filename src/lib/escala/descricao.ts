@@ -6,11 +6,6 @@ export const ROTULO_TIPO_PLANTAO: Record<TipoPlantao, string> = {
 };
 
 /** Rótulo curto para as células do calendário. */
-export const ROTULO_CURTO_PLANTAO: Record<TipoPlantao, string> = {
-  DAY: "7-19h",
-  NIGHT: "19-22h",
-};
-
 export const ROTULO_ALERTA: Record<CodigoAlerta, string> = {
   PLANTAO_SOBREPOSTO: "Plantões sobrepostos",
   DIURNO_EM_DIA_UTIL: "Plantão diurno em dia útil",

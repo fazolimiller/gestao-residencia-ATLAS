@@ -3,19 +3,16 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import type { UsuarioSessao } from "@/lib/auth/sessao";
 import { avisoExpirado, rotuloPublico, type PublicoAviso } from "@/lib/avisos";
-import { formatarData, formatarDiaCalendario } from "@/lib/datas";
+import { formatarData, formatarDiaCalendario, hojeBrasil, hojeDia } from "@/lib/datas";
+import { diaIso } from "@/lib/escala/servico";
 import type { ItemAviso } from "@/components/avisos/aviso-item";
-
-export function hojeBrasil(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-}
 
 /** Filtro do banco: avisos destinados ao usuário e ainda não expirados (a coordenação vê todos). */
 export async function filtroDeAvisosVisiveis(usuario: UsuarioSessao): Promise<Prisma.AnnouncementWhereInput> {
   if (usuario.perfil === "COORDINATOR") return {};
 
   const perfil = await db.residentProfile.findUnique({ where: { userId: usuario.id }, select: { year: true } });
-  const hoje = new Date(`${hojeBrasil()}T00:00:00Z`);
+  const hoje = hojeDia();
   return {
     AND: [
       {
@@ -51,10 +48,6 @@ export async function destinatariosDoAviso(aviso: PublicoAviso, autorId: string)
   }
 }
 
-function diaIsoDe(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
-
 /** Avisos visíveis ao usuário, já prontos para a tela (a coordenação recebe também os dados de gestão). */
 export async function carregarAvisos(usuario: UsuarioSessao): Promise<ItemAviso[]> {
   const coordenacao = usuario.perfil === "COORDINATOR";
@@ -73,7 +66,7 @@ export async function carregarAvisos(usuario: UsuarioSessao): Promise<ItemAviso[
   const itens: ItemAviso[] = [];
   for (const a of avisos) {
     const publico = { audience: a.audience, targetYear: a.targetYear, targetRole: a.targetRole };
-    const expiraEm = a.expiresAt ? diaIsoDe(a.expiresAt) : null;
+    const expiraEm = a.expiresAt ? diaIso(a.expiresAt) : null;
 
     let gestao: ItemAviso["gestao"];
     if (coordenacao) {
@@ -88,7 +81,7 @@ export async function carregarAvisos(usuario: UsuarioSessao): Promise<ItemAviso[
           titulo: a.title,
           texto: a.body,
           categoria: a.category,
-          dataEvento: a.eventDate ? diaIsoDe(a.eventDate) : "",
+          dataEvento: a.eventDate ? diaIso(a.eventDate) : "",
           publico: a.audience,
           ano: a.targetYear ?? "ME1",
           perfil: a.targetRole ?? "RESIDENT",

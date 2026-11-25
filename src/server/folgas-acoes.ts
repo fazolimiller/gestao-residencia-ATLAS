@@ -5,7 +5,7 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { paraDiaCalendario } from "@/lib/datas";
+import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import { dataCurta } from "@/lib/escala/descricao";
 import { diasEntre } from "@/lib/escala/regras";
 import { diaIso, paraDate } from "@/lib/escala/servico";
@@ -18,10 +18,6 @@ export type EstadoFolga = { erro?: string; ok?: string };
 function revalidarFolgas() {
   revalidatePath("/escalas", "layout");
   revalidatePath("/");
-}
-
-function hojeBrasil(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }
 
 const dia = z.string().refine((d) => paraDiaCalendario(d) !== null, "Informe uma data válida.");
@@ -129,7 +125,6 @@ export async function pedirFolga(_: EstadoFolga, dados: FormData): Promise<Estad
 /** O residente cancela o próprio pedido enquanto ele está pendente. */
 export async function cancelarPedido(id: string): Promise<EstadoFolga> {
   const usuario = await exigirPermissao("folga.pedir");
-  z.string().min(1).parse(id);
 
   const pedido = await db.leaveRequest.findFirst({
     where: { id, residentId: usuario.id, origin: "REQUESTED" },

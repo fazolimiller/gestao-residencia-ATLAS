@@ -180,6 +180,163 @@
   }
 }
 
+/* Linha do tempo do trabalho científico: 11 etapas na horizontal em telas largas e na vertical nas estreitas. */
+@layer components {
+  .linha-tempo {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .linha-tempo > li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.25rem 1fr;
+    column-gap: 0.875rem;
+    padding-bottom: 1.125rem;
+    align-items: start;
+  }
+  .linha-tempo > li:last-child {
+    padding-bottom: 0;
+  }
+  /* Conector até a etapa anterior. */
+  .linha-tempo > li::before {
+    content: "";
+    position: absolute;
+    left: 1.0625rem;
+    top: -1.125rem;
+    width: 3px;
+    height: calc(100% - 1rem);
+    background: var(--atlas-border);
+    border-radius: 2px;
+  }
+  .linha-tempo > li:first-child::before {
+    display: none;
+  }
+  .linha-tempo > li[data-estado="DONE"]::before,
+  .linha-tempo > li[data-estado="IN_PROGRESS"]::before {
+    background: var(--atlas-navy);
+  }
+  .linha-tempo > li[data-estado="SKIPPED"]::before {
+    width: 2px;
+    background: repeating-linear-gradient(180deg, var(--atlas-text-muted) 0 4px, transparent 4px 8px);
+  }
+  .linha-tempo .etapa-botao {
+    display: contents;
+  }
+  .linha-tempo .etapa-no {
+    grid-row: 1 / span 2;
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    border: 2px solid var(--atlas-border);
+    background: var(--atlas-surface);
+    color: var(--atlas-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transition: transform 220ms var(--ease-suave), box-shadow 220ms var(--ease-suave);
+  }
+  .linha-tempo button:hover .etapa-no {
+    transform: scale(1.06);
+  }
+  .linha-tempo li[data-estado="DONE"] .etapa-no {
+    background: var(--atlas-navy);
+    border-color: var(--atlas-navy);
+    color: #fff;
+  }
+  .linha-tempo li[data-estado="IN_PROGRESS"] .etapa-no {
+    border-color: var(--atlas-petrol);
+    color: var(--atlas-petrol-text);
+    box-shadow: 0 0 0 5px rgb(72 166 166 / 0.22);
+  }
+  .linha-tempo li[data-atrasada="true"] .etapa-no {
+    border-color: var(--atlas-danger);
+    color: var(--atlas-danger);
+    box-shadow: 0 0 0 5px rgb(179 38 30 / 0.12);
+  }
+  .linha-tempo li[data-estado="SKIPPED"] .etapa-no {
+    border-style: dashed;
+    border-color: var(--atlas-text-muted);
+    background: var(--atlas-bg);
+  }
+  .linha-tempo .etapa-selecionada .etapa-no {
+    outline: 2px solid var(--atlas-turquoise);
+    outline-offset: 3px;
+  }
+  .linha-tempo .etapa-nome {
+    align-self: end;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+    color: var(--atlas-navy);
+    text-align: left;
+  }
+  .linha-tempo li[data-estado="SKIPPED"] .etapa-nome {
+    color: var(--atlas-text-muted);
+    font-weight: 500;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .linha-tempo .etapa-situacao {
+    font-size: 0.75rem;
+    color: var(--atlas-text-muted);
+    text-align: left;
+  }
+  .linha-tempo li[data-estado="IN_PROGRESS"] .etapa-situacao {
+    color: var(--atlas-petrol-text);
+    font-weight: 600;
+  }
+  .linha-tempo li[data-atrasada="true"] .etapa-situacao {
+    color: var(--atlas-danger);
+    font-weight: 600;
+  }
+
+  @media (min-width: 1100px) {
+    .linha-tempo {
+      grid-template-columns: repeat(11, minmax(0, 1fr));
+    }
+    .linha-tempo > li {
+      display: block;
+      padding: 0 0.1875rem;
+      text-align: center;
+    }
+    .linha-tempo .etapa-botao {
+      display: block;
+      width: 100%;
+      text-align: center;
+    }
+    .linha-tempo > li::before {
+      top: 1.0625rem;
+      left: -50%;
+      width: 100%;
+      height: 3px;
+    }
+    .linha-tempo > li[data-estado="SKIPPED"]::before {
+      width: 100%;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, var(--atlas-text-muted) 0 4px, transparent 4px 8px);
+    }
+    .linha-tempo .etapa-no {
+      margin: 0 auto 0.5rem;
+    }
+    .linha-tempo .etapa-nome,
+    .linha-tempo .etapa-situacao {
+      display: block;
+      text-align: center;
+      font-size: 0.75rem;
+    }
+    .linha-tempo .etapa-situacao {
+      font-size: 0.6875rem;
+      margin-top: 0.1875rem;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

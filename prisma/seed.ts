@@ -14,6 +14,7 @@ import { PrismaClient, type ResidentYear, type Role } from "../src/generated/pri
 import { TERMO_VERSAO } from "../src/lib/termo";
 import { feriadosNacionais } from "../src/lib/escala/feriados";
 import { folgasPlanejadas } from "../src/lib/escala/regras";
+import { ETAPAS } from "../src/lib/cientifico/regras";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("O seed de desenvolvimento não pode rodar em produção.");
@@ -231,6 +232,164 @@ async function semearAvisos() {
   });
 }
 
+
+/** Trabalhos científicos, produções e documentos de demonstração (fictícios). Só roda se ainda não houver projetos. */
+async function semearCientifico() {
+  if ((await db.project.count()) > 0) return;
+
+  const por = async (email: string) => (await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
+  const [coord, prec1, prec2, prec3, me1a, me1b, me2a, me3a] = await Promise.all([
+    por("coordenacao@atlas.test"),
+    por("preceptor1@atlas.test"),
+    por("preceptor2@atlas.test"),
+    por("preceptor3@atlas.test"),
+    por("me1.1@atlas.test"),
+    por("me1.2@atlas.test"),
+    por("me2.1@atlas.test"),
+    por("me3.1@atlas.test"),
+  ]);
+
+  const hoje = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) + "T00:00:00Z");
+  const emDias = (n: number) => new Date(hoje.getTime() + n * 86_400_000);
+
+  type Passo = [state: "PENDING" | "IN_PROGRESS" | "DONE" | "SKIPPED", planned?: Date, done?: Date];
+  const passos = (lista: Passo[]) =>
+    ETAPAS.map((stage, i) => ({
+      stage,
+      state: lista[i]?.[0] ?? "PENDING",
+      plannedDate: lista[i]?.[1] ?? null,
+      doneDate: lista[i]?.[2] ?? null,
+    }));
+
+  // 1. Relato de caso aguardando o CEP, com a etapa atual atrasada.
+  await db.project.create({
+    data: {
+      title: "Bloqueio do plano eretor da espinha e dor crônica pós-toracotomia",
+      description: "Relato de um paciente fictício com dor neuropática persistente após toracotomia, tratado com bloqueio guiado por ultrassom.",
+      studyType: "CASE_REPORT",
+      startDate: emDias(-240),
+      dueDate: emDias(120),
+      currentStage: "AWAITING_APPROVAL",
+      createdById: me2a,
+      members: {
+        create: [
+          { userId: me2a, role: "LEAD" },
+          { userId: prec1, role: "ADVISOR" },
+          { userId: me1a, role: "COLLABORATOR" },
+        ],
+      },
+      steps: {
+        create: passos([
+          ["DONE", undefined, emDias(-220)],
+          ["DONE", undefined, emDias(-180)],
+          ["DONE", undefined, emDias(-170)],
+          ["IN_PROGRESS", emDias(-10)],
+          ["SKIPPED"],
+          ["SKIPPED"],
+          ["PENDING", emDias(60)],
+        ]),
+      },
+      ethics: { create: { protocolNumber: "00000000.0.0000.0000", submittedAt: emDias(-170), result: "SUBMITTED" } },
+      updates: {
+        create: [
+          { kind: "EVENT", authorId: me2a, message: "Trabalho criado." },
+          { kind: "COMMENT", authorId: prec1, message: "Falta detalhar o critério de inclusão do caso." },
+        ],
+      },
+      productions: {
+        create: {
+          kind: "CONGRESS",
+          title: "Bloqueio do plano eretor da espinha em dor pós-toracotomia",
+          venue: "Congresso Brasileiro de Anestesiologia (exemplo)",
+          modality: "Pôster",
+          status: "SUBMITTED",
+          date: emDias(90),
+          createdById: me2a,
+        },
+      },
+      documents: {
+        create: [
+          { title: "Rascunho do artigo (documento compartilhado)", storage: "LINK", url: "https://docs.example.test/rascunho-artigo", ownerId: me1a },
+        ],
+      },
+    },
+    select: { id: true },
+  });
+
+  // 2. Observacional retrospectivo atrasado (prazo e etapa vencidos).
+  await db.project.create({
+    data: {
+      title: "Incidência de náuseas e vômitos no pós-operatório de colecistectomia",
+      studyType: "RETROSPECTIVE_OBSERVATIONAL",
+      startDate: emDias(-400),
+      dueDate: emDias(-20),
+      currentStage: "STATISTICAL_ANALYSIS",
+      createdById: prec2,
+      members: { create: [{ userId: me3a, role: "LEAD" }, { userId: prec2, role: "ADVISOR" }] },
+      steps: {
+        create: passos([
+          ["DONE", undefined, emDias(-380)],
+          ["DONE", undefined, emDias(-340)],
+          ["DONE", undefined, emDias(-330)],
+          ["DONE", undefined, emDias(-280)],
+          ["DONE", undefined, emDias(-120)],
+          ["IN_PROGRESS", emDias(-30)],
+        ]),
+      },
+      ethics: { create: { protocolNumber: "00000000.0.0000.0001", submittedAt: emDias(-330), opinionAt: emDias(-290), result: "APPROVED" } },
+      updates: { create: { kind: "EVENT", authorId: prec2, message: "Trabalho criado." } },
+    },
+  });
+
+  // 3. Metanálise já publicada.
+  await db.project.create({
+    data: {
+      title: "Revisão sistemática sobre sugamadex e bloqueio neuromuscular residual",
+      studyType: "META_ANALYSIS",
+      startDate: emDias(-500),
+      dueDate: emDias(-60),
+      currentStage: "CLOSED",
+      createdById: coord,
+      members: { create: [{ userId: me1b, role: "LEAD" }, { userId: prec3, role: "ADVISOR" }] },
+      steps: {
+        create: passos([
+          ["DONE", undefined, emDias(-480)],
+          ["DONE", undefined, emDias(-440)],
+          ["SKIPPED"],
+          ["SKIPPED"],
+          ["SKIPPED"],
+          ["DONE", undefined, emDias(-300)],
+          ["DONE", undefined, emDias(-200)],
+          ["DONE", undefined, emDias(-150)],
+          ["DONE", undefined, emDias(-100)],
+          ["DONE", undefined, emDias(-60)],
+          ["DONE", undefined, emDias(-50)],
+        ]),
+      },
+      updates: { create: { kind: "EVENT", authorId: coord, message: "Trabalho criado." } },
+      productions: {
+        create: {
+          kind: "PUBLICATION",
+          title: "Sugamadex e bloqueio neuromuscular residual: revisão sistemática",
+          venue: "Revista Brasileira de Anestesiologia (exemplo)",
+          status: "PUBLISHED",
+          date: emDias(-60),
+          url: "https://doi.org/10.0000/exemplo",
+          createdById: me1b,
+        },
+      },
+    },
+  });
+
+  // Biblioteca e Modelos (as pastas padrão vêm da migração): documentos de exemplo em forma de link.
+  await db.document.createMany({
+    data: [
+      { title: "Guia de escrita de relato de caso (exemplo)", storage: "LINK", url: "https://docs.example.test/guia-relato-de-caso", ownerId: prec1, folderId: "pasta-biblioteca-geral" },
+      { title: "Modelo de TCLE (exemplo)", storage: "LINK", url: "https://docs.example.test/modelo-tcle", ownerId: coord, folderId: "pasta-modelos-02" },
+    ],
+  });
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -289,6 +448,7 @@ async function main() {
   await semearEscalas();
   await semearPedidos();
   await semearAvisos();
+  await semearCientifico();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).

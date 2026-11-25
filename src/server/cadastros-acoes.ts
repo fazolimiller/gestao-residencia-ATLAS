@@ -63,7 +63,6 @@ export async function atualizarServico(
   dados: FormData,
 ): Promise<EstadoCadastro> {
   const ator = await exigirPermissao("cadastros.gerenciar");
-  z.string().min(1).parse(id);
   const lido = lerServico(dados);
   if (!lido.success) return { erro: lido.error.issues[0].message };
   const v = lido.data;
@@ -95,7 +94,6 @@ export async function atualizarServico(
 
 export async function alternarServicoAtivo(id: string): Promise<EstadoCadastro> {
   const ator = await exigirPermissao("cadastros.gerenciar");
-  z.string().min(1).parse(id);
   const atual = await db.site.findUnique({ where: { id }, select: { active: true } });
   if (!atual) return { erro: "Serviço não encontrado." };
 
@@ -116,7 +114,6 @@ export async function alternarServicoAtivo(id: string): Promise<EstadoCadastro> 
  */
 export async function excluirServico(id: string): Promise<EstadoCadastro> {
   const ator = await exigirPermissao("cadastros.gerenciar");
-  z.string().min(1).parse(id);
 
   const servico = await db.site.findUnique({ where: { id }, select: { id: true } });
   if (!servico) return { erro: "Serviço não encontrado." };
@@ -166,7 +163,6 @@ export async function criarFeriado(_: EstadoCadastro, dados: FormData): Promise<
 
 export async function excluirFeriado(id: string): Promise<EstadoCadastro> {
   const ator = await exigirPermissao("cadastros.gerenciar");
-  z.string().min(1).parse(id);
   const existente = await db.holiday.findUnique({ where: { id }, select: { date: true } });
   if (!existente) return { erro: "Feriado não encontrado." };
 

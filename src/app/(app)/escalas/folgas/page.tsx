@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
-import { formatarDiaCalendario } from "@/lib/datas";
+import { formatarDiaCalendario, hojeDia } from "@/lib/datas";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { ROTULO_TIPO_PLANTAO, dataCurta } from "@/lib/escala/descricao";
-import { diaIso, paraDate } from "@/lib/escala/servico";
+import { diaIso } from "@/lib/escala/servico";
 import { ROTULO_STATUS } from "@/lib/folgas";
 import { cancelarPedido } from "@/server/folgas-acoes";
 import { FormularioPedido } from "./formulario-pedido";
@@ -37,7 +37,7 @@ function Selo({ status }: { status: keyof typeof ROTULO_STATUS }) {
 
 export default async function Folgas() {
   const usuario = await exigirUsuario();
-  const hoje = paraDate(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+  const hoje = hojeDia();
 
   if (podeFazer(usuario.perfil, "folga.decidir")) return <VisaoCoordenacao hoje={hoje} />;
   if (podeFazer(usuario.perfil, "folga.pedir")) return <VisaoResidente usuarioId={usuario.id} hoje={hoje} />;

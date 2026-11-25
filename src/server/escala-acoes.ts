@@ -24,7 +24,6 @@ function revalidarEscalas() {
 }
 
 const dia = z.string().refine((d) => paraDiaCalendario(d) !== null, "Informe uma data válida.");
-const idTexto = z.string().min(1);
 
 // ---------------------------------------------------------------------------
 // Estágios e férias (rodízio)
@@ -119,7 +118,6 @@ export async function salvarPeriodo(dados: DadosPeriodo): Promise<EstadoEscala> 
 
 export async function excluirPeriodo(id: string): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(id);
   try {
     await db.rotation.delete({ where: { id } });
   } catch {
@@ -368,7 +366,6 @@ export async function adicionarFolga(data: string, residenteId: string): Promise
  */
 export async function removerFolga(id: string): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(id);
   const folga = await db.leaveRequest.findUnique({
     where: { id },
     select: { id: true, origin: true, status: true, residentId: true, startDate: true, endDate: true },
@@ -395,7 +392,6 @@ export async function removerFolga(id: string): Promise<EstadoEscala> {
 /** Remove um residente de um plantão; se o plantão ficar vazio, ele some. Folgas planejadas saem junto. */
 export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(id);
   const atribuicao = await db.shiftAssignment.findUnique({ where: { id }, select: { shiftId: true } });
   if (!atribuicao) return { erro: "Atribuição não encontrada." };
 
@@ -410,7 +406,6 @@ export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
 
 export async function removerDiaria(id: string): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
-  idTexto.parse(id);
   try {
     await db.dailyAssignment.delete({ where: { id } });
   } catch {
