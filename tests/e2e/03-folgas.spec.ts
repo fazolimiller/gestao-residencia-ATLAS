@@ -14,6 +14,10 @@ test("o residente pede folga, a coordenação aprova e o residente é avisado", 
   // 1) Residente faz o pedido.
   await entrarComoResidente(residente, "me1.1@atlas.test");
   await irPara(residente, "/escalas/folgas");
+  // O botão do calendário existe e a data escolhida nele aparece em dd/mm/aaaa.
+  await expect(residente.getByRole("button", { name: "Abrir calendário" }).first()).toBeVisible();
+  await residente.locator('input[type="date"]').first().fill("2030-12-05");
+  await expect(residente.getByLabel("Início")).toHaveValue("05/12/2030");
   await residente.getByLabel("Início").fill(formatoBr(dataPedida));
   await residente.getByLabel("Justificativa (opcional)").fill("Consulta médica de rotina.");
   await residente.getByRole("button", { name: "Enviar pedido" }).click();
