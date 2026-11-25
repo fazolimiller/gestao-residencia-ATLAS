@@ -14,14 +14,14 @@ test("o residente pede folga, a coordenação aprova e o residente é avisado", 
   // 1) Residente faz o pedido.
   await entrarComoResidente(residente, "me1.1@atlas.test");
   await irPara(residente, "/escalas/folgas");
-  await residente.getByLabel("Início").fill(dataPedida);
+  await residente.getByLabel("Início").fill(formatoBr(dataPedida));
   await residente.getByLabel("Justificativa (opcional)").fill("Consulta médica de rotina.");
   await residente.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(residente.getByRole("status").filter({ hasText: "Pedido enviado" })).toBeVisible();
   await expect(residente.getByText("Pendente").first()).toBeVisible();
 
   // Pedido no passado é recusado, sem perder o que foi digitado.
-  await residente.getByLabel("Início").fill("2020-01-10");
+  await residente.getByLabel("Início").fill("10/01/2020");
   await residente.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(residente.getByRole("alert").filter({ hasText: "hoje ou em uma data futura" })).toBeVisible();
 

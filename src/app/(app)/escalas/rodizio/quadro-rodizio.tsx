@@ -6,6 +6,7 @@ import { DialogoConfirmacao } from "@/components/ui/dialogo-confirmacao";
 import { excluirPeriodo, salvarPeriodo } from "@/server/escala-acoes";
 import { dataCurta } from "@/lib/escala/descricao";
 import { fimPadrao, proximaDataLivre } from "@/lib/escala/regras";
+import { CampoData } from "@/components/ui/campo-data";
 
 export type ResidenteQuadro = { id: string; nome: string; ano: "ME1" | "ME2" | "ME3" };
 export type ServicoQuadro = { id: string; nome: string; tipo: "INTERNAL" | "EXTERNAL" };
@@ -348,15 +349,14 @@ export function QuadroRodizio({
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="rodizio-inicio" className="block text-sm font-medium text-navy">Início</label>
-                <input
+                <CampoData
                   id="rodizio-inicio"
-                  type="date"
                   value={edicao.inicio}
-                  onChange={(e) =>
+                  onChange={(iso) =>
                     setEdicao({
                       ...edicao,
-                      inicio: e.target.value,
-                      fim: edicao.fimManual || !e.target.value ? edicao.fim : fimPadrao(e.target.value),
+                      inicio: iso,
+                      fim: edicao.fimManual || !iso ? edicao.fim : fimPadrao(iso),
                     })
                   }
                   className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
@@ -364,11 +364,10 @@ export function QuadroRodizio({
               </div>
               <div>
                 <label htmlFor="rodizio-fim" className="block text-sm font-medium text-navy">Término</label>
-                <input
+                <CampoData
                   id="rodizio-fim"
-                  type="date"
                   value={edicao.fim}
-                  onChange={(e) => setEdicao({ ...edicao, fim: e.target.value, fimManual: true })}
+                  onChange={(iso) => setEdicao({ ...edicao, fim: iso, fimManual: true })}
                   className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
                 />
               </div>

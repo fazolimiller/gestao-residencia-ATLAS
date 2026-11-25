@@ -2,6 +2,7 @@
 
 import { useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { CampoData } from "./campo-data";
 
 const CLASSE_CAMPO =
   "mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted";
@@ -16,7 +17,19 @@ export function Campo({
       <label htmlFor={id} className="block text-sm font-medium text-navy">
         {rotulo}
       </label>
-      <input id={id} name={id} className={CLASSE_CAMPO} {...props} />
+      {props.type === "date" ? (
+        // Datas sempre em dd/mm/aaaa (o campo nativo segue o idioma do navegador).
+        <CampoData
+          id={id}
+          name={props.name ?? id}
+          defaultValue={typeof props.defaultValue === "string" ? props.defaultValue : undefined}
+          required={props.required}
+          disabled={props.disabled}
+          className={CLASSE_CAMPO}
+        />
+      ) : (
+        <input id={id} name={id} className={CLASSE_CAMPO} {...props} />
+      )}
     </div>
   );
 }

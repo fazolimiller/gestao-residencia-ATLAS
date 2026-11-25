@@ -43,3 +43,25 @@ export function hojeBrasil(): string {
 export function hojeDia(): Date {
   return new Date(`${hojeBrasil()}T00:00:00Z`);
 }
+
+/** "aaaa-mm-dd" para "dd/mm/aaaa" (vazio se não for uma data). */
+export function isoParaBr(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+/** "dd/mm/aaaa" para "aaaa-mm-dd"; devolve null se o texto não for uma data que existe. */
+export function brParaIso(texto: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  return paraDiaCalendario(iso) ? iso : null;
+}
+
+/** Máscara de digitação: mantém só números e coloca as barras (dd/mm/aaaa). */
+export function mascararDataBr(digitado: string): string {
+  const n = digitado.replace(/\D/g, "").slice(0, 8);
+  if (n.length <= 2) return n;
+  if (n.length <= 4) return `${n.slice(0, 2)}/${n.slice(2)}`;
+  return `${n.slice(0, 2)}/${n.slice(2, 4)}/${n.slice(4)}`;
+}

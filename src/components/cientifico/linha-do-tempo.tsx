@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { AlertTriangle, Check, Minus } from "lucide-react";
+import { CampoData } from "@/components/ui/campo-data";
 import { definirDataDaEtapa, mudarEtapa } from "@/server/cientifico-acoes";
 import { ROTULO_ESTADO, ROTULO_ETAPA, type Etapa, type EstadoEtapa } from "@/lib/cientifico/regras";
 
@@ -129,13 +130,12 @@ export function LinhaDoTempo({ projetoId, passos, podeEditar }: { projetoId: str
             <div className="flex flex-wrap items-end gap-2">
               <div>
                 <label htmlFor="data-etapa" className="block text-xs font-medium text-navy">Data prevista da etapa</label>
-                <input
+                <CampoData
                   id="data-etapa"
                   key={`${passo.etapa}-${passo.previstaIso ?? ""}`}
-                  type="date"
                   defaultValue={passo.previstaIso ?? ""}
-                  onBlur={(e) => {
-                    if (e.target.value !== (passo.previstaIso ?? "")) salvarData(e.target.value);
+                  onBlur={(iso) => {
+                    if (iso !== (passo.previstaIso ?? "")) salvarData(iso);
                   }}
                   disabled={pendente}
                   className="mt-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink"
