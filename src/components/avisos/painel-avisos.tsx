@@ -1,15 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Bell, BellRing, Plus, X } from "lucide-react";
 import { AvisoItem, type ItemAviso } from "./aviso-item";
 import { FormularioAviso } from "./formulario-aviso";
 
 /**
  * Painel de avisos da tela Início: uma área flutuante (elevada, fixa ao rolar no computador) com o sino
  * e a lista de avisos. A coordenação publica por aqui; os demais só leem.
+ * No topo ficam os prazos vencidos dos trabalhos científicos da pessoa (somem quando resolvidos).
  */
-export function PainelAvisos({ itens, coordenacao }: { itens: ItemAviso[]; coordenacao: boolean }) {
+export function PainelAvisos({
+  itens,
+  coordenacao,
+  prazos = [],
+}: {
+  itens: ItemAviso[];
+  coordenacao: boolean;
+  prazos?: { chave: string; mensagem: string; link: string }[];
+}) {
   const naoLidos = itens.filter((i) => !i.lido).length;
   const [novoAberto, setNovoAberto] = useState(false);
   const janela = useRef<HTMLDialogElement>(null);
@@ -45,11 +55,18 @@ export function PainelAvisos({ itens, coordenacao }: { itens: ItemAviso[]; coord
               Avisos
             </h2>
             <p className="text-xs text-white/90" role="status">
-              {coordenacao
-                ? `${itens.length} publicado${itens.length === 1 ? "" : "s"}`
-                : naoLidos > 0
-                  ? `${naoLidos} para ler`
-                  : "Tudo em dia"}
+              {[
+                coordenacao
+                  ? `${itens.length} publicado${itens.length === 1 ? "" : "s"}`
+                  : naoLidos > 0
+                    ? `${naoLidos} para ler`
+                    : prazos.length === 0
+                      ? "Tudo em dia"
+                      : "",
+                prazos.length > 0 ? `${prazos.length} prazo${prazos.length === 1 ? "" : "s"} vencido${prazos.length === 1 ? "" : "s"}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           </div>
           {coordenacao && (
@@ -66,7 +83,25 @@ export function PainelAvisos({ itens, coordenacao }: { itens: ItemAviso[]; coord
       </header>
 
       <div className="max-h-[min(68vh,38rem)] overflow-y-auto p-3">
-        {itens.length === 0 ? (
+        {prazos.length > 0 && (
+          <section aria-labelledby="prazos-titulo" className="mb-3 rounded-2xl border border-danger/25 bg-danger/5">
+            <h3 id="prazos-titulo" className="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-danger">
+              Prazos vencidos ({prazos.length})
+            </h3>
+            <ul className="divide-y divide-danger/10">
+              {prazos.map((p) => (
+                <li key={p.chave}>
+                  <Link href={p.link} className="flex items-start gap-2 px-4 py-3 text-sm text-ink hover:bg-danger/5">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+                    <span>{p.mensagem}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="px-4 pb-3 text-xs text-ink-muted">Some daqui quando o prazo for resolvido no trabalho.</p>
+          </section>
+        )}
+        {itens.length === 0 && prazos.length > 0 ? null : itens.length === 0 ? (
           <div className="flex flex-col items-center px-4 py-10 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-bg text-ink-muted">
               <Bell size={22} strokeWidth={1.5} aria-hidden="true" />

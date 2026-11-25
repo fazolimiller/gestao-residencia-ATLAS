@@ -32,7 +32,7 @@ function Mensagens({ estado }: { estado: EstadoCientifico }) {
   );
 }
 
-function CamposDoProjeto({ v, comSituacao }: { v: ValoresProjeto; comSituacao: boolean }) {
+function CamposDoProjeto({ v, comSituacao, comPrazo }: { v: ValoresProjeto; comSituacao: boolean; comPrazo: boolean }) {
   const [tipo, setTipo] = useState(v.tipo);
   return (
     <>
@@ -52,7 +52,16 @@ function CamposDoProjeto({ v, comSituacao }: { v: ValoresProjeto; comSituacao: b
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Campo rotulo="Data de início" id="inicio" type="date" defaultValue={v.inicio} required />
-        <Campo rotulo="Prazo previsto (opcional)" id="prazo" type="date" defaultValue={v.prazo} />
+        {comPrazo ? (
+          <Campo rotulo="Prazo previsto (opcional)" id="prazo" type="date" defaultValue={v.prazo} />
+        ) : (
+          <div>
+            <span className="block text-sm font-medium text-navy">Prazo previsto</span>
+            <p className="mt-1.5 rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink-secondary">
+              {v.prazo ? v.prazo.split("-").reverse().join("/") : "Definido pela coordenação ou pelo orientador"}
+            </p>
+          </div>
+        )}
         <div>
           <span className="block text-sm font-medium text-navy">Programa de residência</span>
           <p className="mt-1.5 rounded-xl border border-line bg-bg px-3.5 py-2.5 text-sm text-ink-secondary">Anestesiologia</p>
@@ -87,6 +96,7 @@ export function FormularioNovoProjeto({
       <CamposDoProjeto
         v={{ titulo: "", descricao: "", tipo: "CASE_REPORT", tipoOutro: "", inicio: hoje, prazo: "", situacao: "ACTIVE" }}
         comSituacao={false}
+        comPrazo={perfil !== "RESIDENT"}
       />
       <div className="rounded-2xl border border-line bg-bg/60 p-4">
         <h3 className="mb-3 text-sm font-semibold text-navy">Equipe</h3>
@@ -115,11 +125,19 @@ export function FormularioNovoProjeto({
   );
 }
 
-export function FormularioEditarProjeto({ projetoId, valores }: { projetoId: string; valores: ValoresProjeto }) {
+export function FormularioEditarProjeto({
+  projetoId,
+  valores,
+  podeDefinirPrazo,
+}: {
+  projetoId: string;
+  valores: ValoresProjeto;
+  podeDefinirPrazo: boolean;
+}) {
   const [estado, aoEnviar, pendente] = useFormulario(atualizarProjeto.bind(null, projetoId));
   return (
     <form onSubmit={aoEnviar} className="flex flex-col gap-4">
-      <CamposDoProjeto v={valores} comSituacao />
+      <CamposDoProjeto v={valores} comSituacao comPrazo={podeDefinirPrazo} />
       <Mensagens estado={estado} />
       <BotaoPrimario pendente={pendente}>{pendente ? "Salvando..." : "Salvar alterações"}</BotaoPrimario>
     </form>

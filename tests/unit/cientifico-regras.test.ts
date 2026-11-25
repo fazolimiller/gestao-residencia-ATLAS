@@ -8,6 +8,7 @@ import {
   nomeDePastaValido,
   pendenciasDoUsuario,
   podeApagarDocumento,
+  podeDefinirPrazos,
   podeEditarDocumento,
   podeEditarProjeto,
   podeGerenciarEquipe,
@@ -107,11 +108,15 @@ describe("atrasos", () => {
     ],
   };
 
-  it("avisa o responsável e o orientador, não o colaborador", () => {
-    expect(pendenciasDoUsuario("res", [projeto], hoje).map((p) => p.tipo)).toEqual(["ETAPA", "PROJETO"]);
-    expect(pendenciasDoUsuario("ori", [projeto], hoje)).toHaveLength(2);
-    expect(pendenciasDoUsuario("col", [projeto], hoje)).toEqual([]);
-    expect(pendenciasDoUsuario("outro", [projeto], hoje)).toEqual([]);
+  const residente = (id: string) => ({ id, perfil: "RESIDENT" as const });
+
+  it("avisa todos os participantes e a coordenação; quem não participa não vê", () => {
+    expect(pendenciasDoUsuario(residente("res"), [projeto], hoje).map((p) => p.tipo)).toEqual(["ETAPA", "PROJETO"]);
+    expect(pendenciasDoUsuario({ id: "ori", perfil: "PRECEPTOR" }, [projeto], hoje)).toHaveLength(2);
+    expect(pendenciasDoUsuario(residente("col"), [projeto], hoje)).toHaveLength(2);
+    expect(pendenciasDoUsuario({ id: "coord", perfil: "COORDINATOR" }, [projeto], hoje)).toHaveLength(2);
+    expect(pendenciasDoUsuario(residente("outro"), [projeto], hoje)).toEqual([]);
+    expect(pendenciasDoUsuario({ id: "outro", perfil: "PRECEPTOR" }, [projeto], hoje)).toEqual([]);
   });
 
   it("a pendência some quando é resolvida", () => {
@@ -120,12 +125,12 @@ describe("atrasos", () => {
       steps: [projeto.steps[0], { ...projeto.steps[1], state: "DONE" as const }],
       dueDate: dia("2027-01-01"),
     };
-    expect(pendenciasDoUsuario("res", [resolvido], hoje)).toEqual([]);
+    expect(pendenciasDoUsuario(residente("res"), [resolvido], hoje)).toEqual([]);
   });
 
   it("projeto suspenso ou cancelado não gera pendência", () => {
-    expect(pendenciasDoUsuario("res", [{ ...projeto, situation: "SUSPENDED" }], hoje)).toEqual([]);
-    expect(pendenciasDoUsuario("res", [{ ...projeto, situation: "CANCELLED" }], hoje)).toEqual([]);
+    expect(pendenciasDoUsuario(residente("res"), [{ ...projeto, situation: "SUSPENDED" }], hoje)).toEqual([]);
+    expect(pendenciasDoUsuario(residente("res"), [{ ...projeto, situation: "CANCELLED" }], hoje)).toEqual([]);
   });
 });
 
@@ -183,6 +188,16 @@ describe("equipe do projeto", () => {
   it("colaborador desconhecido: erro", () => {
     const r = resolverEquipe({ criador: pessoas.get("c1")!, responsavelId: "r1", colaboradorIds: ["x"] }, pessoas);
     expect(r.ok).toBe(false);
+  });
+
+  it("prazos: só a coordenação e o orientador definem", () => {
+    expect(podeDefinirPrazos("COORDINATOR", null)).toBe(true);
+    expect(podeDefinirPrazos("PRECEPTOR", "ADVISOR")).toBe(true);
+    expect(podeDefinirPrazos("COORDINATOR", "ADVISOR")).toBe(true);
+    expect(podeDefinirPrazos("RESIDENT", "LEAD")).toBe(false);
+    expect(podeDefinirPrazos("RESIDENT", "COLLABORATOR")).toBe(false);
+    expect(podeDefinirPrazos("PRECEPTOR", "COLLABORATOR")).toBe(false);
+    expect(podeDefinirPrazos("PRECEPTOR", null)).toBe(false);
   });
 
   it("só a coordenação gerencia a equipe depois de criado o trabalho", () => {

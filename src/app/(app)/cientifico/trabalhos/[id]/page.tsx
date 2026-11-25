@@ -23,6 +23,7 @@ import {
   ROTULO_TIPO_ESTUDO,
   etapaAtrasada,
   podeEditarProjeto,
+  podeDefinirPrazos,
   podeGerenciarEquipe,
   projetoAtrasado,
   type TipoEstudo,
@@ -71,6 +72,7 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
   const papel = projeto.members.find((m) => m.userId === usuario.id)?.role ?? null;
   const podeEditar = podeEditarProjeto(usuario.perfil, papel);
   const podeEquipe = podeGerenciarEquipe(usuario.perfil);
+  const podePrazos = podeDefinirPrazos(usuario.perfil, papel);
   const contextoProjeto = { area: "PROJECT" as const };
   const pessoas = podeEquipe ? await pessoasParaEscolha() : [];
 
@@ -149,6 +151,7 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
           <Recolhivel rotulo="Editar dados do trabalho">
             <FormularioEditarProjeto
               projetoId={projeto.id}
+              podeDefinirPrazo={podePrazos}
               valores={{
                 titulo: projeto.title,
                 descricao: projeto.description ?? "",
@@ -178,7 +181,7 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
 
       <div className="mt-6">
         <Secao titulo="Linha do tempo" acao={<span className="text-xs text-ink-muted">{podeEditar ? "Escolha uma etapa para atualizar." : "Só quem participa do trabalho atualiza as etapas."}</span>}>
-          <LinhaDoTempo projetoId={projeto.id} passos={passos} podeEditar={podeEditar} />
+          <LinhaDoTempo projetoId={projeto.id} passos={passos} podeEditar={podeEditar} podeDefinirPrazo={podePrazos} />
         </Secao>
       </div>
 

@@ -190,34 +190,59 @@ test("Modelos é uma pasta da Biblioteca com setinha; coordenação cria subpast
   await ctxResidente.close();
 });
 
-test("pendência de prazo aparece no sino do responsável e do orientador, não do colaborador", async ({ browser }) => {
+test("prazo vencido aparece no Início e no sino de todos os participantes; só coordenação e orientador definem prazos", async ({ browser }) => {
   const ctxResp = await browser.newContext();
   const ctxColab = await browser.newContext();
+  const ctxFora = await browser.newContext();
   const resp = await ctxResp.newPage();
   const colab = await ctxColab.newPage();
+  const fora = await ctxFora.newPage();
 
-  // Trabalho de exemplo do seed: etapa "Aguardando aprovação" com data prevista vencida.
+  // Trabalho de exemplo do seed: etapa "Aguardando aprovação" com data prevista vencida
+  // (responsável me2.1, orientador preceptor1, colaborador me1.1).
+  await entrarComoResidente(colab, "me1.1@atlas.test");
+  await expect(colab.getByText("Prazos vencidos (1)")).toBeVisible();
+  await expect(colab.getByRole("link", { name: /Etapa "Aguardando aprovação" atrasada/ })).toBeVisible();
+
+  // Quem não participa do trabalho não vê o prazo.
+  await entrarComoResidente(fora, "me1.6@atlas.test");
+  await expect(fora.getByText(/Prazos vencidos/)).toHaveCount(0);
+
+  // O responsável vê no Início e no sino.
   await entrarComoResidente(resp, "me2.1@atlas.test");
+  await expect(resp.getByText("Prazos vencidos (1)")).toBeVisible();
   await resp.getByRole("button", { name: /Notificações/ }).click();
   const painel = resp.getByRole("region", { name: "Lista de notificações" });
   await expect(painel.getByText("Pendências (1)")).toBeVisible();
-  await expect(painel.getByText(/Etapa "Aguardando aprovação" atrasada/)).toBeVisible();
   await painel.getByRole("link", { name: /Aguardando aprovação/ }).click();
   await expect(resp.getByRole("heading", { name: /Bloqueio do plano eretor/, level: 1 })).toBeVisible();
 
-  // Resolver a pendência (concluir a etapa) faz o aviso sumir.
+  // O residente responsável atualiza a etapa, mas não define prazos.
   await resp.getByRole("button", { name: /^Aguardando aprovação:/ }).click();
+  await expect(resp.getByRole("button", { name: "Salvar data" })).toHaveCount(0);
+  await resp.getByText("Editar dados do trabalho").click();
+  await expect(resp.getByLabel("Prazo previsto (opcional)")).toHaveCount(0);
+
+  // Resolver a pendência (concluir a etapa) faz o aviso sumir para todos.
   await resp.getByRole("button", { name: "Concluir etapa" }).click();
   await expect(resp.getByText("Etapa atualizada.")).toBeVisible();
   await irPara(resp, "/");
-  await resp.getByRole("button", { name: /Notificações/ }).click();
-  await expect(resp.getByRole("region", { name: "Lista de notificações" }).getByText(/Pendências/)).toHaveCount(0);
-
-  // O colaborador do mesmo trabalho não recebe a pendência.
-  await entrarComoResidente(colab, "me1.1@atlas.test");
-  await colab.getByRole("button", { name: /Notificações/ }).click();
-  await expect(colab.getByRole("region", { name: "Lista de notificações" }).getByText(/Pendências/)).toHaveCount(0);
+  await expect(resp.getByText(/Prazos vencidos/)).toHaveCount(0);
+  await irPara(colab, "/");
+  await expect(colab.getByText(/Prazos vencidos/)).toHaveCount(0);
 
   await ctxResp.close();
   await ctxColab.close();
+  await ctxFora.close();
+});
+
+test("coordenação define a data prevista da etapa com o botão Salvar data", async ({ page }) => {
+  await entrarComoAdmin(page);
+  await irPara(page, "/cientifico/trabalhos");
+  await page.getByRole("link", { name: /Incidência de náuseas/ }).first().click();
+  await expect(page.getByRole("button", { name: "Salvar data" })).toBeDisabled();
+  await page.getByLabel("Data prevista da etapa").fill("31/12/2030");
+  await page.getByRole("button", { name: "Salvar data" }).click();
+  await expect(page.getByText("Data salva.")).toBeVisible();
+  await expect(page.getByText("Data prevista:").locator("xpath=following-sibling::dd")).toHaveText("31/12/2030");
 });

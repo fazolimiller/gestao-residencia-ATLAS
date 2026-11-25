@@ -24,11 +24,73 @@ function situacaoCurta(p: PassoTela): string {
   return ROTULO_ESTADO[p.estado];
 }
 
+const BOTAO = "rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-60";
+
+/** Data prevista da etapa com botão de salvar (só coordenação e orientador definem prazos). */
+function DataDaEtapa({
+  inicial,
+  pendente,
+  aoSalvar,
+}: {
+  inicial: string;
+  pendente: boolean;
+  aoSalvar: (iso: string) => void;
+}) {
+  const [data, setData] = useState(inicial);
+  const mudou = data !== inicial;
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (mudou) aoSalvar(data);
+      }}
+    >
+      <div>
+        <label htmlFor="data-etapa" className="block text-xs font-medium text-navy">
+          Data prevista da etapa
+        </label>
+        <CampoData
+          id="data-etapa"
+          value={data}
+          onChange={setData}
+          disabled={pendente}
+          className="mt-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink"
+        />
+      </div>
+      <button type="submit" disabled={pendente || !mudou} className={`${BOTAO} border-navy bg-navy text-white hover:bg-navy/90`}>
+        {pendente ? "Salvando..." : "Salvar data"}
+      </button>
+      {inicial && (
+        <button
+          type="button"
+          disabled={pendente}
+          onClick={() => aoSalvar("")}
+          className={`${BOTAO} border-line text-ink-secondary hover:bg-surface`}
+        >
+          Remover data
+        </button>
+      )}
+    </form>
+  );
+}
+
 /**
  * Linha do tempo gráfica com as 11 etapas. Cada etapa é um botão: ao escolher uma, o painel abaixo mostra
- * os detalhes e, para quem pode editar, as ações (concluir, em andamento, não se aplica, reabrir) e a data prevista.
+ * os detalhes e, para quem pode editar, as ações (concluir, em andamento, não se aplica, reabrir).
+ * A data prevista (prazo da etapa) só é definida pela coordenação e pelo orientador.
  */
-export function LinhaDoTempo({ projetoId, passos, podeEditar }: { projetoId: string; passos: PassoTela[]; podeEditar: boolean }) {
+export function LinhaDoTempo({
+  projetoId,
+  passos,
+  podeEditar,
+  podeDefinirPrazo,
+}: {
+  projetoId: string;
+  passos: PassoTela[];
+  podeEditar: boolean;
+  podeDefinirPrazo: boolean;
+}) {
   const inicial = passos.find((p) => p.estado === "IN_PROGRESS")?.etapa ?? passos.find((p) => p.estado === "PENDING")?.etapa ?? passos[0].etapa;
   const [selecionada, setSelecionada] = useState<Etapa>(inicial);
   const [pendente, iniciar] = useTransition();
@@ -42,8 +104,6 @@ export function LinhaDoTempo({ projetoId, passos, podeEditar }: { projetoId: str
   function salvarData(valor: string) {
     iniciar(async () => setMensagem(await definirDataDaEtapa(projetoId, passo.etapa, valor)));
   }
-
-  const BOTAO = "rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-60";
 
   return (
     <div>
@@ -103,8 +163,9 @@ export function LinhaDoTempo({ projetoId, passos, podeEditar }: { projetoId: str
           <div className="flex gap-2"><dt className="text-ink-muted">Concluída em:</dt><dd className="text-navy">{passo.concluida ?? "—"}</dd></div>
         </dl>
 
-        {podeEditar && (
+        {(podeEditar || podeDefinirPrazo) && (
           <div className="mt-3 flex flex-col gap-3">
+            {podeEditar && (
             <div className="flex flex-wrap gap-2">
               {passo.estado !== "DONE" && (
                 <button type="button" disabled={pendente} onClick={() => mudar("DONE")} className={`${BOTAO} border-navy bg-navy text-white hover:bg-navy/90`}>
@@ -127,22 +188,20 @@ export function LinhaDoTempo({ projetoId, passos, podeEditar }: { projetoId: str
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <div>
-                <label htmlFor="data-etapa" className="block text-xs font-medium text-navy">Data prevista da etapa</label>
-                <CampoData
-                  id="data-etapa"
+            )}
+            {podeDefinirPrazo && (
+              <div className="flex flex-col gap-1">
+                <DataDaEtapa
                   key={`${passo.etapa}-${passo.previstaIso ?? ""}`}
-                  defaultValue={passo.previstaIso ?? ""}
-                  onBlur={(iso) => {
-                    if (iso !== (passo.previstaIso ?? "")) salvarData(iso);
-                  }}
-                  disabled={pendente}
-                  className="mt-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink"
+                  inicial={passo.previstaIso ?? ""}
+                  pendente={pendente}
+                  aoSalvar={salvarData}
                 />
+                <p className="text-xs text-ink-muted">
+                  Etapa com data vencida e não concluída aparece como atrasada no Início de todos os participantes e da coordenação.
+                </p>
               </div>
-              <p className="pb-2 text-xs text-ink-muted">Etapa com data vencida e não concluída aparece como atrasada e avisa o responsável e o orientador.</p>
-            </div>
+            )}
           </div>
         )}
         <p role="status" className="mt-2 min-h-5 text-sm">

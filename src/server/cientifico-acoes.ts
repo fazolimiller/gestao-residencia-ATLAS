@@ -19,6 +19,7 @@ import {
   aplicarMudancaDeEtapa,
   etapaAtual,
   etapasIniciais,
+  podeDefinirPrazos,
   podeEditarProjeto,
   podeGerenciarEquipe,
   resolverEquipe,
@@ -113,7 +114,8 @@ export async function criarProjeto(_: EstadoCientifico, dados: FormData): Promis
       studyType: v.tipo,
       studyTypeOther: v.tipo === "OTHER" ? (v.tipoOutro ?? null) : null,
       startDate: dia(v.inicio)!,
-      dueDate: dia(v.prazo),
+      // Residente não define prazo: ele vira o responsável, e prazo é da coordenação ou do orientador.
+      dueDate: ator.perfil === "RESIDENT" ? null : dia(v.prazo),
       createdById: ator.id,
       members: {
         create: [
@@ -155,20 +157,24 @@ export async function atualizarProjeto(projetoId: string, _: EstadoCientifico, d
   const { usuario, papel } = await usuarioEPapel(projetoId);
   if (!podeEditarProjeto(usuario.perfil, papel)) return { erro: "Você não participa deste trabalho." };
 
+  const atual = await db.project.findUnique({ where: { id: projetoId }, select: { situation: true, dueDate: true } });
+  if (!atual) return { erro: "Trabalho não encontrado." };
+
+  // Prazo só muda pela coordenação ou pelo orientador; para os demais, vale o prazo atual.
+  const prazo = podeDefinirPrazos(usuario.perfil, papel)
+    ? texto(dados.get("prazo"))
+    : (atual.dueDate?.toISOString().slice(0, 10) ?? undefined);
   const lido = esquemaEdicao.safeParse({
     titulo: dados.get("titulo"),
     descricao: texto(dados.get("descricao")),
     tipo: dados.get("tipo"),
     tipoOutro: texto(dados.get("tipoOutro")),
     inicio: dados.get("inicio"),
-    prazo: texto(dados.get("prazo")),
+    prazo,
     situacao: dados.get("situacao"),
   });
   if (!lido.success) return { erro: lido.error.issues[0].message };
   const v = lido.data;
-
-  const atual = await db.project.findUnique({ where: { id: projetoId }, select: { situation: true } });
-  if (!atual) return { erro: "Trabalho não encontrado." };
 
   await db.project.update({
     where: { id: projetoId },
@@ -274,7 +280,7 @@ export async function definirDataDaEtapa(projetoId: string, etapa: string, data:
   if (data && paraDiaCalendario(data) === null) return { erro: "Informe uma data válida." };
 
   const { usuario, papel } = await usuarioEPapel(projetoId);
-  if (!podeEditarProjeto(usuario.perfil, papel)) return { erro: "Você não participa deste trabalho." };
+  if (!podeDefinirPrazos(usuario.perfil, papel)) return { erro: "Só a coordenação e o orientador definem prazos." };
 
   try {
     await db.projectStep.update({

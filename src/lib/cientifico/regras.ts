@@ -163,17 +163,20 @@ export type Pendencia = {
   dataPrevista: Date;
 };
 
-/** Pendências de atraso do usuário: só dos projetos em que ele é responsável ou orientador. */
+/**
+ * Prazos vencidos que o usuário vê (no Início e no sino): todos os participantes do trabalho
+ * (responsável, orientador e colaboradores) e a coordenação, que vê os de todos os trabalhos.
+ */
 export function pendenciasDoUsuario(
-  usuarioId: string,
+  usuario: { id: string; perfil: Perfil },
   projetos: readonly ProjetoParaPendencia[],
   hoje: Date,
 ): Pendencia[] {
   const saida: Pendencia[] = [];
   for (const proj of projetos) {
     if (proj.situation !== "ACTIVE") continue;
-    const papel = proj.members.find((m) => m.userId === usuarioId)?.role;
-    if (papel !== "LEAD" && papel !== "ADVISOR") continue;
+    const participa = proj.members.some((m) => m.userId === usuario.id);
+    if (!participa && usuario.perfil !== "COORDINATOR") continue;
 
     if (projetoAtrasado(proj, proj.steps, hoje) && proj.dueDate) {
       saida.push({ projetoId: proj.id, titulo: proj.title, tipo: "PROJETO", dataPrevista: proj.dueDate });
@@ -274,6 +277,11 @@ export function validarEquipe(
 /** Edita dados, etapas, CEP, produções e arquivos do projeto: participantes (qualquer papel) e coordenação. */
 export function podeEditarProjeto(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
   return perfil === "COORDINATOR" || papel !== null;
+}
+
+/** Define prazos (prazo do trabalho e data prevista das etapas): só a coordenação e o orientador do trabalho. */
+export function podeDefinirPrazos(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
+  return perfil === "COORDINATOR" || papel === "ADVISOR";
 }
 
 /** Muda responsável, orientador e demais participantes: só a coordenação. */

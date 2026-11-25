@@ -63,10 +63,11 @@ export function CampoData({
 
   // A margem fica no conjunto, para o botão do calendário alinhar com o campo.
   const margem = className?.split(" ").filter((c) => /^mt-/.test(c)).join(" ");
-  const classeCampo = `${className?.split(" ").filter((c) => !/^mt-/.test(c)).join(" ") ?? ""} pr-10`;
+  // Largura de uma data (dd/mm/aaaa + ícone), em vez de ocupar a coluna inteira.
+  const classeCampo = `${className?.split(" ").filter((c) => !/^mt-/.test(c)).join(" ") ?? ""} w-full pr-10`;
 
   return (
-    <div className={`relative ${margem ?? ""}`}>
+    <div className={`relative w-full max-w-44 ${margem ?? ""}`}>
       <input
         ref={campo}
         id={id}
