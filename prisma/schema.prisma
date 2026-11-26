@@ -730,3 +730,45 @@ model TermGrade {
   @@index([residentId])
   @@map("term_grade")
 }
+
+// Formulários do Desempenho: Avaliação (staff avalia residentes) e Feedback (residentes avaliam o staff).
+enum FormKind {
+  EVALUATION
+  FEEDBACK
+}
+
+// Versão de um formulário. Uma versão publicada nunca muda: editar cria um rascunho, e publicar o
+// rascunho gera a próxima versão. Cada quadrimestre guarda a versão que usou (passos 3.4 e 3.5).
+// Por tipo: no máximo um rascunho (publishedAt nulo), índice parcial na migração.
+model FormVersion {
+  id             String    @id @default(cuid())
+  kind           FormKind
+  // Número da versão (1, 2, 3...). O rascunho já leva o número que terá ao ser publicado.
+  version        Int
+  title          String
+  instructions   String?
+  // Campo de comentário opcional no fim do formulário.
+  allowComment   Boolean   @default(true)
+  publishedAt    DateTime?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  questions FormQuestion[]
+
+  @@unique([kind, version])
+  @@map("form_version")
+}
+
+// Pergunta com nota de 1 a 5 (Muito insatisfatório a Excelente). A descrição aparece como subtítulo.
+model FormQuestion {
+  id          String      @id @default(cuid())
+  versionId   String
+  version     FormVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  position    Int
+  title       String
+  description String?
+
+  @@unique([versionId, position])
+  @@map("form_question")
+}

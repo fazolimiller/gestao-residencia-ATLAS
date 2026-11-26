@@ -1,0 +1,288 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import {
+  LIMITES,
+  type ConteudoFormulario,
+  type TipoFormulario,
+} from "@/lib/desempenho/formularios";
+import {
+  descartarRascunhoFormulario,
+  publicarRascunhoFormulario,
+  salvarRascunhoFormulario,
+} from "@/server/desempenho-acoes";
+import { FormularioLikert } from "@/components/desempenho/formulario-likert";
+import { BotaoAcao } from "@/components/ui/botao-acao";
+import { Erro } from "@/components/ui/campos";
+
+type PerguntaEditavel = { chave: number; titulo: string; descricao: string };
+
+const CLASSE_CAMPO =
+  "mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted";
+
+let contador = 0;
+const novaChave = () => ++contador;
+
+function paraEditaveis(c: ConteudoFormulario): PerguntaEditavel[] {
+  return c.perguntas.map((p) => ({ chave: novaChave(), titulo: p.titulo, descricao: p.descricao ?? "" }));
+}
+
+export function EditorFormulario({
+  tipo,
+  inicial,
+  publicada,
+  temRascunho,
+  proximoNumero,
+}: {
+  tipo: TipoFormulario;
+  inicial: ConteudoFormulario;
+  /** Versão em uso: o editor volta a ela quando o rascunho é descartado. */
+  publicada: ConteudoFormulario | null;
+  temRascunho: boolean;
+  proximoNumero: number;
+}) {
+  const [titulo, setTitulo] = useState(inicial.titulo);
+  const [instrucoes, setInstrucoes] = useState(inicial.instrucoes ?? "");
+  const [permiteComentario, setPermiteComentario] = useState(inicial.permiteComentario);
+  const [perguntas, setPerguntas] = useState<PerguntaEditavel[]>(() => paraEditaveis(inicial));
+  const [alterado, setAlterado] = useState(false);
+  const [resultado, setResultado] = useState<{ erro?: string; ok?: string } | null>(null);
+  const [salvando, iniciar] = useTransition();
+
+  function mudar<T>(setter: (v: T) => void) {
+    return (v: T) => {
+      setter(v);
+      setAlterado(true);
+      setResultado(null);
+    };
+  }
+  const mudarPerguntas = mudar(setPerguntas);
+
+  function atualizarPergunta(chave: number, campo: "titulo" | "descricao", valor: string) {
+    mudarPerguntas(perguntas.map((p) => (p.chave === chave ? { ...p, [campo]: valor } : p)));
+  }
+  function mover(indice: number, delta: -1 | 1) {
+    const lista = [...perguntas];
+    const [item] = lista.splice(indice, 1);
+    lista.splice(indice + delta, 0, item);
+    mudarPerguntas(lista);
+  }
+
+  function carregar(c: ConteudoFormulario) {
+    setTitulo(c.titulo);
+    setInstrucoes(c.instrucoes ?? "");
+    setPermiteComentario(c.permiteComentario);
+    setPerguntas(paraEditaveis(c));
+    setAlterado(false);
+  }
+
+  async function descartar() {
+    const r = await descartarRascunhoFormulario(tipo);
+    if (!r.erro && publicada) {
+      carregar(publicada);
+      setResultado({ ok: "Rascunho descartado. O editor voltou à versão em uso." });
+    }
+    return r;
+  }
+
+  function salvar() {
+    iniciar(async () => {
+      const r = await salvarRascunhoFormulario(tipo, {
+        titulo,
+        instrucoes,
+        permiteComentario,
+        perguntas: perguntas.map(({ titulo: t, descricao: d }) => ({ titulo: t, descricao: d })),
+      });
+      setResultado(r);
+      if (!r.erro) setAlterado(false);
+    });
+  }
+
+  const previa: ConteudoFormulario = {
+    titulo: titulo.trim() || "(sem título)",
+    instrucoes: instrucoes.trim() || null,
+    permiteComentario,
+    perguntas: perguntas.map((p) => ({ titulo: p.titulo.trim() || "(sem título)", descricao: p.descricao })),
+  };
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <section aria-labelledby="titulo-editor" className="rounded-2xl border border-line bg-surface p-6 shadow-card">
+        <h2 id="titulo-editor" className="text-base font-semibold tracking-tight text-navy">
+          Rascunho da versão {proximoNumero}
+        </h2>
+
+        <div className="mt-4 flex flex-col gap-4">
+          <div>
+            <label htmlFor="f-titulo" className="block text-sm font-medium text-navy">
+              Título do formulário
+            </label>
+            <input
+              id="f-titulo"
+              value={titulo}
+              maxLength={LIMITES.titulo.max}
+              onChange={(e) => mudar(setTitulo)(e.target.value)}
+              className={CLASSE_CAMPO}
+            />
+          </div>
+          <div>
+            <label htmlFor="f-instrucoes" className="block text-sm font-medium text-navy">
+              Instruções (opcional)
+            </label>
+            <textarea
+              id="f-instrucoes"
+              rows={3}
+              value={instrucoes}
+              maxLength={LIMITES.instrucoes.max}
+              onChange={(e) => mudar(setInstrucoes)(e.target.value)}
+              className={CLASSE_CAMPO}
+            />
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-navy">Perguntas (nota de 1 a 5)</h3>
+            <p className="text-xs text-ink-muted">
+              Na descrição, a primeira linha aparece como texto e as seguintes, como itens.
+            </p>
+            <ol className="mt-3 flex flex-col gap-3">
+              {perguntas.map((p, i) => (
+                <li key={p.chave} className="rounded-xl border border-line p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                      Pergunta {i + 1}
+                    </span>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => mover(i, -1)}
+                        disabled={i === 0}
+                        aria-label={`Subir a pergunta ${i + 1}`}
+                        className="rounded-lg p-1.5 text-ink-secondary hover:bg-bg hover:text-navy disabled:opacity-30"
+                      >
+                        <ArrowUp size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => mover(i, 1)}
+                        disabled={i === perguntas.length - 1}
+                        aria-label={`Descer a pergunta ${i + 1}`}
+                        className="rounded-lg p-1.5 text-ink-secondary hover:bg-bg hover:text-navy disabled:opacity-30"
+                      >
+                        <ArrowDown size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => mudarPerguntas(perguntas.filter((x) => x.chave !== p.chave))}
+                        aria-label={`Remover a pergunta ${i + 1}`}
+                        className="rounded-lg p-1.5 text-ink-secondary hover:bg-danger/10 hover:text-danger"
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <label htmlFor={`p-titulo-${p.chave}`} className="mt-2 block text-sm font-medium text-navy">
+                    Título da pergunta {i + 1}
+                  </label>
+                  <input
+                    id={`p-titulo-${p.chave}`}
+                    value={p.titulo}
+                    maxLength={LIMITES.tituloPergunta.max}
+                    onChange={(e) => atualizarPergunta(p.chave, "titulo", e.target.value)}
+                    className={CLASSE_CAMPO}
+                  />
+                  <label htmlFor={`p-desc-${p.chave}`} className="mt-3 block text-sm font-medium text-navy">
+                    Descrição da pergunta {i + 1} (opcional)
+                  </label>
+                  <textarea
+                    id={`p-desc-${p.chave}`}
+                    rows={5}
+                    value={p.descricao}
+                    maxLength={LIMITES.descricaoPergunta.max}
+                    onChange={(e) => atualizarPergunta(p.chave, "descricao", e.target.value)}
+                    className={CLASSE_CAMPO}
+                  />
+                </li>
+              ))}
+            </ol>
+            {perguntas.length < LIMITES.perguntas.max && (
+              <button
+                type="button"
+                onClick={() => mudarPerguntas([...perguntas, { chave: novaChave(), titulo: "", descricao: "" }])}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-secondary hover:border-petrol hover:text-petrol-text"
+              >
+                <Plus size={16} aria-hidden="true" />
+                Adicionar pergunta
+              </button>
+            )}
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-navy">
+            <input
+              type="checkbox"
+              checked={permiteComentario}
+              onChange={(e) => mudar(setPermiteComentario)(e.target.checked)}
+              className="h-4 w-4 accent-petrol"
+            />
+            Incluir campo de comentário opcional no fim
+          </label>
+
+          <div aria-live="polite">
+            <Erro mensagem={resultado?.erro} />
+            {resultado?.ok && (
+              <p role="status" className="text-sm text-success">
+                {resultado.ok}
+              </p>
+            )}
+            {alterado && !resultado && (
+              <p className="text-xs text-warning">Há alterações não salvas.</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-start gap-3 border-t border-line pt-4">
+            <button
+              type="button"
+              onClick={salvar}
+              disabled={salvando || !alterado}
+              className="rounded-xl border border-navy px-4 py-2 text-sm font-semibold text-navy hover:bg-bg disabled:opacity-50"
+            >
+              {salvando ? "Salvando..." : "Salvar rascunho"}
+            </button>
+            {temRascunho && !alterado && (
+              <BotaoAcao
+                acao={publicarRascunhoFormulario.bind(null, tipo)}
+                rotulo={`Publicar versão ${proximoNumero}`}
+                variante="primario"
+                tituloConfirmacao={`Publicar a versão ${proximoNumero}?`}
+                confirmacao="Ela passa a valer nos próximos quadrimestres abertos. Os quadrimestres já abertos continuam com a versão que usavam, e uma versão publicada não pode mais ser alterada."
+              />
+            )}
+            {temRascunho && (
+              <BotaoAcao
+                acao={descartar}
+                rotulo="Descartar rascunho"
+                variante="discreto"
+                perigo
+                tituloConfirmacao="Descartar o rascunho?"
+                confirmacao="As alterações não publicadas serão perdidas. A versão em uso continua valendo."
+              />
+            )}
+          </div>
+          {temRascunho && alterado && (
+            <p className="text-xs text-ink-muted">Salve o rascunho para poder publicá-lo.</p>
+          )}
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="titulo-previa"
+        className="rounded-2xl border border-line bg-surface p-6 shadow-card xl:sticky xl:top-6 xl:self-start"
+      >
+        <h2 id="titulo-previa" className="mb-4 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          Pré-visualização (como quem responde vê)
+        </h2>
+        <FormularioLikert tipo={tipo} conteudo={previa} previa prefixo="previa" />
+      </section>
+    </div>
+  );
+}

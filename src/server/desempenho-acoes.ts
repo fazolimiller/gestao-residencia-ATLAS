@@ -9,8 +9,10 @@ import { hojeBrasil } from "@/lib/datas";
 import {
   ANOS_ANTERIORES_LANCAMENTO,
   residentesDoQuadrimestre,
+  versoesDoFormulario,
   type ResidenteLancamento,
 } from "@/lib/desempenho/consultas";
+import { mesmoConteudo, validarFormulario, type TipoFormulario } from "@/lib/desempenho/formularios";
 import {
   lerNotasDigitadas,
   mesmasNotas,
@@ -250,4 +252,106 @@ export async function salvarNotasDoQuadrimestre(
         ? "Notas de 1 residente salvas."
         : `Notas de ${mudancas.length} residentes salvas.`,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Formulários versionados (Avaliação e Feedback)
+// ---------------------------------------------------------------------------
+
+const esquemaConteudo = z.object({
+  titulo: z.string().max(500),
+  instrucoes: z.string().max(5000),
+  permiteComentario: z.boolean(),
+  perguntas: z.array(z.object({ titulo: z.string().max(1000), descricao: z.string().max(5000) })).max(100),
+});
+
+const esquemaTipo = z.enum(["EVALUATION", "FEEDBACK"]);
+
+function revalidarFormularios() {
+  revalidatePath("/desempenho/formularios", "layout");
+}
+
+/** Salva o rascunho do formulário (cria um, com o próximo número de versão, se não houver). */
+export async function salvarRascunhoFormulario(
+  tipoBruto: TipoFormulario,
+  entrada: z.input<typeof esquemaConteudo>,
+): Promise<EstadoDesempenho> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const tipo = esquemaTipo.safeParse(tipoBruto);
+  const bruto = esquemaConteudo.safeParse(entrada);
+  if (!tipo.success || !bruto.success) return { erro: "Dados do formulário inválidos." };
+  const lido = validarFormulario(bruto.data);
+  if ("erro" in lido) return { erro: lido.erro };
+  const c = lido.ok;
+
+  const numero = await db.$transaction(async (tx) => {
+    const rascunho = await tx.formVersion.findFirst({ where: { kind: tipo.data, publishedAt: null } });
+    const dados = { title: c.titulo, instructions: c.instrucoes, allowComment: c.permiteComentario };
+    const perguntas = c.perguntas.map((p, i) => ({ position: i + 1, title: p.titulo, description: p.descricao }));
+    if (rascunho) {
+      await tx.formQuestion.deleteMany({ where: { versionId: rascunho.id } });
+      await tx.formVersion.update({
+        where: { id: rascunho.id },
+        data: { ...dados, questions: { create: perguntas } },
+      });
+      return rascunho.version;
+    }
+    const ultima = await tx.formVersion.aggregate({ where: { kind: tipo.data }, _max: { version: true } });
+    const proxima = (ultima._max.version ?? 0) + 1;
+    await tx.formVersion.create({
+      data: { kind: tipo.data, version: proxima, createdById: ator.id, ...dados, questions: { create: perguntas } },
+    });
+    return proxima;
+  });
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "formulario.rascunho_salvo",
+    entidade: "form_version",
+    resumo: { tipo: tipo.data, versao: numero, perguntas: c.perguntas.length },
+  });
+  revalidarFormularios();
+  return { ok: `Rascunho da versão ${numero} salvo. Ele só vale depois de publicado.` };
+}
+
+/** Publica o rascunho: ele vira a versão em uso nos próximos quadrimestres abertos. */
+export async function publicarRascunhoFormulario(tipoBruto: TipoFormulario): Promise<EstadoDesempenho> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const tipo = esquemaTipo.safeParse(tipoBruto);
+  if (!tipo.success) return { erro: "Formulário inválido." };
+
+  const { publicadas, rascunho } = await versoesDoFormulario(tipo.data);
+  if (!rascunho) return { erro: "Não há rascunho para publicar." };
+  const atual = publicadas[0];
+  if (atual && mesmoConteudo(rascunho, atual)) {
+    return { erro: `O rascunho é igual à versão ${atual.numero}. Altere algo ou descarte o rascunho.` };
+  }
+
+  await db.formVersion.update({ where: { id: rascunho.id }, data: { publishedAt: new Date() } });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "formulario.publicado",
+    entidade: "form_version",
+    entidadeId: rascunho.id,
+    resumo: { tipo: tipo.data, versao: rascunho.numero },
+  });
+  revalidarFormularios();
+  return { ok: `Versão ${rascunho.numero} publicada.` };
+}
+
+/** Descarta o rascunho (a versão publicada continua valendo). */
+export async function descartarRascunhoFormulario(tipoBruto: TipoFormulario): Promise<EstadoDesempenho> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const tipo = esquemaTipo.safeParse(tipoBruto);
+  if (!tipo.success) return { erro: "Formulário inválido." };
+  const apagados = await db.formVersion.deleteMany({ where: { kind: tipo.data, publishedAt: null } });
+  if (apagados.count === 0) return { erro: "Não há rascunho para descartar." };
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "formulario.rascunho_descartado",
+    entidade: "form_version",
+    resumo: { tipo: tipo.data },
+  });
+  revalidarFormularios();
+  return { ok: "Rascunho descartado." };
 }

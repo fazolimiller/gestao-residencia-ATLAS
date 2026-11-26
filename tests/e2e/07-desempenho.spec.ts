@@ -142,3 +142,62 @@ test("coordenação lança notas; residente vê só as próprias, com destaque a
   await ctxResidente.close();
   await ctxPreceptor.close();
 });
+
+test("formulários versionados: coordenação edita o rascunho, publica a versão 2 e a versão 1 fica só para leitura", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/formularios");
+  const avaliacao = admin.getByRole("region", { name: "Avaliação" });
+  await expect(avaliacao.getByText("Versão 1 em uso")).toBeVisible();
+  await avaliacao.getByRole("link", { name: /Editar/ }).click();
+  await expect(admin.getByRole("heading", { name: "Editar Avaliação", level: 1 })).toBeVisible();
+
+  // Pré-visualização mostra os seis pontos e o aviso fixo.
+  const previa = admin.getByRole("region", { name: /Pré-visualização/ });
+  await expect(previa.getByRole("group", { name: "6. Comportamento ético e integração com a equipe" })).toBeVisible();
+  await expect(previa.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
+
+  // Título repetido é recusado.
+  await admin.getByRole("button", { name: "Adicionar pergunta" }).click();
+  await admin.getByLabel("Título da pergunta 7", { exact: true }).fill("Responsabilidade");
+  await admin.getByRole("button", { name: "Salvar rascunho" }).click();
+  await expect(admin.getByText("Há perguntas com o mesmo título.")).toBeVisible();
+
+  await admin.getByLabel("Título da pergunta 7", { exact: true }).fill("Postura no centro cirúrgico");
+  await admin.getByLabel("Descrição da pergunta 7 (opcional)").fill("Organização da sala.\nCuidado com o paciente.");
+  await expect(previa.getByRole("group", { name: "7. Postura no centro cirúrgico" })).toBeVisible();
+  await admin.getByRole("button", { name: "Salvar rascunho" }).click();
+  await expect(admin.getByText("Rascunho da versão 2 salvo.")).toBeVisible();
+
+  await irPara(admin, "/desempenho/formularios");
+  await expect(avaliacao.getByText("Rascunho da versão 2 ainda não publicado")).toBeVisible();
+  await expect(avaliacao.getByText("Versão 1 em uso")).toBeVisible();
+
+  await avaliacao.getByRole("link", { name: /Continuar edição/ }).click();
+  await admin.getByRole("button", { name: "Publicar versão 2" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Publicar versão 2" }).click();
+  await irPara(admin, "/desempenho/formularios");
+  await expect(avaliacao.getByText("Versão 2 em uso")).toBeVisible();
+  await expect(avaliacao.getByText("Postura no centro cirúrgico")).toBeVisible();
+
+  // A versão 1 continua disponível, só para leitura.
+  await avaliacao.getByText("Versões anteriores (1)").click();
+  await avaliacao.getByRole("link", { name: "Versão 1" }).click();
+  await expect(admin.getByRole("heading", { name: "Avaliação · versão 1", level: 1 })).toBeVisible();
+  await expect(admin.getByText("Postura no centro cirúrgico")).toHaveCount(0);
+  await expect(admin.getByRole("button", { name: "Salvar rascunho" })).toHaveCount(0);
+
+  // Só a coordenação edita formulários.
+  await entrarComoResidente(preceptor, "preceptor1@atlas.test");
+  await preceptor.goto("/desempenho/formularios");
+  await expect(preceptor).toHaveURL(/acesso=negado/);
+  await preceptor.goto("/desempenho/formularios/feedback");
+  await expect(preceptor).toHaveURL(/acesso=negado/);
+
+  await ctxAdmin.close();
+  await ctxPreceptor.close();
+});

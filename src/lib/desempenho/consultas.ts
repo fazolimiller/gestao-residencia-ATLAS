@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { ConteudoFormulario, TipoFormulario } from "./formularios";
 import {
   anoDoResidenteEm,
   type AnoResidente,
@@ -110,4 +111,52 @@ export async function residentesDoQuadrimestre(
   return lista.sort(
     (a, b) => a.anoResidente.localeCompare(b.anoResidente) || a.nome.localeCompare(b.nome, "pt-BR"),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Formulários versionados
+// ---------------------------------------------------------------------------
+
+export type VersaoFormulario = ConteudoFormulario & {
+  id: string;
+  numero: number;
+  publicadaEm: Date | null;
+};
+
+const comPerguntas = { questions: { orderBy: { position: "asc" as const } } };
+
+function paraVersao(v: {
+  id: string;
+  version: number;
+  title: string;
+  instructions: string | null;
+  allowComment: boolean;
+  publishedAt: Date | null;
+  questions: { title: string; description: string | null }[];
+}): VersaoFormulario {
+  return {
+    id: v.id,
+    numero: v.version,
+    titulo: v.title,
+    instrucoes: v.instructions,
+    permiteComentario: v.allowComment,
+    publicadaEm: v.publishedAt,
+    perguntas: v.questions.map((q) => ({ titulo: q.title, descricao: q.description })),
+  };
+}
+
+/** Versões de um tipo: publicadas (mais recente primeiro) e o rascunho, se houver. */
+export async function versoesDoFormulario(
+  tipo: TipoFormulario,
+): Promise<{ publicadas: VersaoFormulario[]; rascunho: VersaoFormulario | null }> {
+  const versoes = await db.formVersion.findMany({
+    where: { kind: tipo },
+    include: comPerguntas,
+    orderBy: { version: "desc" },
+  });
+  const todas = versoes.map(paraVersao);
+  return {
+    publicadas: todas.filter((v) => v.publicadaEm !== null),
+    rascunho: todas.find((v) => v.publicadaEm === null) ?? null,
+  };
 }
