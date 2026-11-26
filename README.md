@@ -15,7 +15,9 @@ npx prisma migrate dev
 npm run db:seed
 npm run dev
 ```
-O app abre em http://localhost:3000.
+O app abre em http://localhost:3000 (só neste computador).
+
+**Na rede local** (celular ou outro computador na mesma rede): `npm run dev -- --host`. O terminal mostra os endereços (`http://<IP-desta-máquina>:3000`). Se o outro aparelho não abrir, libere o Node.js no Firewall do Windows para redes privadas. É só para desenvolvimento: o acesso é por HTTP, sem criptografia.
 
 ## Variáveis de ambiente (`.env`)
 | Variável | Para que serve |
@@ -61,7 +63,7 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 ## Científico (o que cada tela faz)
 - **Trabalhos:** lista de todos os projetos científicos (todos veem), com filtros (todos, meus, atrasados, concluídos), busca pelo título e uma mini linha do tempo em cada cartão. Qualquer usuário cria um trabalho: o **residente** é o autor e responsável (o trabalho nasce sem orientador e sem outros participantes); o **preceptor** é o orientador e escolhe o residente responsável; a **coordenação** escolhe o responsável, o orientador e os colaboradores.
 - **Página do trabalho:** dados, equipe, **linha do tempo gráfica com as 11 etapas** (concluir, marcar em andamento, "não se aplica", data prevista de cada etapa), arquivos do trabalho, **produções** (congressos e publicações; o arquivo pode ir junto no registro e outros são anexados pelo botão **Anexar arquivo**), bloco do **CEP** (protocolo, datas e resultado) e **histórico** (eventos automáticos e comentários). Edita quem participa (responsável, orientador, colaboradores) e a coordenação; os demais só veem e baixam. **Só a coordenação e o orientador conduzem as etapas** (concluir, avançar, reabrir, "não se aplica"); os demais participantes acompanham. **Só a coordenação** muda o responsável, inclui o orientador e os demais participantes. **Só a coordenação exclui** um trabalho (com confirmação, definitivo, apaga os arquivos).
-- **Prazos:** também só a coordenação e o orientador do trabalho definem prazos (prazo do trabalho e data prevista de cada etapa, salva com o botão **Salvar data**). Prazos vencidos aparecem no painel de Avisos do **Início** e no sino de todos os participantes do trabalho (responsável, orientador e colaboradores) e de toda a coordenação, e somem quando resolvidos no trabalho (concluir a etapa, mudar a data ou a situação).
+- **Prazos:** também só a coordenação e o orientador do trabalho definem prazos (prazo do trabalho e data prevista de cada etapa, salva com o botão **Salvar data**). Prazos vencidos aparecem no painel de Avisos do **Início** e no sino de todos os participantes do trabalho (responsável, orientador e colaboradores) e de toda a coordenação, e somem quando resolvidos no trabalho (concluir a etapa, mudar a data ou a situação). **Residentes** também veem nos Avisos do Início os **prazos próximos**: prazo do trabalho e datas previstas de etapas em aberto que vencem nos próximos 30 dias, nos trabalhos de que participam.
 - **Biblioteca:** pastas e subpastas (até 4 níveis). A pasta **Modelos** fica na raiz e já traz as 10 categorias (projetos científicos, TCLE, CEP/CONEP, relatos de caso, artigos, apresentações, protocolos, regulamentos, documentos administrativos e outros). Preceptores e coordenação enviam arquivos ou links; todos baixam; só a coordenação edita, substitui, gerencia pastas e apaga qualquer documento. O preceptor apaga apenas o que ele mesmo enviou.
 - **Arquivos:** `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`, `.png` e `.jpg` até 20 MB (formatos com macro são recusados). Acima disso, use um **link externo** (https). Substituir um arquivo mantém só a versão mais nova. A tela de envio lembra de anonimizar dados de pacientes.
 - **Relatórios** (coordenação): trabalhos ativos por orientador, pendências por residente e produção do ano, com exportação em PDF.
@@ -69,7 +71,8 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 ## Comandos
 | Comando | O que faz |
 |---|---|
-| `npm run dev` | Servidor de desenvolvimento |
+| `npm run dev` | Servidor de desenvolvimento (só localhost) |
+| `npm run dev -- --host` | Servidor de desenvolvimento acessível na rede local |
 | `npm run check` | Lint, tipos e testes |
 | `npm test` | Testes de unidade (Vitest) |
 | `npm run e2e` | Testes de ponta a ponta (Playwright): login, escala, folgas, avisos, PDF e Científico. Usam o Microsoft Edge instalado, um banco `atlas_e2e` recriado a cada execução e uma cópia de produção na porta 3100; não mexem no banco nem no servidor de desenvolvimento. Exigem o Docker ligado. |

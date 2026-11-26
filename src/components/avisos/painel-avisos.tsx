@@ -2,23 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Bell, BellRing, Plus, X } from "lucide-react";
+import { AlertTriangle, Bell, BellRing, CalendarClock, Plus, X } from "lucide-react";
 import { AvisoItem, type ItemAviso } from "./aviso-item";
 import { FormularioAviso } from "./formulario-aviso";
 
 /**
  * Painel de avisos da tela Início: uma área flutuante (elevada, fixa ao rolar no computador) com o sino
  * e a lista de avisos. A coordenação publica por aqui; os demais só leem.
- * No topo ficam os prazos vencidos dos trabalhos científicos da pessoa (somem quando resolvidos).
+ * No topo ficam os prazos vencidos dos trabalhos científicos da pessoa (somem quando resolvidos) e,
+ * para residentes, os prazos que vencem nos próximos 30 dias.
  */
 export function PainelAvisos({
   itens,
   coordenacao,
   prazos = [],
+  proximos = [],
 }: {
   itens: ItemAviso[];
   coordenacao: boolean;
   prazos?: { chave: string; mensagem: string; link: string }[];
+  proximos?: { chave: string; mensagem: string; link: string }[];
 }) {
   const naoLidos = itens.filter((i) => !i.lido).length;
   const [novoAberto, setNovoAberto] = useState(false);
@@ -60,10 +63,11 @@ export function PainelAvisos({
                   ? `${itens.length} publicado${itens.length === 1 ? "" : "s"}`
                   : naoLidos > 0
                     ? `${naoLidos} para ler`
-                    : prazos.length === 0
+                    : prazos.length === 0 && proximos.length === 0
                       ? "Tudo em dia"
                       : "",
                 prazos.length > 0 ? `${prazos.length} prazo${prazos.length === 1 ? "" : "s"} vencido${prazos.length === 1 ? "" : "s"}` : "",
+                proximos.length > 0 ? `${proximos.length} prazo${proximos.length === 1 ? "" : "s"} próximo${proximos.length === 1 ? "" : "s"}` : "",
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -101,7 +105,25 @@ export function PainelAvisos({
             <p className="px-4 pb-3 text-xs text-ink-muted">Some daqui quando o prazo for resolvido no trabalho.</p>
           </section>
         )}
-        {itens.length === 0 && prazos.length > 0 ? null : itens.length === 0 ? (
+        {proximos.length > 0 && (
+          <section aria-labelledby="proximos-titulo" className="mb-3 rounded-2xl border border-warning/25 bg-warning/5">
+            <h3 id="proximos-titulo" className="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-warning">
+              Prazos próximos ({proximos.length})
+            </h3>
+            <ul className="divide-y divide-warning/10">
+              {proximos.map((p) => (
+                <li key={p.chave}>
+                  <Link href={p.link} className="flex items-start gap-2 px-4 py-3 text-sm text-ink hover:bg-warning/5">
+                    <CalendarClock size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
+                    <span>{p.mensagem}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="px-4 pb-3 text-xs text-ink-muted">Prazos dos seus trabalhos que vencem nos próximos 30 dias.</p>
+          </section>
+        )}
+        {itens.length === 0 && prazos.length + proximos.length > 0 ? null : itens.length === 0 ? (
           <div className="flex flex-col items-center px-4 py-10 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-bg text-ink-muted">
               <Bell size={22} strokeWidth={1.5} aria-hidden="true" />

@@ -33,7 +33,12 @@ const cabecalhosDeSeguranca = [
     : []),
 ];
 
+// IPs da rede local quando o dev roda com `npm run dev -- --host` (ver scripts/dev.mjs).
+const ipsDaRede = (process.env.ATLAS_IPS_REDE ?? "").split(",").filter(Boolean);
+
 const nextConfig: NextConfig = {
+  // Em desenvolvimento, aceita o acesso pelo IP da rede local (celular, outro computador).
+  allowedDevOrigins: ipsDaRede,
   // Permite compilar uma segunda cópia (testes e2e) sem atrapalhar o servidor de desenvolvimento.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,

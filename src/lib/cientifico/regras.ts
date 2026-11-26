@@ -196,6 +196,49 @@ export function pendenciasDoUsuario(
   return saida.sort((a, b) => a.dataPrevista.getTime() - b.dataPrevista.getTime());
 }
 
+/** Antecedência do aviso de prazo próximo, em dias (prazo de hoje até hoje + este valor). */
+export const DIAS_AVISO_PRAZO_PROXIMO = 30;
+
+export type PrazoProximo = Pendencia & { diasRestantes: number };
+
+/**
+ * Prazos que vencem nos próximos dias (do trabalho e das etapas não resolvidas), só para residentes,
+ * nos trabalhos ativos de que participam. Aparecem no painel de Avisos do Início.
+ */
+export function prazosProximosDoResidente(
+  usuario: { id: string; perfil: Perfil },
+  projetos: readonly ProjetoParaPendencia[],
+  hoje: Date,
+  dias = DIAS_AVISO_PRAZO_PROXIMO,
+): PrazoProximo[] {
+  if (usuario.perfil !== "RESIDENT") return [];
+  const DIA = 86_400_000;
+  const restantes = (d: Date | null) => (d === null ? -1 : Math.round((d.getTime() - hoje.getTime()) / DIA));
+  const noPrazo = (d: Date | null) => restantes(d) >= 0 && restantes(d) <= dias;
+  const resolvida = (s: Pick<PassoDaLinha, "state">) => s.state === "DONE" || s.state === "SKIPPED";
+
+  const saida: PrazoProximo[] = [];
+  for (const proj of projetos) {
+    if (proj.situation !== "ACTIVE" || !proj.members.some((m) => m.userId === usuario.id)) continue;
+    if (proj.dueDate && noPrazo(proj.dueDate) && proj.steps.some((s) => !resolvida(s))) {
+      saida.push({ projetoId: proj.id, titulo: proj.title, tipo: "PROJETO", dataPrevista: proj.dueDate, diasRestantes: restantes(proj.dueDate) });
+    }
+    for (const passo of proj.steps) {
+      if (passo.plannedDate && noPrazo(passo.plannedDate) && !resolvida(passo)) {
+        saida.push({
+          projetoId: proj.id,
+          titulo: proj.title,
+          tipo: "ETAPA",
+          etapa: passo.stage,
+          dataPrevista: passo.plannedDate,
+          diasRestantes: restantes(passo.plannedDate),
+        });
+      }
+    }
+  }
+  return saida.sort((a, b) => a.dataPrevista.getTime() - b.dataPrevista.getTime());
+}
+
 // ---------------------------------------------------------------------------
 // Equipe do projeto
 // ---------------------------------------------------------------------------

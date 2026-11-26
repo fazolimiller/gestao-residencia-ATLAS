@@ -3,7 +3,13 @@ import { db } from "@/lib/db";
 import { exigirUsuario, type UsuarioSessao } from "@/lib/auth/sessao";
 import { cache } from "react";
 import { formatarDiaCalendario, hojeDia } from "@/lib/datas";
-import { ROTULO_ETAPA, pendenciasDoUsuario, type PapelNoProjeto } from "@/lib/cientifico/regras";
+import {
+  DIAS_AVISO_PRAZO_PROXIMO,
+  ROTULO_ETAPA,
+  pendenciasDoUsuario,
+  prazosProximosDoResidente,
+  type PapelNoProjeto,
+} from "@/lib/cientifico/regras";
 
 export async function papelNoProjeto(projetoId: string, usuarioId: string): Promise<PapelNoProjeto | null> {
   const m = await db.projectMember.findUnique({
@@ -62,3 +68,41 @@ export const prazosVencidos = cache(async (usuarioId: string, perfil: UsuarioSes
     link: `/cientifico/trabalhos/${p.projetoId}`,
   }));
 });
+
+/**
+ * Prazos que vencem nos próximos 30 dias, só para residentes, nos trabalhos ativos de que participam.
+ * Aparecem no painel de Avisos do Início (não no sino).
+ */
+export async function prazosProximos(usuarioId: string, perfil: UsuarioSessao["perfil"]): Promise<PrazoVencido[]> {
+  if (perfil !== "RESIDENT") return [];
+  const hoje = hojeDia();
+  const limite = new Date(hoje.getTime() + DIAS_AVISO_PRAZO_PROXIMO * 86_400_000);
+  const projetos = await db.project.findMany({
+    where: {
+      situation: "ACTIVE",
+      members: { some: { userId: usuarioId } },
+      OR: [
+        { dueDate: { gte: hoje, lte: limite } },
+        { steps: { some: { plannedDate: { gte: hoje, lte: limite }, state: { in: ["PENDING", "IN_PROGRESS"] } } } },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      situation: true,
+      dueDate: true,
+      members: { select: { userId: true, role: true } },
+      steps: { select: { stage: true, state: true, plannedDate: true } },
+    },
+    take: 100,
+  });
+  const falta = (dias: number) => (dias === 0 ? "vence hoje" : dias === 1 ? "falta 1 dia" : `faltam ${dias} dias`);
+  return prazosProximosDoResidente({ id: usuarioId, perfil }, projetos, hoje).map((p) => ({
+    chave: `${p.projetoId}:${p.tipo}:${p.etapa ?? "projeto"}`,
+    mensagem:
+      p.tipo === "PROJETO"
+        ? `Prazo do trabalho em ${formatarDiaCalendario(p.dataPrevista)} (${falta(p.diasRestantes)}): ${p.titulo}`
+        : `Etapa "${ROTULO_ETAPA[p.etapa!]}" prevista para ${formatarDiaCalendario(p.dataPrevista)} (${falta(p.diasRestantes)}): ${p.titulo}`,
+    link: `/cientifico/trabalhos/${p.projetoId}`,
+  }));
+}

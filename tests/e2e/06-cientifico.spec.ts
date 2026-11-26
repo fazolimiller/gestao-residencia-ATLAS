@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
+import { dataEm, entrarComoAdmin, entrarComoResidente, formatoBr, irPara } from "./ajudantes";
 
 const PDF_MINIMO = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
@@ -267,4 +267,39 @@ test("coordenação define a data prevista da etapa com o botão Salvar data", a
   await page.getByRole("button", { name: "Salvar data" }).click();
   await expect(page.getByText("Data salva.")).toBeVisible();
   await expect(page.getByText("Data prevista:").locator("xpath=following-sibling::dd")).toHaveText("31/12/2030");
+});
+
+test("prazo nos próximos 30 dias aparece nos avisos do Início só para os residentes do trabalho", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxColab = await browser.newContext();
+  const ctxOrientador = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const colab = await ctxColab.newPage();
+  const orientador = await ctxOrientador.newPage();
+
+  // A coordenação põe a etapa "Redação" do trabalho de exemplo para daqui a 10 dias.
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/cientifico/trabalhos");
+  await admin.getByRole("link", { name: /Bloqueio do plano eretor/ }).first().click();
+  await admin.getByRole("button", { name: /^Redação:/ }).click();
+  await admin.getByLabel("Data prevista da etapa").fill(formatoBr(dataEm(10)));
+  await admin.getByRole("button", { name: "Salvar data" }).click();
+  await expect(admin.getByText("Data salva.")).toBeVisible();
+
+  // O residente colaborador vê o aviso no Início, com a data e quantos dias faltam.
+  await entrarComoResidente(colab, "me1.1@atlas.test");
+  await expect(colab.getByText("Prazos próximos (1)")).toBeVisible();
+  await expect(
+    colab.getByRole("link", { name: `Etapa "Redação" prevista para ${formatoBr(dataEm(10))} (faltam 10 dias): Bloqueio do plano eretor da espinha e dor crônica pós-toracotomia` }),
+  ).toBeVisible();
+
+  // Orientador (preceptor) e coordenação não recebem este aviso.
+  await entrarComoResidente(orientador, "preceptor1@atlas.test");
+  await expect(orientador.getByText(/Prazos próximos/)).toHaveCount(0);
+  await irPara(admin, "/");
+  await expect(admin.getByText(/Prazos próximos/)).toHaveCount(0);
+
+  await ctxAdmin.close();
+  await ctxColab.close();
+  await ctxOrientador.close();
 });

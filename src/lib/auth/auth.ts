@@ -5,7 +5,14 @@ import { db } from "@/lib/db";
 
 export const TAMANHO_MINIMO_SENHA = 10;
 
+// Acesso pela rede local em desenvolvimento (`npm run dev -- --host`, ver scripts/dev.mjs).
+const origensDaRede = (process.env.ATLAS_IPS_REDE ?? "")
+  .split(",")
+  .filter(Boolean)
+  .map((ip) => `http://${ip}:${process.env.ATLAS_PORTA_DEV ?? "3000"}`);
+
 export const auth = betterAuth({
+  trustedOrigins: origensDaRede,
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,

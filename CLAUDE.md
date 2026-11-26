@@ -45,7 +45,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 
 ## Comandos
 - Instalar: `npm install`
-- Desenvolvimento: `npm run dev` (http://localhost:3000)
+- Desenvolvimento: `npm run dev` (http://localhost:3000); na rede local: `npm run dev -- --host` (`scripts/dev.mjs` libera os IPs da máquina no Next e no login)
 - Banco local (exige Docker Desktop): `docker compose up -d`; copiar `.env.example` para `.env`
 - Checagem completa (lint, tipos e testes): `npm run check`
 - Testes de unidade: `npm test`; ponta a ponta (Playwright, Edge instalado, banco `atlas_e2e`): `npm run e2e`

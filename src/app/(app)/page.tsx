@@ -4,7 +4,7 @@ import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { carregarAvisos } from "@/lib/avisos-servidor";
-import { prazosVencidos } from "@/lib/cientifico/servidor";
+import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { PainelAvisos } from "@/components/avisos/painel-avisos";
 
@@ -18,12 +18,13 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const coordenacao = podeFazer(usuario.perfil, "folga.decidir");
   const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
 
-  const [pedidosPendentes, avisos, prazos] = await Promise.all([
+  const [pedidosPendentes, avisos, prazos, proximos] = await Promise.all([
     coordenacao
       ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
       : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
     carregarAvisos(usuario),
     prazosVencidos(usuario.id, usuario.perfil),
+    prazosProximos(usuario.id, usuario.perfil),
   ]);
 
   const primeiroNome = usuario.nome.split(" ")[0];
@@ -102,7 +103,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         </div>
 
         <div className="order-1 lg:order-2">
-          <PainelAvisos itens={avisos} prazos={prazos} coordenacao={podeFazer(usuario.perfil, "aviso.publicar")} />
+          <PainelAvisos itens={avisos} prazos={prazos} proximos={proximos} coordenacao={podeFazer(usuario.perfil, "aviso.publicar")} />
         </div>
       </div>
     </>

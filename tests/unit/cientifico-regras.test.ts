@@ -13,6 +13,7 @@ import {
   podeEditarProjeto,
   podeGerenciarEquipe,
   podeEnviarDocumento,
+  prazosProximosDoResidente,
   projetoAtrasado,
   resolverEquipe,
   type PassoDaLinha,
@@ -131,6 +132,48 @@ describe("atrasos", () => {
   it("projeto suspenso ou cancelado não gera pendência", () => {
     expect(pendenciasDoUsuario(residente("res"), [{ ...projeto, situation: "SUSPENDED" }], hoje)).toEqual([]);
     expect(pendenciasDoUsuario(residente("res"), [{ ...projeto, situation: "CANCELLED" }], hoje)).toEqual([]);
+  });
+});
+
+describe("prazos próximos (aviso de 30 dias para residentes)", () => {
+  const hoje = dia("2026-11-25");
+  const projeto = {
+    id: "p1",
+    title: "Trabalho de teste",
+    situation: "ACTIVE" as const,
+    dueDate: dia("2026-12-25"), // faltam 30 dias
+    members: [
+      { userId: "res", role: "LEAD" as const },
+      { userId: "ori", role: "ADVISOR" as const },
+      { userId: "col", role: "COLLABORATOR" as const },
+    ],
+    steps: [
+      { stage: "PLANNING" as const, state: "DONE" as const, plannedDate: dia("2026-11-30") },
+      { stage: "WRITING" as const, state: "IN_PROGRESS" as const, plannedDate: dia("2026-11-25") }, // vence hoje
+      { stage: "SUBMITTED" as const, state: "PENDING" as const, plannedDate: dia("2026-12-26") }, // 31 dias: fora
+      { stage: "DATA_COLLECTION" as const, state: "PENDING" as const, plannedDate: dia("2026-11-24") }, // vencida: fora
+    ],
+  };
+
+  it("residente participante vê o prazo do trabalho e as etapas em aberto dentro de 30 dias", () => {
+    const r = prazosProximosDoResidente({ id: "res", perfil: "RESIDENT" }, [projeto], hoje);
+    expect(r.map((p) => [p.tipo, p.etapa, p.diasRestantes])).toEqual([
+      ["ETAPA", "WRITING", 0],
+      ["PROJETO", undefined, 30],
+    ]);
+    expect(prazosProximosDoResidente({ id: "col", perfil: "RESIDENT" }, [projeto], hoje)).toHaveLength(2);
+  });
+
+  it("só para residentes que participam de trabalhos ativos", () => {
+    expect(prazosProximosDoResidente({ id: "ori", perfil: "PRECEPTOR" }, [projeto], hoje)).toEqual([]);
+    expect(prazosProximosDoResidente({ id: "res", perfil: "COORDINATOR" }, [projeto], hoje)).toEqual([]);
+    expect(prazosProximosDoResidente({ id: "outro", perfil: "RESIDENT" }, [projeto], hoje)).toEqual([]);
+    expect(prazosProximosDoResidente({ id: "res", perfil: "RESIDENT" }, [{ ...projeto, situation: "SUSPENDED" }], hoje)).toEqual([]);
+  });
+
+  it("trabalho com todas as etapas resolvidas não avisa o prazo final", () => {
+    const resolvido = { ...projeto, steps: projeto.steps.map((s) => ({ ...s, state: "DONE" as const })) };
+    expect(prazosProximosDoResidente({ id: "res", perfil: "RESIDENT" }, [resolvido], hoje)).toEqual([]);
   });
 });
 
