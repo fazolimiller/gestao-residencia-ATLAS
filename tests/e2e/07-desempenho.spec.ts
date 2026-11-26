@@ -17,7 +17,8 @@ function item(page: Page, nome: string) {
 test("coordenação cria quadrimestres de anos seguintes, recusa duplicado e salva os parâmetros", async ({ page }) => {
   await entrarComoAdmin(page);
   await irPara(page, "/desempenho");
-  await expect(page).toHaveURL(/\/desempenho\/configuracoes$/);
+  await expect(page).toHaveURL(/\/desempenho\/historico$/);
+  await irPara(page, "/desempenho/configuracoes");
   await expect(page.getByRole("heading", { name: "Quadrimestres", level: 1 })).toBeVisible();
 
   // Só o ano atual e os cinco seguintes são oferecidos (sem anos anteriores).
@@ -58,6 +59,7 @@ test("menu Desempenho por perfil; só a coordenação acessa os quadrimestres", 
   await entrarComoResidente(residente, "me2.1@atlas.test");
   await menuDesempenho(residente).getByRole("button", { name: "Desempenho" }).click();
   await expect(item(residente, "Histórico")).toBeVisible();
+  await expect(menuDesempenho(residente).getByRole("link", { name: "Histórico" })).toBeVisible();
   await expect(item(residente, "Feedback")).toBeVisible();
   await expect(item(residente, "Ocorrências")).toBeVisible();
   await expect(item(residente, "Avaliação")).toHaveCount(0);
@@ -76,6 +78,67 @@ test("menu Desempenho por perfil; só a coordenação acessa os quadrimestres", 
   await preceptor.goto("/desempenho/configuracoes");
   await expect(preceptor).toHaveURL(/acesso=negado/);
 
+  await ctxResidente.close();
+  await ctxPreceptor.close();
+});
+
+test("coordenação lança notas; residente vê só as próprias, com destaque abaixo de 7; preceptor não vê notas", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxResidente = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const residente = await ctxResidente.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/historico/lancar");
+  await expect(admin.getByRole("heading", { name: "Lançar notas", level: 1 })).toBeVisible();
+
+  const campo = (rotulo: string) => admin.getByLabel(`${rotulo} de Residente ME1 4`, { exact: true });
+  // Nota inválida é recusada, com o nome do residente.
+  await campo("Prova do Coordenador").fill("11");
+  await admin.getByRole("button", { name: "Salvar notas" }).click();
+  await expect(admin.getByText("Residente ME1 4: Prova do Coordenador deve ser uma nota de 0 a 10")).toBeVisible();
+
+  await campo("Prova do Coordenador").fill("8");
+  await campo("Prova da SBA").fill("5");
+  await campo("Prática").fill("7,5");
+  await campo("Ético-profissional").fill("9");
+  await admin.getByRole("button", { name: "Salvar notas" }).click();
+  await expect(admin.getByText("Notas de 1 residente salvas.")).toBeVisible();
+
+  // A coordenação vê o histórico do residente escolhido.
+  await irPara(admin, "/desempenho/historico");
+  await admin.getByRole("navigation", { name: "Residentes" }).getByRole("link", { name: "Residente ME1 4" }).click();
+  await expect(admin.getByRole("heading", { name: /Residente ME1 4/ })).toBeVisible();
+
+  // O quadrimestre com notas não pode ser excluído.
+  const atual = quadrimestreDaData(dataEm(0));
+  await irPara(admin, "/desempenho/configuracoes");
+  const anoAtual = admin.getByRole("region", { name: `Ano da residência ${rotuloAnoResidencia(atual.anoInicio)}` });
+  await anoAtual.getByRole("listitem").nth(atual.numero - 1).getByRole("button", { name: "Excluir" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
+  await expect(admin.getByText("Há notas lançadas neste quadrimestre. Ele não pode ser excluído.")).toBeVisible();
+
+  // Residente: vê as próprias notas (Teórica 6,50 abaixo do mínimo) e não acessa o lançamento.
+  await entrarComoResidente(residente, "me1.4@atlas.test");
+  await irPara(residente, "/desempenho/historico?aba=ME1");
+  const tabela = residente.getByRole("table");
+  const linha = tabela.getByRole("row", { name: new RegExp(`^${atual.numero}º Quadrimestre`) });
+  await expect(linha).toContainText("6,50 (abaixo da nota mínima)");
+  await expect(linha).toContainText("7,50");
+  await expect(linha).toContainText("9,00");
+  await residente.goto("/desempenho/historico/lancar");
+  await expect(residente).toHaveURL(/acesso=negado/);
+
+  // Preceptor não vê notas de ninguém.
+  await entrarComoResidente(preceptor, "preceptor2@atlas.test");
+  await preceptor.goto("/desempenho/historico");
+  await expect(preceptor).toHaveURL(/acesso=negado/);
+  await preceptor.goto("/desempenho/historico/lancar");
+  await expect(preceptor).toHaveURL(/acesso=negado/);
+
+  await ctxAdmin.close();
   await ctxResidente.close();
   await ctxPreceptor.close();
 });

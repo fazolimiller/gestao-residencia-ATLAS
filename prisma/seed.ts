@@ -390,6 +390,58 @@ async function semearCientifico() {
   });
 }
 
+/**
+ * Desempenho: quadrimestres de 2026/2027 e notas fictícias dos residentes ME2 e ME3 nos anos
+ * anteriores e nos quadrimestres já encerrados deste ano. Algumas notas ficam abaixo de 7 de propósito.
+ * Só roda se ainda não houver notas.
+ */
+async function semearDesempenho() {
+  await db.academicTerm.createMany({
+    data: [1, 2, 3].map((numero) => ({ academicYear: 2026, number: numero })),
+    skipDuplicates: true,
+  });
+  if ((await db.termGrade.count()) > 0) return;
+
+  const ANOS = ["ME1", "ME2", "ME3"] as const;
+  const residentes = await db.residentProfile.findMany({
+    where: { user: { email: { endsWith: "@atlas.test" } } },
+    select: { userId: true, year: true, user: { select: { email: true } } },
+  });
+  // Nota determinística a partir de um texto (fictícia, entre 5,5 e 10).
+  const nota = (semente: string) => {
+    let h = 0;
+    for (const c of semente) h = (h * 31 + c.charCodeAt(0)) % 9973;
+    return Math.round((5.5 + (h % 451) / 100) * 4) / 4;
+  };
+
+  for (const r of residentes) {
+    const indiceHoje = ANOS.indexOf(r.year);
+    // Anos anteriores (completos) e os dois quadrimestres encerrados de 2026/2027.
+    for (let ano = 2026 - indiceHoje; ano <= 2026; ano++) {
+      const residentYear = ANOS[indiceHoje - (2026 - ano)];
+      for (const numero of ano === 2026 ? [1, 2] : [1, 2, 3]) {
+        const termo = await db.academicTerm.upsert({
+          where: { academicYear_number: { academicYear: ano, number: numero } },
+          create: { academicYear: ano, number: numero },
+          update: {},
+        });
+        const s = `${r.user.email}-${ano}-${numero}`;
+        await db.termGrade.create({
+          data: {
+            termId: termo.id,
+            residentId: r.userId,
+            residentYear,
+            coordinatorExam: nota(`${s}-c`),
+            sbaExam: nota(`${s}-s`),
+            practical: nota(`${s}-p`),
+            ethical: nota(`${s}-e`),
+          },
+        });
+      }
+    }
+  }
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -450,11 +502,7 @@ async function main() {
   await semearAvisos();
   await semearCientifico();
 
-  // Desempenho: os três quadrimestres do ano da residência 2026/2027 (março/2026 a fevereiro/2027).
-  await db.academicTerm.createMany({
-    data: [1, 2, 3].map((numero) => ({ academicYear: 2026, number: numero })),
-    skipDuplicates: true,
-  });
+  await semearDesempenho();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).

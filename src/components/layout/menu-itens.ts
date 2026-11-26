@@ -72,7 +72,6 @@ export const ITENS_MENU: ItemMenu[] = [
         rotulo: "Histórico",
         icone: GraduationCap,
         acoes: ["desempenho.historico_proprio", "desempenho.gerenciar"],
-        emBreve: true,
       },
       {
         href: "/desempenho/avaliacao",

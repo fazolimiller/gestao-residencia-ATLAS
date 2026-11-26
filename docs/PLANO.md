@@ -101,13 +101,16 @@ Preceptores **não veem nota de ninguém**.
 
 Há ainda um sexto subitem, **Quadrimestres** (só coordenação), em `/desempenho/configuracoes`: cadastro dos quadrimestres e dos parâmetros (nota mínima e pesos). Enquanto um subitem não fica pronto, ele aparece como "Em breve".
 
-**Andamento:** 3.1 Base **implementado** (menu por perfil, quadrimestres do ano atual e dos cinco seguintes, parâmetros, permissões; modelos `AcademicTerm` e `PerformanceSettings`; regras puras em `src/lib/desempenho/regras.ts`). Próximos: 3.2 Histórico, 3.3 Formulários versionados, 3.4 Avaliação, 3.5 Feedback, 3.6 Pendências, 3.7 Ocorrências.
+**Andamento:** 3.1 Base **implementado** (menu por perfil, quadrimestres do ano atual e dos cinco seguintes, parâmetros, permissões; modelos `AcademicTerm` e `PerformanceSettings`; regras puras em `src/lib/desempenho/regras.ts`). 3.2 Histórico **implementado** (modelo `TermGrade`; regras em `src/lib/desempenho/notas.ts`; telas em `/desempenho/historico` e `/desempenho/historico/lancar`). Próximos: 3.3 Formulários versionados, 3.4 Avaliação, 3.5 Feedback, 3.6 Pendências, 3.7 Ocorrências.
 
 **Ciclo quadrimestral (peça central).** O ano da residência vai de **março a fevereiro** e tem três quadrimestres: **1° Quadrimestre** (março a junho), **2° Quadrimestre** (julho a outubro) e **3° Quadrimestre** (novembro a fevereiro). As notas são computadas em junho, outubro e fevereiro. A coordenação cadastra os quadrimestres do ano da residência atual e dos cinco seguintes (anos anteriores não aparecem na tela de Quadrimestres; as notas antigas dos atuais ME2 e ME3 serão tratadas no lançamento do Histórico, passo 3.2), abre a Avaliação e o Feedback de cada um com um prazo e finaliza. Notas, avaliações e feedbacks ficam ligados ao quadrimestre, e cada nota guarda o ano do residente naquele momento (ME1, ME2 ou ME3).
 
 **Histórico.** Notas de **0 a 10** em três dimensões, conforme o MEC: **Teórica**, **Prática** e **Ético-profissional**. Mostrado em **três abas, uma por ano (ME1, ME2 e ME3)**, cada uma com os três quadrimestres e a **média anual de cada dimensão** (não há nota final que junte as dimensões).
 - **Teórica:** média da **Prova do Coordenador** e da **Prova da SBA**, ambas aplicadas em todo quadrimestre. O residente vê as duas provas e a média.
 - **Prática:** digitada pela coordenação. No futuro virá da Avaliação Prática.
+- **Lançamento:** a coordenação abre "Lançar notas", escolhe o quadrimestre e preenche uma tabela com todos os residentes (Prova do Coordenador, Prova da SBA, Prática e Ético-profissional; a Teórica aparece calculada). Campo vazio = não lançado. Quadrimestres futuros não aceitam notas.
+- **Notas antigas:** o lançamento aceita os quadrimestres dos **dois anos da residência anteriores** (para os atuais ME2 e ME3). Aparecem os residentes de hoje com o ano que tinham naquele ano (quem hoje é ME3 aparece como ME2 no ano anterior), e o quadrimestre é criado na hora, só para guardar as notas. Quadrimestre com notas não pode ser excluído.
+- **Média anual parcial:** enquanto o ano não tem os três quadrimestres lançados, a média usa os que existem e aparece marcada como "parcial: 2 de 3".
 - **Ético-profissional:** calculada a partir da Avaliação. A coordenação confere e pode ajustar (com justificativa registrada na auditoria).
 - **Nota mínima de aprovação: 7**, valendo para todas as dimensões, tanto no quadrimestre quanto na média anual. Notas abaixo de 7 aparecem destacadas em vermelho. A nota mínima fica em configuração.
 - O residente vê as notas **assim que a coordenação as lança**.

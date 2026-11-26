@@ -7,7 +7,22 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeBrasil } from "@/lib/datas";
 import {
+  ANOS_ANTERIORES_LANCAMENTO,
+  residentesDoQuadrimestre,
+  type ResidenteLancamento,
+} from "@/lib/desempenho/consultas";
+import {
+  lerNotasDigitadas,
+  mesmasNotas,
+  quadrimestresLancaveis,
+  ROTULO_CAMPO,
+  semNenhumaNota,
+  type CampoNota,
+  type NotasDoQuadrimestre,
+} from "@/lib/desempenho/notas";
+import {
   anosOferecidos,
+  ehNumeroQuadrimestre,
   ANO_RESIDENCIA_MAXIMO,
   ANO_RESIDENCIA_MINIMO,
   NUMEROS_QUADRIMESTRE,
@@ -85,8 +100,8 @@ async function gravarQuadrimestres(atorId: string, ano: number, numeros: number[
 }
 
 /**
- * Exclui um quadrimestre. Nos próximos passos, notas, avaliações e feedbacks ficam ligados ao
- * quadrimestre e a exclusão passa a ser recusada quando houver algo lançado nele.
+ * Exclui um quadrimestre. É recusado quando há notas lançadas nele (e, nos próximos passos,
+ * avaliações e feedbacks).
  */
 export async function excluirQuadrimestre(id: string): Promise<EstadoDesempenho> {
   const ator = await exigirPermissao("desempenho.gerenciar");
@@ -96,6 +111,9 @@ export async function excluirQuadrimestre(id: string): Promise<EstadoDesempenho>
   });
   if (!existente) return { erro: "Quadrimestre não encontrado." };
 
+  if (await db.termGrade.count({ where: { termId: id } })) {
+    return { erro: "Há notas lançadas neste quadrimestre. Ele não pode ser excluído." };
+  }
   await db.academicTerm.delete({ where: { id } });
   await registrarAuditoria({
     atorId: ator.id,
@@ -141,4 +159,95 @@ export async function salvarParametros(_: EstadoDesempenho, dados: FormData): Pr
   });
   revalidatePath(CAMINHO);
   return { ok: "Parâmetros salvos." };
+}
+
+// ---------------------------------------------------------------------------
+// Histórico: lançamento de notas pela coordenação
+// ---------------------------------------------------------------------------
+
+/**
+ * Salva as notas de todos os residentes em um quadrimestre (campo vazio = não lançado).
+ * Grava só o que mudou. Em ano anterior, o quadrimestre é criado na hora, só para guardar as notas.
+ */
+export async function salvarNotasDoQuadrimestre(
+  anoResidencia: number,
+  numero: number,
+  _: EstadoDesempenho,
+  dados: FormData,
+): Promise<EstadoDesempenho> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const hoje = hojeBrasil();
+  const lancavel = quadrimestresLancaveis(hoje, ANOS_ANTERIORES_LANCAMENTO).some(
+    (q) => q.anoResidencia === anoResidencia && q.numero === numero,
+  );
+  if (!lancavel || !ehNumeroQuadrimestre(numero)) {
+    return { erro: "Não é possível lançar notas neste quadrimestre." };
+  }
+
+  // A lista de residentes vem do servidor; campos de outras pessoas enviados no formulário são ignorados.
+  const residentes = await residentesDoQuadrimestre(anoResidencia, numero, hoje);
+  const mudancas: { residente: ResidenteLancamento; notas: NotasDoQuadrimestre }[] = [];
+  for (const r of residentes) {
+    const texto = (campo: CampoNota) => {
+      const v = dados.get(`${r.id}:${campo}`);
+      return typeof v === "string" ? v : "";
+    };
+    const lido = lerNotasDigitadas({
+      provaCoordenador: texto("provaCoordenador"),
+      provaSba: texto("provaSba"),
+      pratica: texto("pratica"),
+      etica: texto("etica"),
+    });
+    if ("erro" in lido) {
+      return { erro: `${r.nome}: ${ROTULO_CAMPO[lido.erro]} deve ser uma nota de 0 a 10, com até duas casas decimais.` };
+    }
+    const antes = r.notas;
+    if (antes ? mesmasNotas(antes, lido.ok) : semNenhumaNota(lido.ok)) continue;
+    mudancas.push({ residente: r, notas: lido.ok });
+  }
+
+  if (mudancas.length === 0) return { ok: "Nenhuma alteração para salvar." };
+
+  await db.$transaction(async (tx) => {
+    const termo = await tx.academicTerm.upsert({
+      where: { academicYear_number: { academicYear: anoResidencia, number: numero } },
+      create: { academicYear: anoResidencia, number: numero, createdById: ator.id },
+      update: {},
+      select: { id: true },
+    });
+    for (const { residente, notas } of mudancas) {
+      const chave = { termId_residentId: { termId: termo.id, residentId: residente.id } };
+      if (semNenhumaNota(notas)) {
+        await tx.termGrade.deleteMany({ where: { termId: termo.id, residentId: residente.id } });
+        continue;
+      }
+      const valores = {
+        coordinatorExam: notas.provaCoordenador,
+        sbaExam: notas.provaSba,
+        practical: notas.pratica,
+        ethical: notas.etica,
+        updatedById: ator.id,
+      };
+      await tx.termGrade.upsert({
+        where: chave,
+        create: { termId: termo.id, residentId: residente.id, residentYear: residente.anoResidente, ...valores },
+        update: valores,
+      });
+    }
+  });
+
+  // Auditoria sem as notas (dado sensível): só quem teve lançamento alterado.
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "notas.lancadas",
+    entidade: "term_grade",
+    resumo: { ano: anoResidencia, numero, residentes: mudancas.map((m) => m.residente.id) },
+  });
+  revalidatePath("/desempenho", "layout");
+  return {
+    ok:
+      mudancas.length === 1
+        ? "Notas de 1 residente salvas."
+        : `Notas de ${mudancas.length} residentes salvas.`,
+  };
 }

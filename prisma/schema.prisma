@@ -108,6 +108,7 @@ model ResidentProfile {
   shiftAssignments ShiftAssignment[]
   dailyAssignments DailyAssignment[]
   leaves           LeaveRequest[]
+  termGrades       TermGrade[]
 
   @@map("resident_profile")
 }
@@ -686,6 +687,8 @@ model AcademicTerm {
   createdById  String?
   createdAt    DateTime @default(now())
 
+  grades TermGrade[]
+
   @@unique([academicYear, number])
   @@map("academic_term")
 }
@@ -701,4 +704,29 @@ model PerformanceSettings {
   updatedAt         DateTime @updatedAt
 
   @@map("performance_settings")
+}
+
+// Notas de um residente em um quadrimestre (0 a 10, duas casas). Lançadas pela coordenação; o
+// residente vê assim que são lançadas. Campo vazio = ainda não lançado.
+// Teórica = média da Prova do Coordenador e da Prova da SBA (calculada, não gravada).
+model TermGrade {
+  id              String          @id @default(cuid())
+  termId          String
+  term            AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Restrict)
+  residentId      String
+  resident        ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  // Ano do residente naquele quadrimestre (as abas ME1, ME2 e ME3 do Histórico usam este valor).
+  residentYear    ResidentYear
+  coordinatorExam Decimal?        @db.Decimal(4, 2)
+  sbaExam         Decimal?        @db.Decimal(4, 2)
+  practical       Decimal?        @db.Decimal(4, 2)
+  // Ético-profissional: digitada pela coordenação por enquanto; no passo 3.4 virá da Avaliação.
+  ethical         Decimal?        @db.Decimal(4, 2)
+  updatedById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([termId, residentId])
+  @@index([residentId])
+  @@map("term_grade")
 }

@@ -1,6 +1,17 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { ParametrosDesempenho } from "./regras";
+import {
+  anoDoResidenteEm,
+  type AnoResidente,
+  type LancamentoHistorico,
+  type NotasDoQuadrimestre,
+} from "./notas";
+import {
+  ehNumeroQuadrimestre,
+  quadrimestreDaData,
+  type NumeroQuadrimestre,
+  type ParametrosDesempenho,
+} from "./regras";
 
 /** Valores usados se a linha de parâmetros não existir (a migração já a cria com estes valores). */
 const PADRAO: ParametrosDesempenho = { notaMinima: 7, pesoCoordenador: 10, pesoPreceptor: 1 };
@@ -13,4 +24,90 @@ export async function obterParametros(): Promise<ParametrosDesempenho> {
     pesoCoordenador: linha.coordinatorWeight,
     pesoPreceptor: linha.preceptorWeight,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Histórico de notas
+// ---------------------------------------------------------------------------
+
+/** Quantos anos para trás a coordenação pode lançar notas (as notas antigas dos atuais ME2 e ME3). */
+export const ANOS_ANTERIORES_LANCAMENTO = 2;
+
+const paraNumero = (d: { toString(): string } | null) => (d === null ? null : Number(d.toString()));
+
+export function notasDoRegistro(r: {
+  coordinatorExam: { toString(): string } | null;
+  sbaExam: { toString(): string } | null;
+  practical: { toString(): string } | null;
+  ethical: { toString(): string } | null;
+}): NotasDoQuadrimestre {
+  return {
+    provaCoordenador: paraNumero(r.coordinatorExam),
+    provaSba: paraNumero(r.sbaExam),
+    pratica: paraNumero(r.practical),
+    etica: paraNumero(r.ethical),
+  };
+}
+
+/** Lançamentos de um residente, para montar o Histórico. O chamador garante quem pode ver. */
+export async function lancamentosDoResidente(residenteId: string): Promise<LancamentoHistorico[]> {
+  const registros = await db.termGrade.findMany({
+    where: { residentId: residenteId },
+    include: { term: { select: { academicYear: true, number: true } } },
+  });
+  return registros
+    .filter((r) => ehNumeroQuadrimestre(r.term.number))
+    .map((r) => ({
+      anoResidente: r.residentYear,
+      anoResidencia: r.term.academicYear,
+      quadrimestre: r.term.number as NumeroQuadrimestre,
+      notas: notasDoRegistro(r),
+    }));
+}
+
+export type ResidenteLancamento = {
+  id: string;
+  nome: string;
+  /** Ano do residente naquele quadrimestre. */
+  anoResidente: AnoResidente;
+  notas: NotasDoQuadrimestre | null;
+};
+
+/**
+ * Residentes que recebem notas no quadrimestre: os ativos hoje, com o ano que tinham naquele ano da
+ * residência (quem ainda não estava na residência fica de fora). Inclui as notas já lançadas.
+ */
+export async function residentesDoQuadrimestre(
+  anoResidencia: number,
+  numero: NumeroQuadrimestre,
+  hoje: string,
+): Promise<ResidenteLancamento[]> {
+  const anoAtual = quadrimestreDaData(hoje).anoInicio;
+  const [perfis, termo] = await Promise.all([
+    db.residentProfile.findMany({
+      where: { user: { active: true } },
+      select: { userId: true, year: true, user: { select: { name: true } } },
+    }),
+    db.academicTerm.findUnique({
+      where: { academicYear_number: { academicYear: anoResidencia, number: numero } },
+      select: { grades: true },
+    }),
+  ]);
+  const porResidente = new Map((termo?.grades ?? []).map((g) => [g.residentId, g]));
+
+  const lista: ResidenteLancamento[] = [];
+  for (const p of perfis) {
+    const lancado = porResidente.get(p.userId);
+    const anoResidente = lancado?.residentYear ?? anoDoResidenteEm(p.year, anoAtual, anoResidencia);
+    if (!anoResidente) continue;
+    lista.push({
+      id: p.userId,
+      nome: p.user.name,
+      anoResidente,
+      notas: lancado ? notasDoRegistro(lancado) : null,
+    });
+  }
+  return lista.sort(
+    (a, b) => a.anoResidente.localeCompare(b.anoResidente) || a.nome.localeCompare(b.nome, "pt-BR"),
+  );
 }
