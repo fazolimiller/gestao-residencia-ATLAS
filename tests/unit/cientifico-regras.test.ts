@@ -86,11 +86,28 @@ describe("atrasos", () => {
   });
 
   it("projeto atrasado: ativo, prazo vencido e etapas em aberto", () => {
-    const abertas = [{ state: "PENDING" as const }];
+    const abertas = [{ state: "PENDING" as const, doneDate: null }];
     expect(projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-11-01") }, abertas, hoje)).toBe(true);
     expect(projetoAtrasado({ situation: "SUSPENDED", dueDate: dia("2026-11-01") }, abertas, hoje)).toBe(false);
     expect(projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-12-01") }, abertas, hoje)).toBe(false);
-    expect(projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-11-01") }, [{ state: "DONE" }], hoje)).toBe(false);
+    expect(
+      projetoAtrasado({ situation: "ACTIVE", dueDate: dia("2026-11-01") }, [{ state: "DONE", doneDate: dia("2026-10-01") }], hoje),
+    ).toBe(false);
+  });
+
+  it("o aviso do prazo do trabalho some quando uma etapa é concluída depois do vencimento", () => {
+    const prazo = { situation: "ACTIVE" as const, dueDate: dia("2026-11-05") };
+    const antes = { state: "DONE" as const, doneDate: dia("2026-10-20") };
+    const emAberto = { state: "IN_PROGRESS" as const, doneDate: null };
+    // Concluída antes do vencimento: o aviso continua.
+    expect(projetoAtrasado(prazo, [antes, emAberto], hoje)).toBe(true);
+    // Concluída depois do vencimento: o aviso some.
+    expect(projetoAtrasado(prazo, [antes, { state: "DONE", doneDate: dia("2026-11-20") }, emAberto], hoje)).toBe(false);
+    // Concluída no próprio dia do prazo ainda não conta (o prazo não tinha vencido).
+    expect(projetoAtrasado(prazo, [{ state: "DONE", doneDate: dia("2026-11-05") }, emAberto], hoje)).toBe(true);
+    // Prazo alterado para uma nova data que também venceu, sem etapa concluída depois dela: volta.
+    const novoPrazo = { situation: "ACTIVE" as const, dueDate: dia("2026-11-22") };
+    expect(projetoAtrasado(novoPrazo, [{ state: "DONE", doneDate: dia("2026-11-20") }, emAberto], hoje)).toBe(true);
   });
 
   const projeto = {
@@ -104,8 +121,8 @@ describe("atrasos", () => {
       { userId: "col", role: "COLLABORATOR" as const },
     ],
     steps: [
-      { stage: "PLANNING" as const, state: "DONE" as const, plannedDate: dia("2026-03-01") },
-      { stage: "WRITING" as const, state: "IN_PROGRESS" as const, plannedDate: dia("2026-10-15") },
+      { stage: "PLANNING" as const, state: "DONE" as const, plannedDate: dia("2026-03-01"), doneDate: dia("2026-03-01") as Date | null },
+      { stage: "WRITING" as const, state: "IN_PROGRESS" as const, plannedDate: dia("2026-10-15"), doneDate: null as Date | null },
     ],
   };
 
@@ -148,10 +165,10 @@ describe("prazos próximos (aviso de 30 dias para residentes)", () => {
       { userId: "col", role: "COLLABORATOR" as const },
     ],
     steps: [
-      { stage: "PLANNING" as const, state: "DONE" as const, plannedDate: dia("2026-11-30") },
-      { stage: "WRITING" as const, state: "IN_PROGRESS" as const, plannedDate: dia("2026-11-25") }, // vence hoje
-      { stage: "SUBMITTED" as const, state: "PENDING" as const, plannedDate: dia("2026-12-26") }, // 31 dias: fora
-      { stage: "DATA_COLLECTION" as const, state: "PENDING" as const, plannedDate: dia("2026-11-24") }, // vencida: fora
+      { stage: "PLANNING" as const, state: "DONE" as const, plannedDate: dia("2026-11-30"), doneDate: dia("2026-11-20") as Date | null },
+      { stage: "WRITING" as const, state: "IN_PROGRESS" as const, plannedDate: dia("2026-11-25"), doneDate: null as Date | null }, // vence hoje
+      { stage: "SUBMITTED" as const, state: "PENDING" as const, plannedDate: dia("2026-12-26"), doneDate: null as Date | null }, // 31 dias: fora
+      { stage: "DATA_COLLECTION" as const, state: "PENDING" as const, plannedDate: dia("2026-11-24"), doneDate: null as Date | null }, // vencida: fora
     ],
   };
 

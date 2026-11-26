@@ -32,11 +32,11 @@ export default async function AvaliarResidente({ params }: PageProps<"/desempenh
   return (
     <>
       <Link
-        href="/desempenho/avaliacao"
+        href={`/desempenho/avaliacao/${rodada.id}`}
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-navy"
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Avaliação
+        Lista de residentes
       </Link>
       <CabecalhoPagina
         titulo={residente.nome}

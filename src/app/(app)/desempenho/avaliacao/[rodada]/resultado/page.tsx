@@ -18,6 +18,7 @@ import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
+import { BotaoExcluirRodada } from "@/components/desempenho/acoes-cartao";
 import { PublicarNotasEticas } from "./publicar";
 
 export const metadata: Metadata = { title: "Resultado da Avaliação" };
@@ -83,6 +84,14 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
             Arquivada em {formatarData(rodada.arquivadaEm)}
           </span>
         )}
+        <span className="sm:ml-auto">
+          <BotaoExcluirRodada
+            tipo="EVALUATION"
+            rodadaId={rodada.id}
+            rotuloQuadrimestre={`${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+            destino="/desempenho/avaliacao"
+          />
+        </span>
         {rodada.notasPublicadasEm && (
           <span className="text-sm text-success">Notas publicadas no Histórico em {formatarData(rodada.notasPublicadasEm)}.</span>
         )}

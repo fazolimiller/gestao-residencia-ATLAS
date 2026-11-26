@@ -27,7 +27,7 @@ export type ResumoProjeto = {
 
 const incluirResumo = {
   members: { select: { userId: true, role: true, user: { select: { name: true } } } },
-  steps: { select: { stage: true, state: true, plannedDate: true } },
+  steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
 } as const;
 
 /** Lista de trabalhos para todos os usuários (todos veem todos). */
@@ -79,7 +79,7 @@ export async function contagensDeTrabalhos(usuarioId: string, hoje: Date) {
     db.project.count(),
     db.project.count({ where: { members: { some: { userId: usuarioId } } } }),
     db.project.findMany({
-      select: { situation: true, dueDate: true, currentStage: true, steps: { select: { state: true, plannedDate: true } } },
+      select: { situation: true, dueDate: true, currentStage: true, steps: { select: { state: true, plannedDate: true, doneDate: true } } },
     }),
   ]);
   let atrasados = 0;

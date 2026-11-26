@@ -33,7 +33,9 @@ export function BotaoAcao({
   const classes = {
     primario: "bg-navy text-white hover:bg-navy/90 border border-navy",
     secundario: "border border-navy text-navy hover:bg-bg",
-    discreto: "border border-line text-ink-secondary hover:bg-bg",
+    discreto: perigo
+      ? "border border-danger/30 text-danger hover:bg-danger/5"
+      : "border border-line text-ink-secondary hover:bg-bg",
   }[variante];
 
   function executar() {

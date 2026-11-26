@@ -52,7 +52,7 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
         dueDate: true,
         currentStage: true,
         situation: true,
-        steps: { select: { stage: true, state: true, plannedDate: true } },
+        steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
         members: {
           where: { role: { in: ["LEAD", "ADVISOR"] } },
           select: { role: true, user: { select: { name: true, residentProfile: { select: { year: true } } } } },

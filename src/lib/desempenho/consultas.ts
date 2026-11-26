@@ -36,7 +36,7 @@ export const ANOS_ANTERIORES_LANCAMENTO = 2;
 
 const paraNumero = (d: { toString(): string } | null) => (d === null ? null : Number(d.toString()));
 
-export function notasDoRegistro(r: {
+function notasDoRegistro(r: {
   coordinatorExam: { toString(): string } | null;
   sbaExam: { toString(): string } | null;
   practical: { toString(): string } | null;

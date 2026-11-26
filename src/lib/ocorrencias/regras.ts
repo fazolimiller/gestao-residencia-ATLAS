@@ -72,7 +72,7 @@ export function validarOcorrencia(
 }
 
 /** Tipos aceitos nos anexos: PDF e imagens (PNG e JPG). */
-export const TIPOS_ANEXO: Record<string, string> = {
+const TIPOS_ANEXO: Record<string, string> = {
   pdf: "application/pdf",
   png: "image/png",
   jpg: "image/jpeg",

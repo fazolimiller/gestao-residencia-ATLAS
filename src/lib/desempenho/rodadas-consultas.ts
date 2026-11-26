@@ -9,7 +9,7 @@ import { ehNumeroQuadrimestre, type NumeroQuadrimestre, type SituacaoFormulario 
 export type Avaliador = { id: string; nome: string; papel: PapelAvaliador };
 
 /** Quem avalia os residentes: preceptores e coordenadores ativos. */
-export async function avaliadoresAtivos(): Promise<Avaliador[]> {
+async function avaliadoresAtivos(): Promise<Avaliador[]> {
   const usuarios = await db.user.findMany({
     where: { active: true, role: { in: ["COORDINATOR", "PRECEPTOR"] } },
     select: { id: true, name: true, role: true },

@@ -44,7 +44,7 @@ export function RespostaAvaliacao({
         {estado.ok && (
           <p role="status" className="text-sm text-success">
             {estado.ok}{" "}
-            <Link href="/desempenho/avaliacao" className="font-medium underline">
+            <Link href={`/desempenho/avaliacao/${rodadaId}`} className="font-medium underline">
               Voltar à lista
             </Link>
           </p>

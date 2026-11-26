@@ -65,7 +65,7 @@ export const pendenciasDesempenho = cache(async function pendenciasDesempenho(
     const item = {
       chave: `desempenho-${rodada.id}`,
       mensagem: pendencia.mensagem,
-      link: ehAvaliacao ? "/desempenho/avaliacao" : "/desempenho/feedback",
+      link: ehAvaliacao ? `/desempenho/avaliacao/${rodada.id}` : `/desempenho/feedback/${rodada.id}`,
     };
     (pendencia.vencida ? vencidas : abertas).push(item);
   }

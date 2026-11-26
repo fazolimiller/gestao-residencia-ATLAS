@@ -12,6 +12,7 @@ import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
+import { BotaoExcluirRodada } from "@/components/desempenho/acoes-cartao";
 import { ResultadoFeedback } from "@/components/desempenho/resultado-feedback";
 
 export const metadata: Metadata = { title: "Resultado do Feedback" };
@@ -77,6 +78,14 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
             Arquivada em {formatarData(rodada.arquivadaEm)}
           </span>
         )}
+        <span className="sm:ml-auto">
+          <BotaoExcluirRodada
+            tipo="FEEDBACK"
+            rodadaId={rodada.id}
+            rotuloQuadrimestre={`${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+            destino="/desempenho/feedback"
+          />
+        </span>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

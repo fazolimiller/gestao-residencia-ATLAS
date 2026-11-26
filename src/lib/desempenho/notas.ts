@@ -43,7 +43,7 @@ export function notaTeorica(provaCoordenador: number | null, provaSba: number | 
 }
 
 /** Nota de cada dimensão no quadrimestre. */
-export function notasPorDimensao(n: NotasDoQuadrimestre): Record<Dimensao, number | null> {
+function notasPorDimensao(n: NotasDoQuadrimestre): Record<Dimensao, number | null> {
   return { teorica: notaTeorica(n.provaCoordenador, n.provaSba), pratica: n.pratica, etica: n.etica };
 }
 

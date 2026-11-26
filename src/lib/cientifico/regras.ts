@@ -132,13 +132,19 @@ export function etapaAtrasada(p: Pick<PassoDaLinha, "state" | "plannedDate">, ho
   return p.plannedDate !== null && p.plannedDate < hoje && p.state !== "DONE" && p.state !== "SKIPPED";
 }
 
-/** Projeto atrasado: ativo, com prazo vencido e ainda sem todas as etapas resolvidas. */
+/**
+ * Projeto atrasado: ativo, com prazo vencido e ainda sem todas as etapas resolvidas.
+ * O aviso some quando alguma etapa é concluída depois do vencimento (o trabalho andou); ele só
+ * volta se o prazo for alterado para uma nova data que também vença sem etapa concluída depois dela.
+ */
 export function projetoAtrasado(
   p: { situation: SituacaoProjeto; dueDate: Date | null },
-  passos: readonly Pick<PassoDaLinha, "state">[],
+  passos: readonly Pick<PassoDaLinha, "state" | "doneDate">[],
   hoje: Date,
 ): boolean {
   if (p.situation !== "ACTIVE" || p.dueDate === null || p.dueDate >= hoje) return false;
+  const prazo = p.dueDate;
+  if (passos.some((s) => s.state === "DONE" && s.doneDate !== null && s.doneDate > prazo)) return false;
   return passos.some((s) => s.state !== "DONE" && s.state !== "SKIPPED");
 }
 
@@ -152,7 +158,7 @@ export type ProjetoParaPendencia = {
   situation: SituacaoProjeto;
   dueDate: Date | null;
   members: { userId: string; role: PapelNoProjeto }[];
-  steps: Pick<PassoDaLinha, "stage" | "state" | "plannedDate">[];
+  steps: Pick<PassoDaLinha, "stage" | "state" | "plannedDate" | "doneDate">[];
 };
 
 export type Pendencia = {

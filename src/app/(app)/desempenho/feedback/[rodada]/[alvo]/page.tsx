@@ -29,11 +29,11 @@ export default async function DarFeedback({ params }: PageProps<"/desempenho/fee
   return (
     <>
       <Link
-        href="/desempenho/feedback"
+        href={`/desempenho/feedback/${rodada.id}`}
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-navy"
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Feedback
+        Lista do staff
       </Link>
       <CabecalhoPagina
         titulo={alvo.nome}

@@ -55,7 +55,7 @@ export const prazosVencidos = cache(async (usuarioId: string, perfil: UsuarioSes
       situation: true,
       dueDate: true,
       members: { select: { userId: true, role: true } },
-      steps: { select: { stage: true, state: true, plannedDate: true } },
+      steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
     },
     take: 100,
   });
@@ -92,7 +92,7 @@ export async function prazosProximos(usuarioId: string, perfil: UsuarioSessao["p
       situation: true,
       dueDate: true,
       members: { select: { userId: true, role: true } },
-      steps: { select: { stage: true, state: true, plannedDate: true } },
+      steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
     },
     take: 100,
   });

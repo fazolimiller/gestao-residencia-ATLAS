@@ -205,6 +205,26 @@ test("formulários versionados: coordenação edita o rascunho, publica a versã
   await ctxPreceptor.close();
 });
 
+/** Cartão de um quadrimestre (no ano escolhido) nas telas de Avaliação e Feedback. */
+function cartao(page: Page, numero: number) {
+  return page.getByRole("region", { name: `${numero}º Quadrimestre`, exact: true });
+}
+
+/** Abre a rodada no cartão do quadrimestre, com o prazo informado (aaaa-mm-dd). */
+async function abrirNoCartao(page: Page, numero: number, prazo: string) {
+  const c = cartao(page, numero);
+  await c.getByRole("button", { name: /^Abrir (Avaliação|Feedback)/ }).click();
+  await c.getByLabel("Prazo para responder").fill(isoParaBr(prazo));
+  await c.getByRole("button", { name: "Confirmar abertura" }).click();
+  await expect(c.getByRole("link", { name: /^Acompanhar/ })).toBeVisible();
+}
+
+/** Abre, em "Para você responder", a lista de uma rodada (ex.: "3º Quadrimestre · 2026/2027"). */
+async function abrirParaResponder(page: Page, rotulo: string) {
+  await page.getByRole("region", { name: "Para você responder" }).getByRole("link", { name: new RegExp(rotulo) }).click();
+  await expect(page.getByRole("heading", { level: 1, name: new RegExp(rotulo.replace(" · ", " de ")) })).toBeVisible();
+}
+
 /** Marca a mesma nota (1 a 5) em todas as perguntas do formulário. */
 async function marcarTodas(page: Page, nota: number) {
   const grupos = page.getByRole("main").getByRole("group");
@@ -227,15 +247,14 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   // Coordenação abre a Avaliação do quadrimestre atual.
   await entrarComoAdmin(admin);
   await irPara(admin, "/desempenho/avaliacao");
-  await admin.getByLabel("Quadrimestre", { exact: true }).selectOption({ label: rotuloAtual });
-  await admin.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(7)));
-  await admin.getByRole("button", { name: "Abrir", exact: true }).click();
-  await expect(admin.getByText(/aberta \(formulário versão \d\)/)).toBeVisible();
+  await abrirNoCartao(admin, atual.numero, dataEm(7));
 
   // Preceptor avalia um residente e opta por não avaliar outro.
   await entrarComoResidente(preceptor, "preceptor3@atlas.test");
   await irPara(preceptor, "/desempenho/avaliacao");
-  const minhas = preceptor.getByRole("region", { name: new RegExp(`Suas avaliações · ${atual.numero}º Quadrimestre`) });
+  await abrirParaResponder(preceptor, rotuloAtual);
+  const listaPreceptor = preceptor.url();
+  const minhas = preceptor.getByRole("main");
   await minhas.getByRole("link", { name: /Residente ME2 2/ }).click();
   await expect(preceptor.getByRole("heading", { name: "Residente ME2 2", level: 1 })).toBeVisible();
   await expect(preceptor.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
@@ -244,27 +263,25 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await preceptor.getByRole("button", { name: "Salvar avaliação" }).click();
   await expect(preceptor.getByText("Avaliação salva.")).toBeVisible();
 
-  await irPara(preceptor, "/desempenho/avaliacao");
+  await irPara(preceptor, listaPreceptor);
   await expect(minhas.getByRole("link", { name: /Residente ME2 2/ })).toContainText("Avaliado");
   await minhas.getByRole("link", { name: /Residente ME2 3/ }).click();
   await preceptor.getByRole("button", { name: "Não avaliar este residente" }).click();
   await preceptor.getByRole("dialog").getByRole("button", { name: "Não avaliar este residente" }).click();
-  await irPara(preceptor, "/desempenho/avaliacao");
+  await irPara(preceptor, listaPreceptor);
   await expect(minhas.getByRole("link", { name: /Residente ME2 3/ })).toContainText("Não avaliado");
 
   // Coordenação também avalia o residente (peso 10), finaliza e publica.
   await irPara(admin, "/desempenho/avaliacao");
-  await admin
-    .getByRole("region", { name: new RegExp(`Suas avaliações · ${atual.numero}º Quadrimestre`) })
-    .getByRole("link", { name: /Residente ME2 2/ })
-    .click();
+  await abrirParaResponder(admin, rotuloAtual);
+  await admin.getByRole("main").getByRole("link", { name: /Residente ME2 2/ }).click();
   await expect(admin.getByRole("heading", { name: "Residente ME2 2", level: 1 })).toBeVisible();
   await marcarTodas(admin, 5);
   await admin.getByRole("button", { name: "Salvar avaliação" }).click();
   await expect(admin.getByText("Avaliação salva.")).toBeVisible();
 
   await irPara(admin, "/desempenho/avaliacao");
-  await admin.getByRole("link", { name: "Acompanhar" }).first().click();
+  await cartao(admin, atual.numero).getByRole("link", { name: /^Acompanhar/ }).click();
   await expect(admin.getByRole("heading", { name: `Avaliação · ${atual.numero}º Quadrimestre de ${rotuloAnoResidencia(atual.anoInicio)}` })).toBeVisible();
   await admin.getByRole("button", { name: "Finalizar agora" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
@@ -292,6 +309,21 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await irPara(admin, "/desempenho/configuracoes");
   await expect(admin.getByRole("region", { name: rotuloAtual })).toContainText("Finalizado");
 
+  // Excluir a Avaliação (menu "Mais ações", com confirmação) apaga também a nota que ela publicou.
+  await irPara(admin, "/desempenho/avaliacao");
+  const c = cartao(admin, atual.numero);
+  await expect(c).toContainText("Notas publicadas em");
+  await c.getByLabel(/^Mais ações/).click();
+  await c.getByRole("button", { name: "Excluir Avaliação" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Excluir Avaliação" }).click();
+  await expect(c.getByRole("button", { name: /^Abrir Avaliação/ })).toBeVisible();
+  await irPara(residente, "/desempenho/historico?aba=ME2");
+  await expect(
+    residente.getByRole("table").getByRole("row", { name: new RegExp(`^${atual.numero}º Quadrimestre`) }),
+  ).not.toContainText("9,50");
+  await irPara(admin, "/admin/auditoria");
+  await expect(admin.getByText("rodada.excluida").first()).toBeVisible();
+
   await ctxAdmin.close();
   await ctxPreceptor.close();
   await ctxResidente.close();
@@ -310,15 +342,14 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
 
   await entrarComoAdmin(admin);
   await irPara(admin, "/desempenho/feedback");
-  await admin.getByLabel("Quadrimestre", { exact: true }).selectOption({ label: rotuloAtual });
-  await admin.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(10)));
-  await admin.getByRole("button", { name: "Abrir", exact: true }).click();
-  await expect(admin.getByText(/Feedback do .* aberta \(formulário versão \d\)/)).toBeVisible();
+  await abrirNoCartao(admin, atual.numero, dataEm(10));
 
   // Residente responde sobre o Preceptor Um (com comentário) e opta por não avaliar o Preceptor Dois.
   await entrarComoResidente(residente, "me3.1@atlas.test");
   await irPara(residente, "/desempenho/feedback");
-  const lista = residente.getByRole("region", { name: new RegExp(`Seu feedback · ${atual.numero}º Quadrimestre`) });
+  await abrirParaResponder(residente, rotuloAtual);
+  const listaResidente = residente.url();
+  const lista = residente.getByRole("main");
   await lista.getByRole("link", { name: /Preceptor Um/ }).click();
   await expect(residente.getByRole("heading", { name: "Preceptor Um", level: 1 })).toBeVisible();
   await expect(residente.getByText("Suas respostas são anônimas para o preceptor.", { exact: false })).toBeVisible();
@@ -328,12 +359,12 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
   await residente.getByRole("button", { name: "Enviar feedback" }).click();
   await expect(residente.getByText("Feedback enviado.")).toBeVisible();
 
-  await irPara(residente, "/desempenho/feedback");
+  await irPara(residente, listaResidente);
   await lista.getByRole("link", { name: /Preceptor Dois/ }).click();
   await expect(residente.getByRole("heading", { name: "Preceptor Dois", level: 1 })).toBeVisible();
   await residente.getByRole("button", { name: "Não avaliar" }).click();
   await residente.getByRole("dialog").getByRole("button", { name: "Não avaliar" }).click();
-  await irPara(residente, "/desempenho/feedback");
+  await irPara(residente, listaResidente);
   await expect(lista.getByRole("link", { name: /Preceptor Dois/ })).toContainText("Não avaliado");
 
   // Antes da finalização, o preceptor não vê o resultado deste quadrimestre.
@@ -343,7 +374,7 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
 
   // Coordenação finaliza e identifica o autor do comentário (exige justificativa).
   await irPara(admin, "/desempenho/feedback");
-  await admin.getByRole("link", { name: "Acompanhar" }).first().click();
+  await cartao(admin, atual.numero).getByRole("link", { name: /^Acompanhar/ }).click();
   await expect(admin.getByRole("button", { name: "Finalizar agora" })).toBeVisible();
   const roundUrl = admin.url();
   await admin.getByRole("button", { name: "Finalizar agora" }).click();
@@ -403,12 +434,7 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
 
   await entrarComoAdmin(admin);
   await irPara(admin, "/desempenho/avaliacao");
-  await admin
-    .getByLabel("Quadrimestre", { exact: true })
-    .selectOption({ label: `${alvo.numero}º Quadrimestre · ${rotuloAnoResidencia(alvo.anoResidencia)}` });
-  await admin.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(3)));
-  await admin.getByRole("button", { name: "Abrir", exact: true }).click();
-  await expect(admin.getByText(/aberta \(formulário versão \d\)/)).toBeVisible();
+  await abrirNoCartao(admin, alvo.numero, dataEm(3));
 
   // Em dia: no Início (prazos em aberto), não no sino.
   await entrarComoResidente(preceptor, "preceptor2@atlas.test");
@@ -435,15 +461,12 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
   const noSino = preceptor.getByRole("link", { name: new RegExp(`Avaliação do ${rotulo}: prazo vencido`) }).first();
   await expect(noSino).toBeVisible();
   await noSino.click();
-  await expect(preceptor).toHaveURL(/\/desempenho\/avaliacao$/);
+  await expect(preceptor).toHaveURL(/\/desempenho\/avaliacao\/[^/]+$/);
+  await expect(preceptor.getByRole("heading", { level: 1, name: new RegExp(`Avaliação · ${alvo.numero}º Quadrimestre`) })).toBeVisible();
 
   // A coordenação finaliza: a pendência some para o preceptor e vira "publique as notas" para ela.
   await irPara(admin, "/desempenho/avaliacao");
-  await admin
-    .getByRole("listitem")
-    .filter({ hasText: `${alvo.numero}º Quadrimestre · ${rotuloAnoResidencia(alvo.anoResidencia)}` })
-    .getByRole("link", { name: "Acompanhar" })
-    .click();
+  await cartao(admin, alvo.numero).getByRole("link", { name: /^Acompanhar/ }).click();
   await admin.getByRole("button", { name: "Finalizar agora" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
   await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
@@ -476,11 +499,7 @@ test("resultados por ano da residência e arquivamento manual pela coordenação
   // Coordenação arquiva o resultado.
   await entrarComoAdmin(admin);
   await irPara(admin, "/desempenho/feedback?ano=2026");
-  await admin
-    .getByRole("listitem")
-    .filter({ hasText: "2º Quadrimestre · 2026/2027" })
-    .getByRole("link", { name: "Ver resultados" })
-    .click();
+  await cartao(admin, 2).getByRole("link", { name: /^Ver resultado/ }).click();
   await admin.getByRole("button", { name: "Arquivar resultados" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Arquivar resultados" }).click();
   await expect(admin.getByText(/Arquivada em/)).toBeVisible();
@@ -518,18 +537,36 @@ test("seletor de ano: só o ano atual e os cinco seguintes; abre Avaliação em 
 
   await anos.getByRole("link", { name: rotuloAnoResidencia(proximo) }).click();
   await expect(page).toHaveURL(new RegExp(`ano=${proximo}`));
-  await expect(page.getByRole("heading", { name: `Abrir Avaliação · ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
-  await page
-    .getByLabel("Quadrimestre", { exact: true })
-    .selectOption({ label: `1º Quadrimestre · ${rotuloAnoResidencia(proximo)}` });
-  await page.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(120)));
-  await page.getByRole("button", { name: "Abrir", exact: true }).click();
-  await expect(page.getByText(`Avaliação do 1º Quadrimestre de ${rotuloAnoResidencia(proximo)} aberta`)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: `Avaliação nos quadrimestres de ${rotuloAnoResidencia(proximo)}` }),
+  ).toBeVisible();
+  await abrirNoCartao(page, 1, dataEm(120));
   await irPara(page, `/desempenho/avaliacao?ano=${proximo}`);
-  await expect(page.getByRole("heading", { name: `Acompanhamento · ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: `1º Quadrimestre · ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
+  await expect(cartao(page, 1)).toContainText("Aberto");
+  await expect(cartao(page, 2)).toContainText("Não aberto");
+
+  // Rodada aberta de outro ano não aparece nos cartões do ano atual: vira só um aviso com link.
+  await irPara(page, "/desempenho/avaliacao");
+  await expect(page.getByRole("note")).toContainText(`1º Quadrimestre · ${rotuloAnoResidencia(proximo)}`);
 
   // O servidor recusa ano anterior, mesmo que alguém monte o pedido à mão: a opção nem aparece na tela.
   await irPara(page, `/desempenho/avaliacao?ano=${atual - 1}`);
   await expect(anos.getByRole("link", { name: rotuloAnoResidencia(atual) })).toHaveAttribute("aria-current", "page");
+});
+
+test("excluir pela tela de resultado da rodada volta para a lista", async ({ page }) => {
+  const proximo = quadrimestreDaData(dataEm(0)).anoInicio + 1;
+  await entrarComoAdmin(page);
+  await irPara(page, `/desempenho/feedback?ano=${proximo}`);
+  await abrirNoCartao(page, 2, dataEm(200));
+  await cartao(page, 2).getByRole("link", { name: /^Acompanhar/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Feedback · 2º Quadrimestre de ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
+
+  await page.getByRole("button", { name: "Excluir Feedback" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toContainText("Não pode ser desfeito.");
+  await dialogo.getByRole("button", { name: "Excluir Feedback" }).click();
+  await expect(page).toHaveURL(/\/desempenho\/feedback$/);
+  await irPara(page, `/desempenho/feedback?ano=${proximo}`);
+  await expect(cartao(page, 2).getByRole("button", { name: /^Abrir Feedback/ })).toBeVisible();
 });

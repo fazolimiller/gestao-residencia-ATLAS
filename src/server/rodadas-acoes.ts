@@ -389,3 +389,56 @@ export async function arquivarRodada(id: string, arquivar: boolean): Promise<Est
   revalidar();
   return { ok: arquivar ? "Resultados arquivados." : "Resultados desarquivados." };
 }
+
+/**
+ * Exclui uma rodada (Avaliação ou Feedback) de vez: a rodada, todas as respostas e comentários e,
+ * na Avaliação com notas publicadas, a nota Ético-profissional que ela levou ao Histórico daquele
+ * quadrimestre. Não pode ser desfeito; fica registrado na auditoria (só contagens).
+ */
+export async function excluirRodada(id: string): Promise<EstadoRodada> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const rodada = await db.formRound.findUnique({
+    where: { id },
+    select: {
+      kind: true,
+      termId: true,
+      gradesPublishedAt: true,
+      term: { select: { academicYear: true, number: true } },
+      _count: { select: { responses: true } },
+    },
+  });
+  if (!rodada) return { erro: "Rodada não encontrada." };
+
+  const notasApagadas = await db.$transaction(async (tx) => {
+    let apagadas = 0;
+    if (rodada.kind === "EVALUATION" && rodada.gradesPublishedAt) {
+      const r = await tx.termGrade.updateMany({
+        where: { termId: rodada.termId, ethical: { not: null } },
+        data: { ethical: null, updatedById: ator.id },
+      });
+      apagadas = r.count;
+      // Linhas que ficaram sem nenhuma nota deixam de existir.
+      await tx.termGrade.deleteMany({
+        where: { termId: rodada.termId, coordinatorExam: null, sbaExam: null, practical: null, ethical: null },
+      });
+    }
+    await tx.formRound.delete({ where: { id } });
+    return apagadas;
+  });
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "rodada.excluida",
+    entidade: "form_round",
+    entidadeId: id,
+    resumo: {
+      tipo: rodada.kind,
+      ano: rodada.term.academicYear,
+      numero: rodada.term.number,
+      respostas: rodada._count.responses,
+      notasEticasApagadas: notasApagadas,
+    },
+  });
+  revalidar();
+  return { ok: `${ROTULO_TIPO[rodada.kind]} excluída.` };
+}
