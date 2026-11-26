@@ -116,8 +116,8 @@ export function FormularioNotas({
       </div>
 
       <p className="text-xs text-ink-muted">
-        A Teórica é calculada (média das duas provas). A Ético-profissional é digitada por enquanto; quando a
-        Avaliação estiver pronta, ela virá das avaliações de preceptores e coordenação.
+        A Teórica é calculada (média das duas provas). A Ético-profissional normalmente vem da Avaliação
+        (publicada pela tela de resultado da Avaliação); digite aqui só quando não houver Avaliação no quadrimestre.
       </p>
       <div aria-live="polite">
         <Erro mensagem={estado.erro} />

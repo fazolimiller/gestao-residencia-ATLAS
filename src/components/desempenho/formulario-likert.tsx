@@ -17,12 +17,17 @@ export function FormularioLikert({
   conteudo,
   previa = false,
   prefixo = "q",
+  respostas,
+  comentario,
 }: {
   tipo: TipoFormulario;
   conteudo: ConteudoFormulario;
   previa?: boolean;
   /** Prefixo dos nomes dos campos (permite mais de um formulário na mesma página). */
   prefixo?: string;
+  /** Notas já dadas (na ordem das perguntas), para editar uma resposta. */
+  respostas?: number[];
+  comentario?: string | null;
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -73,6 +78,7 @@ export function FormularioLikert({
                     value={e.valor}
                     disabled={previa}
                     required={!previa}
+                    defaultChecked={respostas?.[i] === e.valor}
                     className="accent-petrol"
                   />
                   <span className="text-sm font-semibold text-navy">{e.valor}</span>
@@ -95,6 +101,7 @@ export function FormularioLikert({
             rows={3}
             maxLength={2000}
             disabled={previa}
+            defaultValue={comentario ?? undefined}
             className="mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink disabled:cursor-not-allowed"
           />
         </div>

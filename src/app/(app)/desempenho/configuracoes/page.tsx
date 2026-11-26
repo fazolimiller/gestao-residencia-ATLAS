@@ -4,6 +4,7 @@ import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { hojeBrasil, isoParaBr } from "@/lib/datas";
 import { obterParametros } from "@/lib/desempenho/consultas";
+import { situacoesPorQuadrimestre } from "@/lib/desempenho/rodadas-consultas";
 import {
   anosOferecidos,
   formatarNota,
@@ -11,7 +12,6 @@ import {
   periodoDoQuadrimestre,
   quadrimestreDaData,
   ROTULO_SITUACAO,
-  ROTULO_SITUACAO_FORMULARIO,
   rotuloAnoResidencia,
   rotuloQuadrimestre,
   situacaoDoQuadrimestre,
@@ -20,6 +20,7 @@ import {
   type SituacaoQuadrimestre,
 } from "@/lib/desempenho/regras";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
+import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
 import {
   BotaoCriarQuadrimestre,
   BotaoExcluirQuadrimestre,
@@ -35,13 +36,6 @@ const ESTILO_SITUACAO: Record<SituacaoQuadrimestre, string> = {
   futuro: "border border-line text-ink-secondary",
 };
 
-const ESTILO_FORMULARIO: Record<SituacaoFormulario, { pill: string; ponto: string }> = {
-  nao_aberto: { pill: "bg-bg text-ink-secondary", ponto: "bg-ink-muted" },
-  aberto: { pill: "bg-success/10 text-success", ponto: "bg-success" },
-  prazo_vencido: { pill: "bg-warning/10 text-warning", ponto: "bg-warning" },
-  finalizado: { pill: "bg-active text-petrol-text", ponto: "bg-petrol" },
-};
-
 function Selo({ situacao }: { situacao: SituacaoQuadrimestre }) {
   return (
     <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${ESTILO_SITUACAO[situacao]}`}>
@@ -50,31 +44,18 @@ function Selo({ situacao }: { situacao: SituacaoQuadrimestre }) {
   );
 }
 
-function SituacaoForm({ situacao }: { situacao: SituacaoFormulario }) {
-  const estilo = ESTILO_FORMULARIO[situacao];
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${estilo.pill}`}
-    >
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${estilo.ponto}`} />
-      {ROTULO_SITUACAO_FORMULARIO[situacao]}
-    </span>
-  );
-}
-
-/** Avaliação e Feedback do quadrimestre. Até os passos 3.4 e 3.5, nenhum formulário existe. */
-function situacaoDosFormularios(): { avaliacao: SituacaoFormulario; feedback: SituacaoFormulario } {
-  return { avaliacao: "nao_aberto", feedback: "nao_aberto" };
-}
+type SituacoesForms = { avaliacao: SituacaoFormulario; feedback: SituacaoFormulario };
+const SEM_RODADA: SituacoesForms = { avaliacao: "nao_aberto", feedback: "nao_aberto" };
 
 export default async function ConfiguracoesDesempenho() {
   await exigirPermissao("desempenho.gerenciar");
 
   const hoje = hojeBrasil();
   const atual = quadrimestreDaData(hoje);
-  const [quadrimestres, parametros] = await Promise.all([
+  const [quadrimestres, parametros, situacoes] = await Promise.all([
     db.academicTerm.findMany({ orderBy: [{ academicYear: "desc" }, { number: "asc" }] }),
     obterParametros(),
+    situacoesPorQuadrimestre(hoje),
   ]);
 
   const chave = (ano: number, numero: number) => `${ano}-${numero}`;
@@ -85,7 +66,7 @@ export default async function ConfiguracoesDesempenho() {
   const registroAtual = cadastrados.get(chave(atual.anoInicio, atual.numero));
   const periodoAtual = periodoDoQuadrimestre(atual.anoInicio, atual.numero);
   const progresso = situacaoDoQuadrimestre(atual.anoInicio, atual.numero, hoje);
-  const formsAtual = situacaoDosFormularios();
+  const formsAtual = situacoes.get(chave(atual.anoInicio, atual.numero)) ?? SEM_RODADA;
   const porcentagem = Math.round((progresso.diasDecorridos / progresso.diasTotais) * 100);
 
   return (
@@ -151,7 +132,7 @@ export default async function ConfiguracoesDesempenho() {
                 <p className="text-xs text-ink-muted">Preceptores e coordenação avaliam os residentes</p>
               </div>
             </div>
-            <SituacaoForm situacao={formsAtual.avaliacao} />
+            <SeloSituacaoFormulario situacao={formsAtual.avaliacao} />
           </div>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
             <div className="flex items-center gap-3">
@@ -161,7 +142,7 @@ export default async function ConfiguracoesDesempenho() {
                 <p className="text-xs text-ink-muted">Residentes avaliam o staff</p>
               </div>
             </div>
-            <SituacaoForm situacao={formsAtual.feedback} />
+            <SeloSituacaoFormulario situacao={formsAtual.feedback} />
           </div>
         </div>
       </section>
@@ -185,6 +166,7 @@ export default async function ConfiguracoesDesempenho() {
                     numero={numero}
                     id={cadastrados.get(chave(ano, numero))?.id}
                     hoje={hoje}
+                    forms={situacoes.get(chave(ano, numero)) ?? SEM_RODADA}
                   />
                 ))}
               </ul>
@@ -226,11 +208,13 @@ function CartaoQuadrimestre({
   numero,
   id,
   hoje,
+  forms,
 }: {
   ano: number;
   numero: NumeroQuadrimestre;
   id?: string;
   hoje: string;
+  forms: SituacoesForms;
 }) {
   const periodo = periodoDoQuadrimestre(ano, numero);
   const rotulo = rotuloQuadrimestre(numero);
@@ -251,7 +235,6 @@ function CartaoQuadrimestre({
   }
 
   const { situacao } = situacaoDoQuadrimestre(ano, numero, hoje);
-  const forms = situacaoDosFormularios();
   return (
     <li
       className={`flex flex-col gap-3 rounded-xl border p-4 ${
@@ -269,13 +252,13 @@ function CartaoQuadrimestre({
         <div className="flex items-center justify-between gap-2">
           <dt className="text-ink-secondary">Avaliação</dt>
           <dd>
-            <SituacaoForm situacao={forms.avaliacao} />
+            <SeloSituacaoFormulario situacao={forms.avaliacao} />
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-ink-secondary">Feedback</dt>
           <dd>
-            <SituacaoForm situacao={forms.feedback} />
+            <SeloSituacaoFormulario situacao={forms.feedback} />
           </dd>
         </div>
       </dl>

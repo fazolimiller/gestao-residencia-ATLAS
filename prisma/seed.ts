@@ -442,6 +442,67 @@ async function semearDesempenho() {
   }
 }
 
+/**
+ * Avaliação fictícia do 2º quadrimestre de 2026/2027, já finalizada e sem notas publicadas: a
+ * coordenação e os preceptores avaliaram os residentes ME1 (um preceptor optou por não avaliar um deles).
+ */
+async function semearAvaliacao() {
+  const termo = await db.academicTerm.findUnique({
+    where: { academicYear_number: { academicYear: 2026, number: 2 } },
+    select: { id: true },
+  });
+  const versao = await db.formVersion.findFirst({
+    where: { kind: "EVALUATION", publishedAt: { not: null } },
+    orderBy: { version: "asc" },
+    include: { questions: { orderBy: { position: "asc" } } },
+  });
+  if (!termo || !versao) return;
+  if (await db.formRound.findUnique({ where: { termId_kind: { termId: termo.id, kind: "EVALUATION" } } })) return;
+
+  const avaliadores = await db.user.findMany({
+    where: { email: { in: ["coordenacao@atlas.test", "preceptor1@atlas.test", "preceptor2@atlas.test"] } },
+    select: { id: true, role: true, email: true },
+  });
+  const residentes = await db.user.findMany({
+    where: { email: { startsWith: "me1." }, residentProfile: { isNot: null } },
+    select: { id: true, email: true },
+    orderBy: { email: "asc" },
+  });
+  const rodada = await db.formRound.create({
+    data: {
+      termId: termo.id,
+      kind: "EVALUATION",
+      versionId: versao.id,
+      deadline: new Date("2026-10-31T00:00:00Z"),
+      status: "FINALIZED",
+      finalizedAt: new Date("2026-11-03T12:00:00Z"),
+    },
+  });
+  for (const a of avaliadores) {
+    for (const [i, r] of residentes.entries()) {
+      const pulou = a.email === "preceptor2@atlas.test" && i === 0;
+      await db.formResponse.create({
+        data: {
+          roundId: rodada.id,
+          respondentId: a.id,
+          respondentRole: a.role,
+          targetId: r.id,
+          skipped: pulou,
+          answers: pulou
+            ? undefined
+            : {
+                create: versao.questions.map((q, j) => ({
+                  questionId: q.id,
+                  // 2 a 5, variando por residente, avaliador e pergunta (fictício).
+                  score: 2 + ((i * 2 + j + a.email.length) % 4),
+                })),
+              },
+        },
+      });
+    }
+  }
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -503,6 +564,7 @@ async function main() {
   await semearCientifico();
 
   await semearDesempenho();
+  await semearAvaliacao();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).

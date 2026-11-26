@@ -116,6 +116,9 @@ export async function excluirQuadrimestre(id: string): Promise<EstadoDesempenho>
   if (await db.termGrade.count({ where: { termId: id } })) {
     return { erro: "Há notas lançadas neste quadrimestre. Ele não pode ser excluído." };
   }
+  if (await db.formRound.count({ where: { termId: id } })) {
+    return { erro: "Há Avaliação ou Feedback aberto neste quadrimestre. Ele não pode ser excluído." };
+  }
   await db.academicTerm.delete({ where: { id } });
   await registrarAuditoria({
     atorId: ator.id,

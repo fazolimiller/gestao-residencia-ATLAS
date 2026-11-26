@@ -79,7 +79,6 @@ export const ITENS_MENU: ItemMenu[] = [
         rotulo: "Avaliação",
         icone: ClipboardCheck,
         acoes: ["desempenho.avaliar"],
-        emBreve: true,
       },
       { href: "/desempenho/avaliacao-pratica", rotulo: "Avaliação Prática", icone: Stethoscope, admin: true, emBreve: true },
       { href: "/desempenho/feedback", rotulo: "Feedback", icone: MessageSquareHeart, emBreve: true },

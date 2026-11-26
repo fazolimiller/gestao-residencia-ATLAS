@@ -201,3 +201,95 @@ test("formulários versionados: coordenação edita o rascunho, publica a versã
   await ctxAdmin.close();
   await ctxPreceptor.close();
 });
+
+/** Marca a mesma nota (1 a 5) em todas as perguntas do formulário. */
+async function marcarTodas(page: Page, nota: number) {
+  const grupos = page.getByRole("main").getByRole("group");
+  const total = await grupos.count();
+  for (let i = 0; i < total; i++) {
+    await grupos.nth(i).getByRole("radio", { name: new RegExp(`^${nota}`) }).check();
+  }
+}
+
+test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenação finaliza e publica a nota Ético-profissional", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const ctxResidente = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+  const residente = await ctxResidente.newPage();
+  const atual = quadrimestreDaData(dataEm(0));
+  const rotuloAtual = `${atual.numero}º Quadrimestre · ${rotuloAnoResidencia(atual.anoInicio)}`;
+
+  // Coordenação abre a Avaliação do quadrimestre atual.
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/avaliacao");
+  await admin.getByLabel("Quadrimestre", { exact: true }).selectOption({ label: rotuloAtual });
+  await admin.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(7)));
+  await admin.getByRole("button", { name: "Abrir", exact: true }).click();
+  await expect(admin.getByText(/aberta \(formulário versão \d\)/)).toBeVisible();
+
+  // Preceptor avalia um residente e opta por não avaliar outro.
+  await entrarComoResidente(preceptor, "preceptor3@atlas.test");
+  await irPara(preceptor, "/desempenho/avaliacao");
+  const minhas = preceptor.getByRole("region", { name: new RegExp(`Suas avaliações · ${atual.numero}º Quadrimestre`) });
+  await minhas.getByRole("link", { name: /Residente ME2 2/ }).click();
+  await expect(preceptor.getByRole("heading", { name: "Residente ME2 2", level: 1 })).toBeVisible();
+  await expect(preceptor.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
+  await marcarTodas(preceptor, 4);
+  await preceptor.getByLabel("Comentário (opcional)").fill("Muito pontual.");
+  await preceptor.getByRole("button", { name: "Salvar avaliação" }).click();
+  await expect(preceptor.getByText("Avaliação salva.")).toBeVisible();
+
+  await irPara(preceptor, "/desempenho/avaliacao");
+  await expect(minhas.getByRole("link", { name: /Residente ME2 2/ })).toContainText("Avaliado");
+  await minhas.getByRole("link", { name: /Residente ME2 3/ }).click();
+  await preceptor.getByRole("button", { name: "Não avaliar este residente" }).click();
+  await preceptor.getByRole("dialog").getByRole("button", { name: "Não avaliar este residente" }).click();
+  await irPara(preceptor, "/desempenho/avaliacao");
+  await expect(minhas.getByRole("link", { name: /Residente ME2 3/ })).toContainText("Não avaliado");
+
+  // Coordenação também avalia o residente (peso 10), finaliza e publica.
+  await irPara(admin, "/desempenho/avaliacao");
+  await admin
+    .getByRole("region", { name: new RegExp(`Suas avaliações · ${atual.numero}º Quadrimestre`) })
+    .getByRole("link", { name: /Residente ME2 2/ })
+    .click();
+  await expect(admin.getByRole("heading", { name: "Residente ME2 2", level: 1 })).toBeVisible();
+  await marcarTodas(admin, 5);
+  await admin.getByRole("button", { name: "Salvar avaliação" }).click();
+  await expect(admin.getByText("Avaliação salva.")).toBeVisible();
+
+  await irPara(admin, "/desempenho/avaliacao");
+  await admin.getByRole("link", { name: "Acompanhar" }).first().click();
+  await expect(admin.getByRole("heading", { name: `Avaliação · ${atual.numero}º Quadrimestre de ${rotuloAnoResidencia(atual.anoInicio)}` })).toBeVisible();
+  await admin.getByRole("button", { name: "Finalizar agora" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
+  await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
+
+  // (4 × 1 + 5 × 10) / 11 = 4,909 → × 2 = 9,82. O preceptor deixou um comentário, visível à coordenação.
+  const linha = admin.getByRole("row", { name: /Residente ME2 2/ });
+  await expect(linha).toContainText("9,82");
+  // Ajuste exige justificativa.
+  await admin.getByLabel("Nota final de Residente ME2 2").fill("9,5");
+  await admin.getByLabel("Justificativa do ajuste de Residente ME2 2").fill("Participação excepcional no plantão.");
+  await admin.getByRole("button", { name: "Publicar no Histórico" }).click();
+  await expect(admin.getByText(/publicadas no Histórico, com 1 ajuste\(s\) registrado\(s\) na auditoria/)).toBeVisible();
+
+  // Residente vê a nota Ético-profissional no Histórico; não acessa a Avaliação.
+  await entrarComoResidente(residente, "me2.2@atlas.test");
+  await irPara(residente, "/desempenho/historico?aba=ME2");
+  await expect(
+    residente.getByRole("table").getByRole("row", { name: new RegExp(`^${atual.numero}º Quadrimestre`) }),
+  ).toContainText("9,50");
+  await residente.goto("/desempenho/avaliacao");
+  await expect(residente).toHaveURL(/acesso=negado/);
+
+  // Quadrimestres mostra a Avaliação finalizada.
+  await irPara(admin, "/desempenho/configuracoes");
+  await expect(admin.getByRole("region", { name: rotuloAtual })).toContainText("Finalizado");
+
+  await ctxAdmin.close();
+  await ctxPreceptor.close();
+  await ctxResidente.close();
+});

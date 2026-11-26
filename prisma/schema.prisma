@@ -41,6 +41,9 @@ model User {
   announcements     Announcement[]
   announcementReads AnnouncementRead[]
 
+  formResponsesGiven    FormResponse[] @relation("FormRespondent")
+  formResponsesReceived FormResponse[] @relation("FormTarget")
+
   projectsCreated    Project[]           @relation("ProjectCreator")
   projectMemberships ProjectMember[]     @relation("ProjectMemberUser")
   productionsCreated ProjectProduction[] @relation("ProductionCreator")
@@ -688,6 +691,7 @@ model AcademicTerm {
   createdAt    DateTime @default(now())
 
   grades TermGrade[]
+  rounds FormRound[]
 
   @@unique([academicYear, number])
   @@map("academic_term")
@@ -755,6 +759,7 @@ model FormVersion {
   updatedAt      DateTime  @updatedAt
 
   questions FormQuestion[]
+  rounds    FormRound[]
 
   @@unique([kind, version])
   @@map("form_version")
@@ -769,6 +774,76 @@ model FormQuestion {
   title       String
   description String?
 
+  answers FormAnswer[]
+
   @@unique([versionId, position])
   @@map("form_question")
+}
+
+enum RoundStatus {
+  OPEN
+  FINALIZED
+}
+
+// Rodada de um formulário em um quadrimestre (uma Avaliação e um Feedback por quadrimestre).
+// Guarda a versão do formulário em vigor quando foi aberta. Termina quando todos respondem ou
+// quando a coordenação finaliza; o prazo vencido não fecha a rodada (só gera pendência).
+model FormRound {
+  id            String      @id @default(cuid())
+  termId        String
+  term          AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+  kind          FormKind
+  versionId     String
+  version       FormVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  // Último dia para responder (data de calendário).
+  deadline      DateTime    @db.Date
+  status        RoundStatus @default(OPEN)
+  openedById    String?
+  openedAt      DateTime    @default(now())
+  finalizedById String?
+  finalizedAt   DateTime?
+  // Avaliação: quando as notas Ético-profissional foram publicadas no Histórico.
+  gradesPublishedAt DateTime?
+
+  responses FormResponse[]
+
+  @@unique([termId, kind])
+  @@map("form_round")
+}
+
+// Resposta de uma pessoa sobre outra em uma rodada. Avaliação: staff (respondente) sobre residente
+// (alvo). Feedback: residente sobre o staff. Quem respondeu fica gravado, mas a tela do Feedback
+// nunca o mostra (anonimato na tela). `skipped` = optou por não avaliar essa pessoa.
+model FormResponse {
+  id             String   @id @default(cuid())
+  roundId        String
+  round          FormRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  respondentId   String
+  respondent     User     @relation("FormRespondent", fields: [respondentId], references: [id], onDelete: Cascade)
+  // Perfil de quem respondeu no momento da resposta (define o peso na nota Ético-profissional).
+  respondentRole Role
+  targetId       String
+  target         User     @relation("FormTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  skipped        Boolean  @default(false)
+  comment        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  answers FormAnswer[]
+
+  @@unique([roundId, respondentId, targetId])
+  @@index([roundId, targetId])
+  @@map("form_response")
+}
+
+// Nota de 1 a 5 em uma pergunta.
+model FormAnswer {
+  responseId String
+  response   FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  score      Int
+
+  @@id([responseId, questionId])
+  @@map("form_answer")
 }
