@@ -8,7 +8,7 @@ import { Logo, LogoSimbolo } from "./logo";
 import { Sino, type ItemNotificacao, type PendenciaSino } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
-import { ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
+import { podeFazer, ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
 
 const CHAVE_GRUPOS = "atlas.menu.grupos";
 
@@ -51,9 +51,11 @@ function ativo(pathname: string, href: string) {
 /** Só esconde itens na interface; o acesso real é barrado no servidor. */
 function filtrarMenu(perfil: Perfil): ItemMenu[] {
   const coordenacao = perfil === "COORDINATOR";
-  return ITENS_MENU.filter((i) => coordenacao || !i.admin).map((i) => ({
+  const visivel = (i: Omit<ItemMenu, "subitens">) =>
+    (coordenacao || !i.admin) && (!i.acoes || i.acoes.some((a) => podeFazer(perfil, a)));
+  return ITENS_MENU.filter(visivel).map((i) => ({
     ...i,
-    subitens: i.subitens?.filter((s) => coordenacao || !s.admin),
+    subitens: i.subitens?.filter(visivel),
   }));
 }
 
@@ -184,8 +186,24 @@ export function AppShell({
                   } ${recolhido ? "lg:hidden" : ""}`}
                 >
                   <ul className="ml-5 flex min-h-0 flex-col gap-0.5 overflow-hidden border-l border-line pl-3">
-                    {subitens.map(({ href: h, rotulo: r, icone: Sub }) => {
+                    {subitens.map(({ href: h, rotulo: r, icone: Sub, emBreve: subEmBreve }) => {
                       const subAtual = ativo(pathname, h);
+                      if (subEmBreve) {
+                        return (
+                          <li key={h} className="first:mt-1">
+                            <span
+                              aria-disabled="true"
+                              className="flex cursor-not-allowed items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-muted"
+                            >
+                              <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
+                              {r}
+                              <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-bg px-2 py-0.5 text-[11px] font-semibold">
+                                Em breve
+                              </span>
+                            </span>
+                          </li>
+                        );
+                      }
                       return (
                         <li key={h} className="first:mt-1">
                           <Link

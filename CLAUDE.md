@@ -12,7 +12,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Vitest (unidade) e Playwright (fluxos principais)
 - Docker Compose para o PostgreSQL local
 - Arquivos do Científico: driver de armazenamento em `src/lib/armazenamento.ts` (`local` em desenvolvimento e testes, `s3` compatível com S3 em produção; escolher `STORAGE_DRIVER` explicitamente em produção). Bucket sempre privado; download só pelo servidor.
-- Próximos passos (ver `docs/PLANO.md`): 3 Avaliações (Pesquisa anônima e Desempenho por competências), 4 Dashboard (Início). O Passo 2 (Científico: trabalhos, Biblioteca com a pasta Modelos e relatórios da COREME) está implementado. Escala automática (OR-Tools) abandonada por enquanto: não implementar.
+- Próximos passos (ver `docs/PLANO.md`): 3 Desempenho (Histórico, Avaliação, Avaliação Prática, Feedback e Ocorrências; ver seção 3.5 do plano), 4 Dashboard (Início). O Passo 2 (Científico: trabalhos, Biblioteca com a pasta Modelos e relatórios da COREME) está implementado. Escala automática (OR-Tools) abandonada por enquanto: não implementar.
 
 ## Idioma e formatos
 - Interface, mensagens, commits e documentação em português do Brasil.
@@ -50,5 +50,5 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Checagem completa (lint, tipos e testes): `npm run check`
 - Testes de unidade: `npm test`; ponta a ponta (Playwright, Edge instalado, banco `atlas_e2e`): `npm run e2e`
 - Migrar banco: `npx prisma migrate dev`; popular seeds fictícios: `npm run db:seed`
-- Menu lateral por módulos: tudo de escala (quadro de rodízio, escala do mês, minha escala, folgas, regras de folga, serviços e feriados) fica como subitem de "Escalas"; Científico tem os subitens Trabalhos, Biblioteca (com a pasta Modelos) e Relatórios (coordenação); Avaliações é módulo futuro (aparece como "Em breve"). Itens em `src/components/layout/menu-itens.ts`. Regras do Científico (funções puras e testadas) em `src/lib/cientifico/regras.ts`.
+- Menu lateral por módulos: tudo de escala (quadro de rodízio, escala do mês, minha escala, folgas, regras de folga, serviços e feriados) fica como subitem de "Escalas"; Científico tem os subitens Trabalhos, Biblioteca (com a pasta Modelos) e Relatórios (coordenação); Desempenho (antigo "Avaliações") é o Passo 3, com os subitens Histórico, Avaliação, Avaliação Prática (só coordenação), Feedback, Ocorrências e Quadrimestres (só coordenação); subitem ainda não construído fica com `emBreve`, e `acoes` filtra o item por permissão. Regras do Desempenho em `src/lib/desempenho/regras.ts`. Itens em `src/components/layout/menu-itens.ts`. Regras do Científico (funções puras e testadas) em `src/lib/cientifico/regras.ts`.
 - Perfis: `COORDINATOR` (inclui as funções de administração), `PRECEPTOR`, `RESIDENT`; matriz em `src/lib/rbac/permissoes.ts`. Anos: ME1, ME2, ME3.

@@ -14,7 +14,7 @@ Documento de referência. Ele resume o que foi decidido na conversa de concepç�
 - **Exportação:** a Escala do mês pode ser exportada em PDF por qualquer usuário (folgas, Endoscopia, Ambulatório, Diurno e Noturno), com a mesma visibilidade da tela.
 - **Menu:** grupos com subitens são recolhíveis e começam recolhidos (abrem sozinhos se a página atual estiver dentro deles); a escolha fica lembrada no navegador.
 - **Início:** provisório (saudação e atalhos); virará dashboard no Passo 4.
-- **Próximos passos:** 2 Científico, 3 Avaliações (com Pesquisa), 4 Dashboard. A escala inteligente foi abandonada por enquanto.
+- **Próximos passos:** 2 Científico (implementado), 3 Desempenho (Histórico, Avaliação, Avaliação Prática, Feedback e Ocorrências), 4 Dashboard. A escala inteligente foi abandonada por enquanto.
 - **Segurança:** limite de tentativas de login no banco (por IP e por IP + e-mail), cabeçalhos HTTP e CSP em produção, auditoria das ações administrativas. Veja `docs/SEGURANCA.md`.
 
 ## 1. Visão
@@ -23,7 +23,7 @@ Uma plataforma única para a residência de anestesiologia, que substitui planil
 - **Escalas:** estágios internos e externos, plantões, escala de feriados e pedidos de folga.
 - **Trabalhos científicos:** reunir documentos, manter modelos padronizados e acompanhar prazos.
 - **Comunicação:** avisos internos para residentes e staff.
-- **Avaliação:** desempenho dos residentes e pesquisa de satisfação/disposição dos chefes, com anonimato quando fizer sentido.
+- **Desempenho:** histórico de notas dos residentes (Teórica, Prática e Ético-profissional), avaliação dos residentes pelo staff, feedback anônimo dos residentes sobre o staff e ocorrências enviadas à coordenação.
 
 Cada usuário entra com o seu login e vê só o que o perfil permite.
 
@@ -32,8 +32,8 @@ Cada usuário entra com o seu login e vê só o que o perfil permite.
 | Perfil | O que faz |
 |---|---|
 | **Coordenador** | Tudo: usuários, configurações, auditoria, monta e publica escalas, aprova folgas, publica avisos, vê relatórios e resultados agregados. Tem função de admin |
-| **Preceptor** | Vê escalas, lê avisos, responde pesquisas; no Científico orienta e edita os trabalhos em que participa e envia arquivos à Biblioteca (incluindo a pasta Modelos); na fase futura avalia residentes. |
-| **Residente** | Vê a própria escala e a geral, pede folga, lê avisos; no Científico cria trabalhos, edita aqueles em que participa e vê e baixa todos os outros; na fase futura responde avaliações. |
+| **Preceptor** | Vê escalas, lê avisos, no Científico orienta e edita os trabalhos em que participa e envia arquivos à Biblioteca (incluindo a pasta Modelos); no Desempenho avalia os residentes, vê o próprio feedback (sem ver nota de ninguém) e envia ocorrências. |
+| **Residente** | Vê a própria escala e a geral, pede folga, lê avisos; no Científico cria trabalhos, edita aqueles em que participa e vê e baixa todos os outros; no Desempenho vê o próprio histórico de notas, dá feedback anônimo ao staff e envia ocorrências. |
 
 Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 
@@ -86,10 +86,58 @@ Aba "Científico" no menu lateral (hoje aparece como "Em breve"; substitui o ant
 
 **Fora do primeiro corte:** checklists por etapa, busca de texto dentro dos arquivos e edição simultânea dentro do sistema.
 
-### 3.5 Avaliações (Passo 3)
-Aba "Avaliações" no menu lateral (hoje aparece como "Em breve"), com subseções:
-- **Pesquisa:** pesquisas anônimas dos residentes sobre preceptores e chefes (satisfação, ensino, supervisão), criadas pela coordenação. **Anonimato por desenho:** a identidade de quem respondeu fica separada das respostas (só se registra *quem* já respondeu, nunca *o quê*); resultados só aparecem com um número mínimo de respostas; a coordenação vê só resultados agregados.
-- **Desempenho:** avaliação de desempenho dos residentes por competências, ligada a cada estágio do rodízio, com **histórico de notas** por residente. Preceptores avaliam; o residente vê as próprias avaliações; a coordenação acompanha o consolidado por residente e por ano.
+### 3.5 Desempenho (Passo 3)
+Aba **"Desempenho"** no menu lateral (substitui o antigo "Avaliações", que aparece como "Em breve"), com cinco subitens:
+
+| Subitem | Quem vê | Quem preenche |
+|---|---|---|
+| **Histórico** | O residente (só as próprias notas) e a coordenação (todos) | Coordenação |
+| **Avaliação** | Preceptores e coordenação | Preceptores e coordenadores avaliam os residentes |
+| **Avaliação Prática** | Só a coordenação | Desativada ("Em breve") até a coordenação definir o formulário |
+| **Feedback** | O residente responde; o preceptor vê só o próprio resultado; a coordenação vê tudo | Residentes, de forma anônima |
+| **Ocorrências** | Quem enviou (só as próprias) e a coordenação (todas) | Residentes e preceptores enviam; a coordenação responde |
+
+Preceptores **não veem nota de ninguém**.
+
+Há ainda um sexto subitem, **Quadrimestres** (só coordenação), em `/desempenho/configuracoes`: cadastro dos quadrimestres e dos parâmetros (nota mínima e pesos). Enquanto um subitem não fica pronto, ele aparece como "Em breve".
+
+**Andamento:** 3.1 Base **implementado** (menu por perfil, quadrimestres do ano atual e dos cinco seguintes, parâmetros, permissões; modelos `AcademicTerm` e `PerformanceSettings`; regras puras em `src/lib/desempenho/regras.ts`). Próximos: 3.2 Histórico, 3.3 Formulários versionados, 3.4 Avaliação, 3.5 Feedback, 3.6 Pendências, 3.7 Ocorrências.
+
+**Ciclo quadrimestral (peça central).** O ano da residência vai de **março a fevereiro** e tem três quadrimestres: **1° Quadrimestre** (março a junho), **2° Quadrimestre** (julho a outubro) e **3° Quadrimestre** (novembro a fevereiro). As notas são computadas em junho, outubro e fevereiro. A coordenação cadastra os quadrimestres do ano da residência atual e dos cinco seguintes (anos anteriores não aparecem na tela de Quadrimestres; as notas antigas dos atuais ME2 e ME3 serão tratadas no lançamento do Histórico, passo 3.2), abre a Avaliação e o Feedback de cada um com um prazo e finaliza. Notas, avaliações e feedbacks ficam ligados ao quadrimestre, e cada nota guarda o ano do residente naquele momento (ME1, ME2 ou ME3).
+
+**Histórico.** Notas de **0 a 10** em três dimensões, conforme o MEC: **Teórica**, **Prática** e **Ético-profissional**. Mostrado em **três abas, uma por ano (ME1, ME2 e ME3)**, cada uma com os três quadrimestres e a **média anual de cada dimensão** (não há nota final que junte as dimensões).
+- **Teórica:** média da **Prova do Coordenador** e da **Prova da SBA**, ambas aplicadas em todo quadrimestre. O residente vê as duas provas e a média.
+- **Prática:** digitada pela coordenação. No futuro virá da Avaliação Prática.
+- **Ético-profissional:** calculada a partir da Avaliação. A coordenação confere e pode ajustar (com justificativa registrada na auditoria).
+- **Nota mínima de aprovação: 7**, valendo para todas as dimensões, tanto no quadrimestre quanto na média anual. Notas abaixo de 7 aparecem destacadas em vermelho. A nota mínima fica em configuração.
+- O residente vê as notas **assim que a coordenação as lança**.
+
+**Avaliação (gera a nota Ético-profissional).** A cada quadrimestre, preceptores e coordenadores avaliam **todos os residentes**. Cada um pode optar por não avaliar um residente específico. É obrigatória dentro do prazo, e cada avaliador vê só as avaliações que ele mesmo fez.
+- **Pontos avaliados:** Responsabilidade; Assiduidade e pontualidade; Cumprimento das tarefas; Comprometimento com o programa; Comunicação e relacionamento interpessoal; Comportamento ético e integração com a equipe.
+- Cada ponto recebe nota de **1 a 5**. As perguntas definitivas serão escritas depois: o formulário é **versionado e editável pela coordenação**, e a primeira versão traz os seis pontos acima.
+- **Cálculo:** a nota de cada avaliador é a média dos pontos (de 1 a 5). A nota do residente é a média ponderada entre os avaliadores, com **peso 10 para coordenadores** e **peso 1 para preceptores** (pesos em configuração). O resultado é **multiplicado por 2** para ir à escala de 0 a 10 (1 → 2; 5 → 10).
+
+**Avaliação Prática.** Subitem visível só à coordenação, desativado ("Em breve"). Quando o formulário de avaliação objetiva for definido, ele vai derivar a nota Prática do quadrimestre.
+
+**Feedback (residentes avaliam o staff).** Quadrimestral, nos mesmos períodos das provas. A coordenação libera o formulário com um prazo. O residente avalia **cada preceptor e cada coordenador individualmente** e pode optar por não avaliar algum deles. É obrigatório dentro do prazo. O formulário é versionado e editável pela coordenação; cada quadrimestre congela a versão usada.
+- **Escala Likert de 1 a 5:** 1 Muito insatisfatório, 2 Insatisfatório, 3 Regular, 4 Bom, 5 Excelente.
+- **Uma nota por dimensão (3 notas por preceptor).** Os itens de cada dimensão não recebem nota: aparecem como subtítulo, para descrever o que está sendo avaliado.
+- **1. Qualidade do ensino e transmissão do conhecimento.** *Conhecimento técnico do preceptor e capacidade de transmiti-lo aos médicos em especialização.* Itens: explica conceitos e fundamenta as condutas; estimula o raciocínio clínico e o pensamento crítico; oferece oportunidades de aprendizado durante as atividades.
+- **2. Supervisão e acessibilidade.** *Envolvimento do staff na formação prática do residente.* Itens: oferece supervisão adequada ao nível de experiência do residente; está disponível para orientar e esclarecer dúvidas; fornece feedback construtivo sobre o desempenho; estimula autonomia progressiva, respeitando os limites de segurança; demonstra interesse no desenvolvimento técnico do residente.
+- **3. Profissionalismo e ética.** *Postura do staff e sua contribuição para um ambiente educacional saudável.* Itens: trata os residentes com respeito e cordialidade; mantém postura ética e profissional; demonstra abertura ao diálogo e a diferentes opiniões; estimula um ambiente de aprendizado seguro, sem constrangimentos; apresenta postura colaborativa e bom relacionamento com a equipe.
+- **Comentário opcional**, com o aviso no formulário: *"Os comentários serão enviados diretamente ao preceptor."* Não há moderação. O comentário aparece com a data.
+- **Anonimato na tela.** O autor fica gravado no banco, mas nenhuma tela o mostra. Aviso no formulário: *"Suas respostas são anônimas para o preceptor. A coordenação pode identificar o autor somente em situações excepcionais, com registro em auditoria."* Para ver o autor, a coordenação usa a ação **"Identificar autor"**, que exige justificativa e fica registrada na auditoria.
+- **Resultados.** O preceptor vê só o próprio resultado: a média de cada uma das 3 dimensões e os comentários anônimos. A coordenação vê o resultado de todos, inclusive um comparativo entre eles. O preceptor só vê o resultado depois que o formulário é **finalizado**.
+
+**Prazos e finalização (Avaliação e Feedback).** O formulário só termina quando **todos responderam** ou quando a **coordenação o finaliza** e publica os resultados. Enquanto o formulário estiver aberto, o Início mostra a pendência a cada usuário que ainda precisa responder, com o prazo e o link. Depois do prazo, o usuário recebe aviso no sino com link para responder, e o formulário continua aberto até ser finalizado. As pendências são calculadas ao abrir o sistema, como no Científico.
+
+**Ocorrências.** Formulário enviado por residentes e preceptores à coordenação. A coordenação não cria ocorrências: só analisa e responde.
+- **Campos:** envolvido (escolhido entre os usuários cadastrados: residentes, preceptores ou coordenadores); outras pessoas relacionadas (texto livre, opcional); **data do ocorrido**; **local**; relato breve; **anexos** (PDF ou imagem, até 10 MB cada, no mesmo armazenamento privado do Científico).
+- **Protocolo** em cada ocorrência (ex.: OC-2026-014).
+- **Sigilo:** só quem enviou e a coordenação veem a ocorrência. O envolvido não é informado. Todos os coordenadores veem todas as ocorrências, inclusive as que citam um coordenador.
+- **Fluxo:** Aberta → Respondida (fechada), ou Cancelada. Quem enviou pode cancelar enquanto não houver resposta. A coordenação responde **uma vez**; a resposta não pode ser editada e mostra o nome do coordenador que a escreveu. Não há réplica. A coordenação é avisada no sino quando chega uma ocorrência nova, e quem enviou é avisado quando ela é respondida.
+
+**Auditoria:** lançamento e ajuste de notas, criação e finalização de quadrimestres e formulários, edição de formulários, identificação de autor de feedback e resposta a ocorrência.
 
 ### 3.6 Dashboard (Passo 4)
 A tela Início será um painel com os principais indicadores da residência, consolidando as demais seções (escala, folgas, avisos, trabalhos ativos, avaliações pendentes). Até lá ela é provisória: saudação e atalhos.
@@ -145,7 +193,7 @@ Guardar em tabela de configuração, editável pelo administrador, com valores d
 - Perfis aplicados no servidor; testes de permissão por perfil.
 - Auditoria de ações administrativas (criar/editar usuário, publicar escala, decidir folga).
 - Minimização de dados; sem dados pessoais em logs; política de retenção definida antes de produção.
-- Avaliações (Passo 3): anonimato por desenho nas pesquisas e acesso mínimo às avaliações.
+- Desempenho (Passo 3): notas visíveis só ao próprio residente e à coordenação; feedback anônimo na tela, com aviso transparente ao residente e identificação do autor só pela coordenação, com justificativa e auditoria; ocorrências sigilosas (só quem enviou e a coordenação).
 - Antes de usar com pessoas reais: avisar a COREME e a TI da instituição e definir responsável pelos dados.
 
 ## 8. Identidade visual
@@ -159,7 +207,7 @@ Ver `brand/README.md`. Resumo: bússola em rosa dos ventos, azul-marinho #17324D
 | **0. Fundação** | Repositório, Docker, Next.js, tokens da marca, login, perfis, seeds, CI (lint, tipos, testes). | Login por perfil funciona e as rotas respeitam permissões. |
 | **1. MVP** | Escalas (estágios e plantões, calendário, feriados, alertas), pedidos de folga, avisos, notificações internas, menu lateral e telas com a marca. | Coordenação monta e publica uma escala de um mês; residente pede folga e é avisado da decisão; avisos chegam por perfil. |
 | **2. Científico** | Aba Científico: Trabalhos (participantes, linha do tempo de 11 etapas, CEP, produções, arquivos e histórico), Biblioteca com a pasta Modelos (pastas, upload/link) e relatórios da COREME. Armazenamento de arquivos em S3 compatível, com link externo para arquivos grandes. | Cada residente acompanha seu trabalho; qualquer usuário encontra e baixa documentos; coordenação vê os trabalhos ativos, as pendências e exporta o relatório. |
-| **3. Avaliações** | Aba Avaliações: subseção Pesquisa (pesquisas anônimas sobre preceptores e chefes) e Desempenho (avaliação por competências e histórico de notas). | Pesquisas anônimas com resultados agregados e mínimo de respostas; preceptores avaliam ao fim do estágio e o residente vê o histórico. |
+| **3. Desempenho** | Aba Desempenho: ciclo quadrimestral, Histórico (ME1 a ME3), Avaliação (gera a nota Ético-profissional), Avaliação Prática ("Em breve"), Feedback anônimo e Ocorrências. | A coordenação lança as notas e o residente vê o próprio histórico; o staff avalia e a nota Ético-profissional é calculada; o residente dá feedback e o preceptor vê só o próprio resultado; as ocorrências são enviadas e respondidas. |
 | **4. Dashboard** | Tela Início como painel de indicadores. | Coordenação e residentes enxergam o essencial da residência em uma tela. |
 
 Escala inteligente e demais itens: veja 3.7 (fora do plano por enquanto).

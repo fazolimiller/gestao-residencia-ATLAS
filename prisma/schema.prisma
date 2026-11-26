@@ -669,3 +669,36 @@ model Document {
   @@index([ownerId])
   @@map("document")
 }
+
+// ---------------------------------------------------------------------------
+// Desempenho (Passo 3)
+// ---------------------------------------------------------------------------
+
+// Quadrimestre do ano da residência (março a fevereiro). As datas não são gravadas: saem de
+// `academicYear` e `number` (ver `src/lib/desempenho/regras.ts`).
+// 1º: março a junho; 2º: julho a outubro; 3º: novembro a fevereiro do ano seguinte.
+model AcademicTerm {
+  id           String   @id @default(cuid())
+  // Ano em que o ano da residência começa (2026 = março/2026 a fevereiro/2027).
+  academicYear Int
+  // 1, 2 ou 3 (restrição na migração).
+  number       Int
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@unique([academicYear, number])
+  @@map("academic_term")
+}
+
+// Parâmetros do Desempenho, editáveis pela coordenação. Linha única (id = "default").
+model PerformanceSettings {
+  id                String   @id @default("default")
+  // Nota mínima de aprovação (0 a 10), vale para todas as dimensões, no quadrimestre e na média anual.
+  passingGrade      Decimal  @default(7) @db.Decimal(4, 2)
+  // Peso da avaliação de cada coordenador e de cada preceptor na nota Ético-profissional.
+  coordinatorWeight Int      @default(10)
+  preceptorWeight   Int      @default(1)
+  updatedAt         DateTime @updatedAt
+
+  @@map("performance_settings")
+}

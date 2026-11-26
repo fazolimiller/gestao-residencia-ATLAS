@@ -1,5 +1,12 @@
+import type { Acao } from "@/lib/rbac/permissoes";
 import {
   BarChart3,
+  FileWarning,
+  GraduationCap,
+  MessageSquareHeart,
+  Settings2,
+  Stethoscope,
+  TrendingUp,
   Library,
   CalendarClock,
   CalendarDays,
@@ -22,6 +29,8 @@ export type ItemMenu = {
   icone: LucideIcon;
   /** Só a coordenação vê (o controle real é feito no servidor). */
   admin?: boolean;
+  /** Aparece só para quem pode fazer alguma destas ações (o controle real é feito no servidor). */
+  acoes?: Acao[];
   /** Módulo ainda não construído: aparece desabilitado. */
   emBreve?: boolean;
   subitens?: Omit<ItemMenu, "subitens">[];
@@ -53,7 +62,31 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/cientifico/relatorios", rotulo: "Relatórios", icone: BarChart3, admin: true },
     ],
   },
-  { href: "/avaliacoes", rotulo: "Avaliações", icone: ClipboardCheck, emBreve: true },
+  {
+    href: "/desempenho",
+    rotulo: "Desempenho",
+    icone: TrendingUp,
+    subitens: [
+      {
+        href: "/desempenho/historico",
+        rotulo: "Histórico",
+        icone: GraduationCap,
+        acoes: ["desempenho.historico_proprio", "desempenho.gerenciar"],
+        emBreve: true,
+      },
+      {
+        href: "/desempenho/avaliacao",
+        rotulo: "Avaliação",
+        icone: ClipboardCheck,
+        acoes: ["desempenho.avaliar"],
+        emBreve: true,
+      },
+      { href: "/desempenho/avaliacao-pratica", rotulo: "Avaliação Prática", icone: Stethoscope, admin: true, emBreve: true },
+      { href: "/desempenho/feedback", rotulo: "Feedback", icone: MessageSquareHeart, emBreve: true },
+      { href: "/desempenho/ocorrencias", rotulo: "Ocorrências", icone: FileWarning, emBreve: true },
+      { href: "/desempenho/configuracoes", rotulo: "Quadrimestres", icone: Settings2, admin: true },
+    ],
+  },
   { href: "/admin/usuarios", rotulo: "Usuários", icone: Users, admin: true },
   { href: "/admin/auditoria", rotulo: "Auditoria", icone: History, admin: true },
 ];

@@ -19,6 +19,23 @@ const TODAS: Acao[] = [
   "biblioteca.gerenciar",
   "cientifico.excluir_projeto",
   "cientifico.relatorios",
+  "desempenho.gerenciar",
+  "desempenho.historico_proprio",
+  "desempenho.avaliar",
+  "desempenho.feedback_responder",
+  "desempenho.feedback_proprio",
+  "desempenho.identificar_autor",
+  "ocorrencia.enviar",
+  "ocorrencia.responder",
+];
+
+// O que só faz sentido para quem é avaliado ou relata: a coordenação não pede folga, não tem
+// histórico de notas, não dá feedback e não envia ocorrências (só responde).
+const SO_DE_QUEM_E_AVALIADO: Acao[] = [
+  "folga.pedir",
+  "desempenho.historico_proprio",
+  "desempenho.feedback_responder",
+  "ocorrencia.enviar",
 ];
 
 function permitidas(perfil: Perfil) {
@@ -26,20 +43,49 @@ function permitidas(perfil: Perfil) {
 }
 
 describe("matriz de permissões", () => {
-  it("coordenador faz tudo, exceto pedir folga", () => {
-    expect(permitidas("COORDINATOR")).toEqual(TODAS.filter((a) => a !== "folga.pedir").sort());
+  it("coordenador faz tudo, exceto o que é só de quem é avaliado (folga, histórico, feedback, ocorrência)", () => {
+    expect(permitidas("COORDINATOR")).toEqual(TODAS.filter((a) => !SO_DE_QUEM_E_AVALIADO.includes(a)).sort());
   });
 
-  it("preceptor vê escala publicada, lê avisos, cria trabalhos e envia à Biblioteca", () => {
+  it("preceptor vê escala, lê avisos, cria trabalhos, envia à Biblioteca, avalia, vê o próprio feedback e envia ocorrências", () => {
     expect(permitidas("PRECEPTOR")).toEqual(
-      ["aviso.ler", "biblioteca.enviar", "cientifico.criar", "cientifico.ver", "escala.ver_publicada"].sort(),
+      [
+        "aviso.ler",
+        "biblioteca.enviar",
+        "cientifico.criar",
+        "cientifico.ver",
+        "escala.ver_publicada",
+        "desempenho.avaliar",
+        "desempenho.feedback_proprio",
+        "ocorrencia.enviar",
+      ].sort(),
     );
   });
 
-  it("residente vê escala publicada, pede folga, lê avisos e cria trabalhos", () => {
+  it("residente vê escala, pede folga, lê avisos, cria trabalhos, vê as próprias notas, dá feedback e envia ocorrências", () => {
     expect(permitidas("RESIDENT")).toEqual(
-      ["aviso.ler", "cientifico.criar", "cientifico.ver", "escala.ver_publicada", "folga.pedir"].sort(),
+      [
+        "aviso.ler",
+        "cientifico.criar",
+        "cientifico.ver",
+        "escala.ver_publicada",
+        "folga.pedir",
+        "desempenho.historico_proprio",
+        "desempenho.feedback_responder",
+        "ocorrencia.enviar",
+      ].sort(),
     );
+  });
+
+  it("Desempenho: preceptor não vê nota de ninguém; residente não avalia nem vê feedback do staff", () => {
+    expect(podeFazer("PRECEPTOR", "desempenho.historico_proprio")).toBe(false);
+    expect(podeFazer("PRECEPTOR", "desempenho.gerenciar")).toBe(false);
+    expect(podeFazer("RESIDENT", "desempenho.avaliar")).toBe(false);
+    expect(podeFazer("RESIDENT", "desempenho.feedback_proprio")).toBe(false);
+    for (const perfil of ["PRECEPTOR", "RESIDENT"] as const) {
+      expect(podeFazer(perfil, "desempenho.identificar_autor")).toBe(false);
+      expect(podeFazer(perfil, "ocorrencia.responder")).toBe(false);
+    }
   });
 
   it("só a coordenação gerencia a Biblioteca, exclui trabalhos e vê relatórios", () => {

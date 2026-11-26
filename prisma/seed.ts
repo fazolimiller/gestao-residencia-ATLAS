@@ -450,6 +450,12 @@ async function main() {
   await semearAvisos();
   await semearCientifico();
 
+  // Desempenho: os três quadrimestres do ano da residência 2026/2027 (março/2026 a fevereiro/2027).
+  await db.academicTerm.createMany({
+    data: [1, 2, 3].map((numero) => ({ academicYear: 2026, number: numero })),
+    skipDuplicates: true,
+  });
+
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).
   const admin = await db.user.findUnique({ where: { email: EMAIL_ADMIN_TESTE }, select: { id: true } });

@@ -21,7 +21,16 @@ export type Acao =
   | "biblioteca.enviar" // enviar arquivo à Biblioteca e aos Modelos
   | "biblioteca.gerenciar" // pastas, substituir/editar documentos e apagar qualquer um
   | "cientifico.excluir_projeto"
-  | "cientifico.relatorios";
+  | "cientifico.relatorios"
+  // Desempenho (Passo 3)
+  | "desempenho.gerenciar" // quadrimestres, parâmetros, lançar notas, ver tudo do Desempenho
+  | "desempenho.historico_proprio" // ver as próprias notas
+  | "desempenho.avaliar" // avaliar residentes (gera a nota Ético-profissional)
+  | "desempenho.feedback_responder" // dar feedback anônimo ao staff
+  | "desempenho.feedback_proprio" // ver o próprio resultado do feedback
+  | "desempenho.identificar_autor" // ver quem escreveu um feedback (com justificativa e auditoria)
+  | "ocorrencia.enviar"
+  | "ocorrencia.responder"; // ver e responder todas as ocorrências
 
 // As permissões por projeto (quem participa) e por documento (quem enviou) dependem de contexto
 // e ficam em `src/lib/cientifico/regras.ts`; aqui estão só as que dependem apenas do perfil.
@@ -43,9 +52,32 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "biblioteca.gerenciar",
     "cientifico.excluir_projeto",
     "cientifico.relatorios",
+    "desempenho.gerenciar",
+    "desempenho.avaliar",
+    "desempenho.feedback_proprio",
+    "desempenho.identificar_autor",
+    "ocorrencia.responder",
   ],
-  PRECEPTOR: ["escala.ver_publicada", "aviso.ler", "cientifico.ver", "cientifico.criar", "biblioteca.enviar"],
-  RESIDENT: ["escala.ver_publicada", "folga.pedir", "aviso.ler", "cientifico.ver", "cientifico.criar"],
+  PRECEPTOR: [
+    "escala.ver_publicada",
+    "aviso.ler",
+    "cientifico.ver",
+    "cientifico.criar",
+    "biblioteca.enviar",
+    "desempenho.avaliar",
+    "desempenho.feedback_proprio",
+    "ocorrencia.enviar",
+  ],
+  RESIDENT: [
+    "escala.ver_publicada",
+    "folga.pedir",
+    "aviso.ler",
+    "cientifico.ver",
+    "cientifico.criar",
+    "desempenho.historico_proprio",
+    "desempenho.feedback_responder",
+    "ocorrencia.enviar",
+  ],
 };
 
 export function podeFazer(perfil: Perfil, acao: Acao): boolean {
