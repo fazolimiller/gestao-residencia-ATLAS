@@ -1,0 +1,165 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { exigirPermissao } from "@/lib/auth/sessao";
+import { hojeBrasil, isoParaBr } from "@/lib/datas";
+import { carregarRodada, participantesDoFeedback, resultadosAnonimos } from "@/lib/desempenho/rodadas-consultas";
+import { obterParametros } from "@/lib/desempenho/consultas";
+import { abaixoDoMinimo, formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
+import { finalizarRodada } from "@/server/rodadas-acoes";
+import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
+import { BotaoAcao } from "@/components/ui/botao-acao";
+import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
+import { ResultadoFeedback } from "@/components/desempenho/resultado-feedback";
+
+export const metadata: Metadata = { title: "Resultado do Feedback" };
+
+export default async function ResultadoFeedbackPagina({ params }: PageProps<"/desempenho/feedback/[rodada]/resultado">) {
+  await exigirPermissao("desempenho.gerenciar");
+  const hoje = hojeBrasil();
+  const rodada = await carregarRodada((await params).rodada, hoje);
+  if (!rodada || rodada.tipo !== "FEEDBACK") notFound();
+
+  const [{ residentes, staff, progresso }, resultados, parametros] = await Promise.all([
+    participantesDoFeedback(rodada, hoje),
+    resultadosAnonimos(rodada),
+    obterParametros(),
+  ]);
+  const porAlvo = new Map(resultados.map((r) => [r.alvo, r]));
+  const dimensoes = rodada.perguntas.map((p) => p.titulo);
+  const pendentes = residentes.filter((r) => (progresso.faltamPorRespondente.get(r.id) ?? 0) > 0);
+
+  return (
+    <>
+      <Link
+        href="/desempenho/feedback"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-secondary hover:text-navy"
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Feedback
+      </Link>
+      <CabecalhoPagina
+        titulo={`Feedback · ${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. Notas de 0 a 10 (respostas de 1 a 5 normalizadas). As respostas são anônimas: identificar o autor de um comentário exige justificativa e fica registrado na auditoria.`}
+      />
+
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <SeloSituacaoFormulario situacao={rodada.situacao} />
+        <span className="text-sm text-ink-secondary">
+          {progresso.feitas} de {progresso.esperadas} respostas
+        </span>
+        {!rodada.finalizada && (
+          <BotaoAcao
+            acao={finalizarRodada.bind(null, rodada.id)}
+            rotulo="Finalizar agora"
+            variante="secundario"
+            tituloConfirmacao="Finalizar o Feedback?"
+            confirmacao="Ninguém mais poderá responder, e cada preceptor passa a ver o próprio resultado."
+          />
+        )}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-6">
+          <Cartao titulo={rodada.finalizada ? "Comparativo" : "Comparativo (prévia, rodada aberta)"}>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <caption className="sr-only">Nota de cada dimensão por pessoa do staff, de 0 a 10</caption>
+                <thead className="border-b border-line text-xs text-ink-secondary">
+                  <tr>
+                    <th scope="col" className="py-2 pr-3 font-medium">Staff</th>
+                    {dimensoes.map((d) => (
+                      <th key={d} scope="col" className="px-2 py-2 text-right font-medium">
+                        {d}
+                      </th>
+                    ))}
+                    <th scope="col" className="px-2 py-2 text-right font-semibold text-navy">Geral</th>
+                    <th scope="col" className="px-2 py-2 text-right font-medium">Respostas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {staff.map((s) => {
+                    const r = porAlvo.get(s.id);
+                    return (
+                      <tr key={s.id} className="border-b border-line last:border-0">
+                        <th scope="row" className="py-2 pr-3 text-left font-medium text-navy">
+                          {s.nome} <span className="text-xs font-normal text-ink-muted">({ROTULO_PERFIL[s.papel]})</span>
+                        </th>
+                        {dimensoes.map((d, i) => {
+                          const m = r?.medias[i] ?? null;
+                          return (
+                            <td key={d} className={`px-2 py-2 text-right tabular-nums ${m !== null && abaixoDoMinimo(m, parametros.notaMinima) ? "font-semibold text-danger" : ""}`}>
+                              {m === null ? "—" : formatarNota(m)}
+                            </td>
+                          );
+                        })}
+                        <td
+                          className={`px-2 py-2 text-right font-semibold tabular-nums ${
+                            r?.geral != null && abaixoDoMinimo(r.geral, parametros.notaMinima) ? "text-danger" : "text-navy"
+                          }`}
+                        >
+                          {r?.geral == null ? "—" : formatarNota(r.geral)}
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums">{r?.respostas ?? 0}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Cartao>
+
+          <Cartao titulo="Resultado por pessoa">
+            <ul className="flex flex-col gap-2">
+              {staff.map((s) => {
+                const r = porAlvo.get(s.id);
+                return (
+                  <li key={s.id}>
+                    <details className="rounded-xl border border-line px-4 py-2.5">
+                      <summary className="cursor-pointer text-sm font-medium text-navy">
+                        {s.nome}{" "}
+                        <span className="font-normal text-ink-muted">
+                          · {r ? `${r.respostas} resposta(s), ${r.comentarios.length} comentário(s)` : "sem respostas"}
+                        </span>
+                      </summary>
+                      <div className="pt-3">
+                        {r ? (
+                          <ResultadoFeedback dimensoes={dimensoes} resultado={r} notaMinima={parametros.notaMinima} identificar />
+                        ) : (
+                          <p className="text-xs text-ink-muted">Ainda sem respostas.</p>
+                        )}
+                      </div>
+                    </details>
+                  </li>
+                );
+              })}
+            </ul>
+          </Cartao>
+        </div>
+
+        <Cartao titulo={rodada.finalizada ? "Não responderam a todos" : "Residentes com pendência"}>
+          {pendentes.length === 0 ? (
+            <p className="text-success">Todos os residentes responderam.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {pendentes.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                  <span>
+                    <span className="font-medium text-navy">{r.nome}</span>{" "}
+                    <span className="text-xs text-ink-muted">· {r.anoResidente}</span>
+                  </span>
+                  <span className="whitespace-nowrap text-xs font-semibold text-warning">
+                    Faltam {progresso.faltamPorRespondente.get(r.id)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-ink-muted">Mostra só quem ainda não respondeu, nunca o que cada um respondeu.</p>
+        </Cartao>
+      </div>
+    </>
+  );
+}

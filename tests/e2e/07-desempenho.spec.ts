@@ -267,9 +267,9 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
   await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
 
-  // (4 × 1 + 5 × 10) / 11 = 4,909 → × 2 = 9,82. O preceptor deixou um comentário, visível à coordenação.
+  // (4 × 1 + 5 × 10) / 11 = 4,909 → normalizada: (4,909 − 1) × 2,5 = 9,77.
   const linha = admin.getByRole("row", { name: /Residente ME2 2/ });
-  await expect(linha).toContainText("9,82");
+  await expect(linha).toContainText("9,77");
   // Ajuste exige justificativa.
   await admin.getByLabel("Nota final de Residente ME2 2").fill("9,5");
   await admin.getByLabel("Justificativa do ajuste de Residente ME2 2").fill("Participação excepcional no plantão.");
@@ -292,4 +292,89 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await ctxAdmin.close();
   await ctxPreceptor.close();
   await ctxResidente.close();
+});
+
+test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o próprio resultado após a finalização; coordenação identifica o autor com justificativa", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxResidente = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const residente = await ctxResidente.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+  const atual = quadrimestreDaData(dataEm(0));
+  const rotuloAtual = `${atual.numero}º Quadrimestre · ${rotuloAnoResidencia(atual.anoInicio)}`;
+  const comentario = "Explica muito bem os bloqueios regionais.";
+
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/feedback");
+  await admin.getByLabel("Quadrimestre", { exact: true }).selectOption({ label: rotuloAtual });
+  await admin.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(10)));
+  await admin.getByRole("button", { name: "Abrir", exact: true }).click();
+  await expect(admin.getByText(/Feedback do .* aberta \(formulário versão \d\)/)).toBeVisible();
+
+  // Residente responde sobre o Preceptor Um (com comentário) e opta por não avaliar o Preceptor Dois.
+  await entrarComoResidente(residente, "me3.1@atlas.test");
+  await irPara(residente, "/desempenho/feedback");
+  const lista = residente.getByRole("region", { name: new RegExp(`Seu feedback · ${atual.numero}º Quadrimestre`) });
+  await lista.getByRole("link", { name: /Preceptor Um/ }).click();
+  await expect(residente.getByRole("heading", { name: "Preceptor Um", level: 1 })).toBeVisible();
+  await expect(residente.getByText("Suas respostas são anônimas para o preceptor.", { exact: false })).toBeVisible();
+  await expect(residente.getByText("Os comentários serão enviados diretamente ao preceptor.")).toBeVisible();
+  await marcarTodas(residente, 4);
+  await residente.getByLabel("Comentário (opcional)").fill(comentario);
+  await residente.getByRole("button", { name: "Enviar feedback" }).click();
+  await expect(residente.getByText("Feedback enviado.")).toBeVisible();
+
+  await irPara(residente, "/desempenho/feedback");
+  await lista.getByRole("link", { name: /Preceptor Dois/ }).click();
+  await expect(residente.getByRole("heading", { name: "Preceptor Dois", level: 1 })).toBeVisible();
+  await residente.getByRole("button", { name: "Não avaliar" }).click();
+  await residente.getByRole("dialog").getByRole("button", { name: "Não avaliar" }).click();
+  await irPara(residente, "/desempenho/feedback");
+  await expect(lista.getByRole("link", { name: /Preceptor Dois/ })).toContainText("Não avaliado");
+
+  // Antes da finalização, o preceptor não vê o resultado deste quadrimestre.
+  await entrarComoResidente(preceptor, "preceptor1@atlas.test");
+  await irPara(preceptor, "/desempenho/feedback");
+  await expect(preceptor.getByText(comentario)).toHaveCount(0);
+
+  // Coordenação finaliza e identifica o autor do comentário (exige justificativa).
+  await irPara(admin, "/desempenho/feedback");
+  await admin.getByRole("link", { name: "Acompanhar" }).first().click();
+  await expect(admin.getByRole("button", { name: "Finalizar agora" })).toBeVisible();
+  const roundUrl = admin.url();
+  await admin.getByRole("button", { name: "Finalizar agora" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
+  await expect(admin.getByRole("heading", { name: "Comparativo", exact: true })).toBeVisible();
+  await admin.getByText(/^Preceptor Um ·/).click();
+  const bloco = admin.getByRole("listitem").filter({ hasText: comentario }).last();
+  await expect(bloco).toContainText("Anônimo");
+  await bloco.getByRole("button", { name: "Identificar autor" }).click();
+  await bloco.getByRole("button", { name: "Confirmar e identificar" }).click();
+  await expect(bloco.getByText("Descreva a justificativa")).toBeVisible();
+  await bloco.getByLabel(/Justificativa para identificar o autor/).fill("Relato de assédio em apuração pela COREME.");
+  await bloco.getByRole("button", { name: "Confirmar e identificar" }).click();
+  await expect(bloco.getByText("Residente ME3 1")).toBeVisible();
+
+  // O preceptor vê o próprio resultado, com o comentário e sem o nome de quem escreveu.
+  await irPara(preceptor, "/desempenho/feedback");
+  const resultado = preceptor.getByRole("region", { name: "Seu resultado" });
+  await expect(resultado.getByText(comentario)).toBeVisible();
+  await expect(resultado.getByText("Qualidade do ensino e transmissão do conhecimento").first()).toBeVisible();
+  await expect(preceptor.getByText("Residente ME3 1")).toHaveCount(0);
+  await expect(preceptor.getByRole("button", { name: "Identificar autor" })).toHaveCount(0);
+
+  // Só a coordenação vê a tela de resultados.
+  await preceptor.goto(roundUrl);
+  await expect(preceptor).toHaveURL(/acesso=negado/);
+  await residente.goto(roundUrl);
+  await expect(residente).toHaveURL(/acesso=negado/);
+
+  // A identificação fica registrada na auditoria.
+  await irPara(admin, "/admin/auditoria");
+  await expect(admin.getByText("feedback.autor_identificado").first()).toBeVisible();
+
+  await ctxAdmin.close();
+  await ctxResidente.close();
+  await ctxPreceptor.close();
 });

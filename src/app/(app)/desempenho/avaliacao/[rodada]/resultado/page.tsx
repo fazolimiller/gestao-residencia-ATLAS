@@ -12,6 +12,7 @@ import {
   respostasDaRodada,
 } from "@/lib/desempenho/rodadas-consultas";
 import { formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import { likertParaNota } from "@/lib/desempenho/rodadas";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
@@ -47,7 +48,7 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
       </Link>
       <CabecalhoPagina
         titulo={`Avaliação · ${rotulo}`}
-        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. Nota Ético-profissional = média ponderada das avaliações (coordenação ×${parametros.pesoCoordenador}, preceptor ×${parametros.pesoPreceptor}) multiplicada por 2.`}
+        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. Nota Ético-profissional = média ponderada das avaliações (coordenação ×${parametros.pesoCoordenador}, preceptor ×${parametros.pesoPreceptor}), normalizada de 1 a 5 para 0 a 10 (1 = 0; 3 = 5; 5 = 10).`}
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -118,7 +119,7 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
                               <span className="tabular-nums text-ink-secondary">
                                 {r.pulou
                                   ? "Optou por não avaliar"
-                                  : `${r.notas.join(" · ")} (média ${formatarNota(r.notas.reduce((a, b) => a + b, 0) / r.notas.length)})`}
+                                  : `${r.notas.join(" · ")} (média ${formatarNota(r.notas.reduce((a, b) => a + b, 0) / r.notas.length)} de 5 = ${formatarNota(likertParaNota(r.notas.reduce((a, b) => a + b, 0) / r.notas.length))})`}
                               </span>
                             </div>
                             {r.comentario && <p className="mt-1 text-ink-secondary">“{r.comentario}”</p>}

@@ -4,20 +4,27 @@ import {
   lerNotasLikert,
   notaEticaPonderada,
   progressoRodada,
+  likertParaNota,
+  resultadoFeedback,
   situacaoRodada,
 } from "@/lib/desempenho/rodadas";
 
 const PESOS = { pesoCoordenador: 10, pesoPreceptor: 1 };
 
 describe("nota Ético-profissional", () => {
-  it("média dos pontos de cada avaliador × 2 (1 → 2; 5 → 10)", () => {
+  it("normaliza a escala de 1 a 5 para 0 a 10 (1 → 0; 3 → 5; 5 → 10)", () => {
+    expect([1, 2, 3, 4, 5].map(likertParaNota)).toEqual([0, 2.5, 5, 7.5, 10]);
+  });
+
+  it("média dos pontos de cada avaliador, normalizada para 0 a 10", () => {
     expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [5, 5, 5] }], PESOS)).toEqual({ nota: 10, avaliacoes: 1 });
-    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [1, 1] }], PESOS)).toEqual({ nota: 2, avaliacoes: 1 });
-    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [4, 3, 4, 4, 3, 4] }], PESOS).nota).toBe(7.33);
+    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [1, 1] }], PESOS)).toEqual({ nota: 0, avaliacoes: 1 });
+    // Média 3,6667 → (3,6667 − 1) × 2,5 = 6,67.
+    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [4, 3, 4, 4, 3, 4] }], PESOS).nota).toBe(6.67);
   });
 
   it("avaliação da coordenação pesa 10 vezes a de um preceptor", () => {
-    // Coordenador dá média 5 e dois preceptores dão média 3: (5×10 + 3 + 3) / 12 = 4,6667 → ×2 = 9,33.
+    // Coordenador dá média 5 e dois preceptores dão média 3: (5×10 + 3 + 3) / 12 = 4,6667 → 9,17.
     const r = notaEticaPonderada(
       [
         { papel: "COORDINATOR", notas: [5, 5] },
@@ -26,7 +33,7 @@ describe("nota Ético-profissional", () => {
       ],
       PESOS,
     );
-    expect(r).toEqual({ nota: 9.33, avaliacoes: 3 });
+    expect(r).toEqual({ nota: 9.17, avaliacoes: 3 });
   });
 
   it("usa os pesos configurados", () => {
@@ -37,7 +44,7 @@ describe("nota Ético-profissional", () => {
       ],
       { pesoCoordenador: 1, pesoPreceptor: 1 },
     );
-    expect(r.nota).toBe(8);
+    expect(r.nota).toBe(7.5);
   });
 
   it("sem avaliações não há nota", () => {
@@ -93,4 +100,17 @@ describe("leitura das respostas", () => {
     expect(lerComentario(null)).toBeNull();
     expect(lerComentario("x".repeat(2001))).toHaveProperty("erro");
   });
+});
+
+describe("resultado do Feedback", () => {
+  it("média por pergunta e geral de 0 a 10, ignorando quem não avaliou", () => {
+    // Médias de 1 a 5: 4,5; 4; 3,5 (geral 4) → 8,75; 7,5; 6,25 (geral 7,5).
+    const r = resultadoFeedback([{ notas: [5, 4, 3] }, { notas: [4, 4, 4] }, { notas: [] }], 3);
+    expect(r).toEqual({ medias: [8.75, 7.5, 6.25], geral: 7.5, respostas: 2 });
+  });
+
+  it("sem respostas, sem médias", () => {
+    expect(resultadoFeedback([], 3)).toEqual({ medias: [null, null, null], geral: null, respostas: 0 });
+  });
+
 });

@@ -81,7 +81,7 @@ export const ITENS_MENU: ItemMenu[] = [
         acoes: ["desempenho.avaliar"],
       },
       { href: "/desempenho/avaliacao-pratica", rotulo: "Avaliação Prática", icone: Stethoscope, admin: true, emBreve: true },
-      { href: "/desempenho/feedback", rotulo: "Feedback", icone: MessageSquareHeart, emBreve: true },
+      { href: "/desempenho/feedback", rotulo: "Feedback", icone: MessageSquareHeart },
       { href: "/desempenho/ocorrencias", rotulo: "Ocorrências", icone: FileWarning, emBreve: true },
       { href: "/desempenho/formularios", rotulo: "Formulários", icone: ListChecks, admin: true },
       { href: "/desempenho/configuracoes", rotulo: "Quadrimestres", icone: Settings2, admin: true },

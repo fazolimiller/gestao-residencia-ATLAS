@@ -21,9 +21,17 @@ export function situacaoRodada(
 }
 
 /**
+ * Normaliza uma média da escala de 1 a 5 para a escala de 0 a 10 (linear):
+ * 1 → 0; 2 → 2,5; 3 (Regular) → 5; 4 → 7,5; 5 → 10. Arredonda para duas casas.
+ */
+export function likertParaNota(media: number): number {
+  return arredondar((media - 1) * 2.5);
+}
+
+/**
  * Nota Ético-profissional (0 a 10) a partir das avaliações de um residente.
  * A nota de cada avaliador é a média dos pontos (1 a 5); a do residente é a média ponderada entre
- * os avaliadores (peso da coordenação e peso do preceptor nos parâmetros), multiplicada por 2.
+ * os avaliadores (peso da coordenação e peso do preceptor nos parâmetros), normalizada para 0 a 10.
  * Sem nenhuma avaliação, não há nota.
  */
 export function notaEticaPonderada(
@@ -42,7 +50,7 @@ export function notaEticaPonderada(
     quantidade++;
   }
   if (somaPesos === 0) return { nota: null, avaliacoes: 0 };
-  return { nota: arredondar((soma / somaPesos) * 2), avaliacoes: quantidade };
+  return { nota: likertParaNota(soma / somaPesos), avaliacoes: quantidade };
 }
 
 /**
@@ -92,4 +100,25 @@ export function lerComentario(v: unknown): string | null | { erro: string } {
   const t = v.trim();
   if (t.length > 2000) return { erro: "O comentário deve ter no máximo 2000 caracteres." };
   return t || null;
+}
+
+/**
+ * Resultado do Feedback de um preceptor, na escala de 0 a 10 (como as notas dos residentes): média de
+ * cada pergunta normalizada, média geral e quantas respostas entraram (quem optou por não avaliar
+ * fica de fora).
+ */
+export function resultadoFeedback(
+  respostas: { notas: number[] }[],
+  quantidadePerguntas: number,
+): { medias: (number | null)[]; geral: number | null; respostas: number } {
+  const validas = respostas.filter((r) => r.notas.length === quantidadePerguntas);
+  if (validas.length === 0) {
+    return { medias: Array.from({ length: quantidadePerguntas }, () => null), geral: null, respostas: 0 };
+  }
+  const brutas = Array.from(
+    { length: quantidadePerguntas },
+    (_, i) => validas.reduce((s, r) => s + r.notas[i], 0) / validas.length,
+  );
+  const geral = brutas.reduce((s, m) => s + m, 0) / quantidadePerguntas;
+  return { medias: brutas.map(likertParaNota), geral: likertParaNota(geral), respostas: validas.length };
 }

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import type { FormKind } from "@/generated/prisma/client";
 import { obterParametros, residentesDoQuadrimestre, type ResidenteLancamento } from "./consultas";
 import type { ConteudoFormulario } from "./formularios";
-import { notaEticaPonderada, progressoRodada, situacaoRodada, type PapelAvaliador } from "./rodadas";
+import { notaEticaPonderada, progressoRodada, resultadoFeedback, situacaoRodada, type PapelAvaliador } from "./rodadas";
 import { ehNumeroQuadrimestre, type NumeroQuadrimestre, type SituacaoFormulario } from "./regras";
 
 export type Avaliador = { id: string; nome: string; papel: PapelAvaliador };
@@ -156,7 +156,7 @@ export async function participantesDaAvaliacao(rodada: RodadaResumo, hoje: strin
   return { residentes, avaliadores, progresso };
 }
 
-/** Notas calculadas de cada residente da rodada (média ponderada × 2). */
+/** Notas calculadas de cada residente da rodada (média ponderada normalizada para 0 a 10). */
 export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) {
   const [{ residentes }, respostas, parametros] = await Promise.all([
     participantesDaAvaliacao(rodada, hoje),
@@ -170,6 +170,77 @@ export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) 
       parametros,
     );
     return { residente: r, ...calculo };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Feedback (residentes avaliam o staff). Anonimato na tela: as funções abaixo NUNCA devolvem
+// quem respondeu. Só a ação "Identificar autor" (com justificativa e auditoria) revela o autor.
+// ---------------------------------------------------------------------------
+
+/** Feedback: residentes do quadrimestre respondem sobre cada preceptor e coordenador ativo. */
+export async function participantesDoFeedback(rodada: RodadaResumo, hoje: string) {
+  const [residentes, staff, respostas] = await Promise.all([
+    residentesDoQuadrimestre(rodada.anoResidencia, rodada.numero, hoje),
+    avaliadoresAtivos(),
+    db.formResponse.findMany({ where: { roundId: rodada.id }, select: { respondentId: true, targetId: true } }),
+  ]);
+  const progresso = progressoRodada(
+    residentes.map((r) => r.id),
+    staff.map((s) => s.id),
+    respostas.map((r) => ({ respondente: r.respondentId, alvo: r.targetId })),
+  );
+  return { residentes, staff, progresso };
+}
+
+export type ComentarioAnonimo = { id: string; texto: string; data: Date };
+
+export type ResultadoAnonimo = {
+  alvo: string;
+  medias: (number | null)[];
+  geral: number | null;
+  respostas: number;
+  naoAvaliaram: number;
+  comentarios: ComentarioAnonimo[];
+};
+
+/** Resultado do Feedback por membro do staff, sem identificar quem respondeu. */
+export async function resultadosAnonimos(
+  rodada: RodadaCompleta,
+  filtro: { alvo?: string } = {},
+): Promise<ResultadoAnonimo[]> {
+  const respostas = await db.formResponse.findMany({
+    where: { roundId: rodada.id, targetId: filtro.alvo },
+    // Sem respondentId de propósito.
+    select: {
+      id: true,
+      targetId: true,
+      skipped: true,
+      comment: true,
+      updatedAt: true,
+      answers: { select: { score: true, question: { select: { position: true } } } },
+    },
+  });
+  const porAlvo = new Map<string, typeof respostas>();
+  for (const r of respostas) porAlvo.set(r.targetId, [...(porAlvo.get(r.targetId) ?? []), r]);
+
+  return [...porAlvo.entries()].map(([alvo, lista]) => {
+    const validas = lista.filter((r) => !r.skipped);
+    const calculo = resultadoFeedback(
+      validas.map((r) => ({
+        notas: [...r.answers].sort((a, b) => a.question.position - b.question.position).map((a) => a.score),
+      })),
+      rodada.perguntas.length,
+    );
+    return {
+      alvo,
+      ...calculo,
+      naoAvaliaram: lista.length - validas.length,
+      comentarios: validas
+        .filter((r) => r.comment)
+        .map((r) => ({ id: r.id, texto: r.comment!, data: r.updatedAt }))
+        .sort((a, b) => a.data.getTime() - b.data.getTime()),
+    };
   });
 }
 

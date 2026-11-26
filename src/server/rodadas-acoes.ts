@@ -11,6 +11,7 @@ import {
   calcularNotasEticas,
   carregarRodada,
   participantesDaAvaliacao,
+  participantesDoFeedback,
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
 import { lerComentario, lerNotasLikert } from "@/lib/desempenho/rodadas";
@@ -115,9 +116,13 @@ async function rodadaDeAvaliacaoAberta(
   return { rodada };
 }
 
-/** Se todos os avaliadores responderam todos os residentes, a rodada termina sozinha. */
+/** Se todos responderam sobre todos, a rodada termina sozinha. */
 async function finalizarSeCompleta(rodada: RodadaCompleta) {
-  const { progresso } = await participantesDaAvaliacao(rodada, hojeBrasil());
+  const hoje = hojeBrasil();
+  const { progresso } =
+    rodada.tipo === "EVALUATION"
+      ? await participantesDaAvaliacao(rodada, hoje)
+      : await participantesDoFeedback(rodada, hoje);
   if (!progresso.completa) return false;
   await db.formRound.updateMany({
     where: { id: rodada.id, status: "OPEN" },
@@ -256,4 +261,107 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
       ajustes.length ? `, com ${ajustes.length} ajuste(s) registrado(s) na auditoria` : ""
     }.`,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Feedback: residentes avaliam o staff (anônimo na tela)
+// ---------------------------------------------------------------------------
+
+async function rodadaDeFeedbackAberta(
+  roundId: string,
+  residenteId: string,
+  alvoId: string,
+): Promise<{ rodada: RodadaCompleta } | { erro: string }> {
+  const hoje = hojeBrasil();
+  const rodada = await carregarRodada(roundId, hoje);
+  if (!rodada || rodada.tipo !== "FEEDBACK") return { erro: "Feedback não encontrado." };
+  if (rodada.finalizada) return { erro: "Este feedback já foi finalizado e não aceita mais respostas." };
+  const { residentes, staff } = await participantesDoFeedback(rodada, hoje);
+  if (!residentes.some((r) => r.id === residenteId)) return { erro: "Você não participa deste feedback." };
+  if (!staff.some((s) => s.id === alvoId)) return { erro: "Preceptor não faz parte deste feedback." };
+  return { rodada };
+}
+
+export async function salvarFeedback(
+  roundId: string,
+  alvoId: string,
+  _: EstadoRodada,
+  dados: FormData,
+): Promise<EstadoRodada> {
+  const residente = await exigirPermissao("desempenho.feedback_responder");
+  const r = await rodadaDeFeedbackAberta(roundId, residente.id, alvoId);
+  if ("erro" in r) return r;
+  const { rodada } = r;
+
+  const notas = lerNotasLikert(rodada.perguntas.length, (i) => dados.get(`q-${i}`));
+  if ("faltando" in notas) return { erro: `Dê uma nota de 1 a 5 na dimensão ${notas.faltando}.` };
+  const comentario = rodada.conteudo.permiteComentario ? lerComentario(dados.get("q-comentario")) : null;
+  if (comentario && typeof comentario === "object") return comentario;
+
+  await db.$transaction(async (tx) => {
+    const resposta = await tx.formResponse.upsert({
+      where: { roundId_respondentId_targetId: { roundId, respondentId: residente.id, targetId: alvoId } },
+      create: { roundId, respondentId: residente.id, respondentRole: residente.perfil, targetId: alvoId, comment: comentario },
+      update: { skipped: false, comment: comentario },
+      select: { id: true },
+    });
+    await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
+    await tx.formAnswer.createMany({
+      data: rodada.perguntas.map((p, i) => ({ responseId: resposta.id, questionId: p.id, score: notas.ok[i] })),
+    });
+  });
+  const terminou = await finalizarSeCompleta(rodada);
+  revalidar();
+  return {
+    ok: terminou
+      ? "Feedback enviado. Todos responderam e a rodada foi finalizada."
+      : "Feedback enviado. Você pode alterá-lo enquanto a rodada estiver aberta.",
+  };
+}
+
+export async function naoAvaliarStaff(roundId: string, alvoId: string): Promise<EstadoRodada> {
+  const residente = await exigirPermissao("desempenho.feedback_responder");
+  const r = await rodadaDeFeedbackAberta(roundId, residente.id, alvoId);
+  if ("erro" in r) return r;
+  await db.$transaction(async (tx) => {
+    const resposta = await tx.formResponse.upsert({
+      where: { roundId_respondentId_targetId: { roundId, respondentId: residente.id, targetId: alvoId } },
+      create: { roundId, respondentId: residente.id, respondentRole: residente.perfil, targetId: alvoId, skipped: true },
+      update: { skipped: true, comment: null },
+      select: { id: true },
+    });
+    await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
+  });
+  const terminou = await finalizarSeCompleta(r.rodada);
+  revalidar();
+  return { ok: terminou ? "Registrado. Todos responderam e a rodada foi finalizada." : "Registrado: você optou por não avaliar." };
+}
+
+/**
+ * Revela quem escreveu uma resposta do Feedback. Só a coordenação, em situação excepcional, com
+ * justificativa; o acesso fica registrado na auditoria (inclusive a justificativa).
+ */
+export async function identificarAutorFeedback(
+  respostaId: string,
+  justificativa: string,
+): Promise<{ erro?: string; autor?: string }> {
+  const ator = await exigirPermissao("desempenho.identificar_autor");
+  const texto = String(justificativa ?? "").trim();
+  if (texto.length < 10) return { erro: "Descreva a justificativa (pelo menos 10 caracteres)." };
+
+  const resposta = await db.formResponse.findUnique({
+    where: { id: respostaId },
+    select: { roundId: true, targetId: true, respondent: { select: { name: true } }, round: { select: { kind: true } } },
+  });
+  if (!resposta || resposta.round.kind !== "FEEDBACK") return { erro: "Resposta não encontrada." };
+
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "feedback.autor_identificado",
+    entidade: "form_response",
+    entidadeId: respostaId,
+    resumo: { rodada: resposta.roundId, alvo: resposta.targetId, justificativa: texto.slice(0, 500) },
+  });
+  revalidatePath("/admin/auditoria");
+  return { autor: resposta.respondent.name };
 }

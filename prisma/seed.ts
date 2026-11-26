@@ -503,6 +503,65 @@ async function semearAvaliacao() {
   }
 }
 
+/**
+ * Feedback fictício do 2º quadrimestre de 2026/2027, já finalizado: os residentes ME2 avaliaram o
+ * Preceptor Um e o Coordenador Teste, alguns com comentário (textos inventados).
+ */
+async function semearFeedback() {
+  const termo = await db.academicTerm.findUnique({
+    where: { academicYear_number: { academicYear: 2026, number: 2 } },
+    select: { id: true },
+  });
+  const versao = await db.formVersion.findFirst({
+    where: { kind: "FEEDBACK", publishedAt: { not: null } },
+    orderBy: { version: "asc" },
+    include: { questions: { orderBy: { position: "asc" } } },
+  });
+  if (!termo || !versao) return;
+  if (await db.formRound.findUnique({ where: { termId_kind: { termId: termo.id, kind: "FEEDBACK" } } })) return;
+
+  const alvos = await db.user.findMany({
+    where: { email: { in: ["preceptor1@atlas.test", "coordenacao@atlas.test"] } },
+    select: { id: true, email: true },
+  });
+  const residentes = await db.user.findMany({
+    where: { email: { startsWith: "me2." }, residentProfile: { isNot: null } },
+    select: { id: true },
+    orderBy: { email: "asc" },
+  });
+  const COMENTARIOS = [
+    "Sempre disponível para tirar dúvidas durante a indução.",
+    "Poderia dar mais autonomia nos casos de baixa complexidade.",
+    "Explica as condutas com clareza e paciência.",
+  ];
+  const rodada = await db.formRound.create({
+    data: {
+      termId: termo.id,
+      kind: "FEEDBACK",
+      versionId: versao.id,
+      deadline: new Date("2026-10-31T00:00:00Z"),
+      status: "FINALIZED",
+      finalizedAt: new Date("2026-11-03T12:00:00Z"),
+    },
+  });
+  for (const [i, r] of residentes.entries()) {
+    for (const [k, a] of alvos.entries()) {
+      await db.formResponse.create({
+        data: {
+          roundId: rodada.id,
+          respondentId: r.id,
+          respondentRole: "RESIDENT",
+          targetId: a.id,
+          comment: (i + k) % 2 === 0 ? COMENTARIOS[(i + k) % COMENTARIOS.length] : null,
+          answers: {
+            create: versao.questions.map((q, j) => ({ questionId: q.id, score: 2 + ((i + j + k * 3) % 4) })),
+          },
+        },
+      });
+    }
+  }
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -565,6 +624,7 @@ async function main() {
 
   await semearDesempenho();
   await semearAvaliacao();
+  await semearFeedback();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).
