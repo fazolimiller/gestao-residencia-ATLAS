@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { dataEm, entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
 import { isoParaBr } from "../../src/lib/datas";
 import { periodoDoQuadrimestre, quadrimestreDaData, rotuloAnoResidencia } from "../../src/lib/desempenho/regras";
+import { Client } from "pg";
+
+const URL_BANCO_E2E = "postgresql://atlas:atlas_dev_local@localhost:5432/atlas_e2e";
 
 function menuDesempenho(page: Page) {
   return page.getByRole("navigation", { name: "Principal" });
@@ -377,4 +380,156 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
   await ctxAdmin.close();
   await ctxResidente.close();
   await ctxPreceptor.close();
+});
+
+test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, também no sino; some quando a rodada termina", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+
+  // Um quadrimestre do ano atual que ainda não tem Avaliação (o seed usa o 2º de 2026/2027 e os
+  // testes anteriores, o atual).
+  const hoje = dataEm(0);
+  const atual = quadrimestreDaData(hoje);
+  const alvo = ([1, 2, 3] as const)
+    .map((numero) => ({ anoResidencia: atual.anoInicio, numero }))
+    .find(
+      (q) =>
+        !(q.anoResidencia === 2026 && q.numero === 2) &&
+        !(q.anoResidencia === atual.anoInicio && q.numero === atual.numero),
+    )!;
+  const rotulo = `${alvo.numero}º Quadrimestre de ${rotuloAnoResidencia(alvo.anoResidencia)}`;
+
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/avaliacao");
+  await admin
+    .getByLabel("Quadrimestre", { exact: true })
+    .selectOption({ label: `${alvo.numero}º Quadrimestre · ${rotuloAnoResidencia(alvo.anoResidencia)}` });
+  await admin.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(3)));
+  await admin.getByRole("button", { name: "Abrir", exact: true }).click();
+  await expect(admin.getByText(/aberta \(formulário versão \d\)/)).toBeVisible();
+
+  // Em dia: no Início (prazos em aberto), não no sino.
+  await entrarComoResidente(preceptor, "preceptor2@atlas.test");
+  const emAberto = preceptor.getByRole("region", { name: /Prazos próximos/ });
+  await expect(emAberto).toContainText(`Avaliação do ${rotulo}:`);
+  await expect(emAberto).toContainText(`para avaliar até ${isoParaBr(dataEm(3))}`);
+  await preceptor.getByRole("button", { name: /Notificações/ }).first().click();
+  await expect(preceptor.getByText(`Avaliação do ${rotulo}: prazo vencido`)).toHaveCount(0);
+
+  // Prazo vencido (ajustado direto no banco de testes): vai também para o sino e continua aberta.
+  const banco = new Client({ connectionString: URL_BANCO_E2E });
+  await banco.connect();
+  await banco.query(
+    `UPDATE form_round SET deadline = $1::date
+       WHERE kind = 'EVALUATION' AND "termId" = (SELECT id FROM academic_term WHERE "academicYear" = $2 AND number = $3)`,
+    [dataEm(-1), alvo.anoResidencia, alvo.numero],
+  );
+  await banco.end();
+
+  await irPara(preceptor, "/");
+  const vencidos = preceptor.getByRole("region", { name: /Prazos vencidos/ });
+  await expect(vencidos).toContainText(`Avaliação do ${rotulo}: prazo vencido em ${isoParaBr(dataEm(-1))}`);
+  await preceptor.getByRole("button", { name: /Notificações/ }).first().click();
+  const noSino = preceptor.getByRole("link", { name: new RegExp(`Avaliação do ${rotulo}: prazo vencido`) }).first();
+  await expect(noSino).toBeVisible();
+  await noSino.click();
+  await expect(preceptor).toHaveURL(/\/desempenho\/avaliacao$/);
+
+  // A coordenação finaliza: a pendência some para o preceptor e vira "publique as notas" para ela.
+  await irPara(admin, "/desempenho/avaliacao");
+  await admin
+    .getByRole("listitem")
+    .filter({ hasText: `${alvo.numero}º Quadrimestre · ${rotuloAnoResidencia(alvo.anoResidencia)}` })
+    .getByRole("link", { name: "Acompanhar" })
+    .click();
+  await admin.getByRole("button", { name: "Finalizar agora" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
+  await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
+
+  await irPara(preceptor, "/");
+  await expect(preceptor.getByText(`Avaliação do ${rotulo}`)).toHaveCount(0);
+  await irPara(admin, "/");
+  await expect(admin.getByRole("region", { name: /Prazos próximos/ })).toContainText(
+    `Avaliação do ${rotulo} finalizada: confira e publique as notas Ético-profissional.`,
+  );
+
+  await ctxAdmin.close();
+  await ctxPreceptor.close();
+});
+
+test("resultados por ano da residência e arquivamento manual pela coordenação", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+  // Feedback fictício do seed: 2º Quadrimestre de 2026/2027, finalizado, com comentários sobre o Preceptor Um.
+  const comentarioSeed = "Sempre disponível para tirar dúvidas durante a indução.";
+
+  await entrarComoResidente(preceptor, "preceptor1@atlas.test");
+  await irPara(preceptor, "/desempenho/feedback?ano=2026");
+  const anos = preceptor.getByRole("navigation", { name: "Ano da residência" });
+  await expect(anos.getByRole("link", { name: "2026/2027" })).toHaveAttribute("aria-current", "page");
+  await expect(preceptor.getByRole("region", { name: /Seu resultado/ }).getByText(comentarioSeed)).toBeVisible();
+
+  // Coordenação arquiva o resultado.
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/feedback?ano=2026");
+  await admin
+    .getByRole("listitem")
+    .filter({ hasText: "2º Quadrimestre · 2026/2027" })
+    .getByRole("link", { name: "Ver resultados" })
+    .click();
+  await admin.getByRole("button", { name: "Arquivar resultados" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Arquivar resultados" }).click();
+  await expect(admin.getByText(/Arquivada em/)).toBeVisible();
+
+  // Sai das listas ativas (também do resultado do preceptor) e fica no filtro Arquivados.
+  await irPara(preceptor, "/desempenho/feedback?ano=2026");
+  await expect(preceptor.getByText(comentarioSeed)).toHaveCount(0);
+  await preceptor.getByRole("link", { name: "Arquivados (1)" }).click();
+  await expect(preceptor).toHaveURL(/arquivados=1/);
+  await expect(preceptor.getByRole("region", { name: /Seu resultado/ }).getByText(comentarioSeed)).toBeVisible();
+
+  // Desarquivar devolve às listas ativas; preceptor não arquiva nada.
+  await expect(preceptor.getByRole("button", { name: /Arquivar|Desarquivar/ })).toHaveCount(0);
+  await admin.getByRole("button", { name: "Desarquivar" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Desarquivar" }).click();
+  await expect(admin.getByText(/Arquivada em/)).toHaveCount(0);
+  await irPara(preceptor, "/desempenho/feedback?ano=2026");
+  await expect(preceptor.getByRole("region", { name: /Seu resultado/ }).getByText(comentarioSeed)).toBeVisible();
+
+  await ctxAdmin.close();
+  await ctxPreceptor.close();
+});
+
+test("seletor de ano: só o ano atual e os cinco seguintes; abre Avaliação em um ano futuro", async ({ page }) => {
+  const atual = quadrimestreDaData(dataEm(0)).anoInicio;
+  const proximo = atual + 1;
+  await entrarComoAdmin(page);
+  await irPara(page, "/desempenho/avaliacao");
+
+  const anos = page.getByRole("navigation", { name: "Ano da residência" });
+  await expect(anos.getByRole("link")).toHaveCount(6);
+  await expect(anos.getByRole("link").first()).toHaveText(rotuloAnoResidencia(atual));
+  await expect(anos.getByRole("link").last()).toHaveText(rotuloAnoResidencia(atual + 5));
+  await expect(anos.getByRole("link", { name: rotuloAnoResidencia(atual - 1) })).toHaveCount(0);
+
+  await anos.getByRole("link", { name: rotuloAnoResidencia(proximo) }).click();
+  await expect(page).toHaveURL(new RegExp(`ano=${proximo}`));
+  await expect(page.getByRole("heading", { name: `Abrir Avaliação · ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
+  await page
+    .getByLabel("Quadrimestre", { exact: true })
+    .selectOption({ label: `1º Quadrimestre · ${rotuloAnoResidencia(proximo)}` });
+  await page.getByLabel("Prazo para responder").fill(isoParaBr(dataEm(120)));
+  await page.getByRole("button", { name: "Abrir", exact: true }).click();
+  await expect(page.getByText(`Avaliação do 1º Quadrimestre de ${rotuloAnoResidencia(proximo)} aberta`)).toBeVisible();
+  await irPara(page, `/desempenho/avaliacao?ano=${proximo}`);
+  await expect(page.getByRole("heading", { name: `Acompanhamento · ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: `1º Quadrimestre · ${rotuloAnoResidencia(proximo)}` })).toBeVisible();
+
+  // O servidor recusa ano anterior, mesmo que alguém monte o pedido à mão: a opção nem aparece na tela.
+  await irPara(page, `/desempenho/avaliacao?ano=${atual - 1}`);
+  await expect(anos.getByRole("link", { name: rotuloAnoResidencia(atual) })).toHaveAttribute("aria-current", "page");
 });

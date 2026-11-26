@@ -5,6 +5,9 @@ import {
   notaEticaPonderada,
   progressoRodada,
   likertParaNota,
+  escolherAno,
+  filtrarRodadas,
+  pendenciaDaRodada,
   resultadoFeedback,
   situacaoRodada,
 } from "@/lib/desempenho/rodadas";
@@ -113,4 +116,45 @@ describe("resultado do Feedback", () => {
     expect(resultadoFeedback([], 3)).toEqual({ medias: [null, null, null], geral: null, respostas: 0 });
   });
 
+});
+
+describe("pendência da rodada", () => {
+  const base = { tipo: "EVALUATION" as const, rotuloQuadrimestre: "3º Quadrimestre de 2026/2027", prazo: "2026-12-03" };
+
+  it("em dia: aparece com o prazo", () => {
+    expect(pendenciaDaRodada({ ...base, faltam: 5 }, "2026-11-26")).toEqual({
+      vencida: false,
+      mensagem: "Avaliação do 3º Quadrimestre de 2026/2027: 5 residentes para avaliar até 03/12/2026.",
+    });
+  });
+
+  it("no dia do prazo ainda está em dia; depois, vencida", () => {
+    expect(pendenciaDaRodada({ ...base, faltam: 1 }, "2026-12-03")?.vencida).toBe(false);
+    expect(pendenciaDaRodada({ ...base, tipo: "FEEDBACK", faltam: 1 }, "2026-12-04")).toEqual({
+      vencida: true,
+      mensagem: "Feedback do 3º Quadrimestre de 2026/2027: prazo vencido em 03/12/2026. Ainda falta 1 pessoa do staff para avaliar.",
+    });
+  });
+
+  it("quem já respondeu tudo não tem pendência", () => {
+    expect(pendenciaDaRodada({ ...base, faltam: 0 }, "2026-12-10")).toBeNull();
+  });
+});
+
+describe("seletor de ano e arquivados", () => {
+  const r = (anoResidencia: number, arquivada = false) => ({ anoResidencia, arquivadaEm: arquivada ? new Date() : null });
+
+  it("aceita só anos oferecidos na URL", () => {
+    expect(escolherAno("2025", [2026, 2025], 2026)).toBe(2025);
+    expect(escolherAno("2019", [2026, 2025], 2026)).toBe(2026);
+    expect(escolherAno(undefined, [2026], 2026)).toBe(2026);
+    expect(escolherAno("abc", [2026], 2026)).toBe(2026);
+  });
+
+  it("filtra pelo ano; arquivadas só no filtro Arquivados", () => {
+    const lista = [r(2026), r(2026, true), r(2025)];
+    expect(filtrarRodadas(lista, { ano: 2026, arquivados: false })).toEqual([lista[0]]);
+    expect(filtrarRodadas(lista, { ano: 2026, arquivados: true })).toEqual([lista[1]]);
+    expect(filtrarRodadas(lista, { ano: 2025, arquivados: false })).toEqual([lista[2]]);
+  });
 });

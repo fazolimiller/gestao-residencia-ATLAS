@@ -113,7 +113,7 @@ export function Sino({
                   </li>
                 ))}
               </ul>
-              <p className="px-4 pb-3 text-xs text-ink-muted">A pendência some quando for resolvida no trabalho.</p>
+              <p className="px-4 pb-3 text-xs text-ink-muted">A pendência some quando for resolvida.</p>
             </div>
           )}
           {itens.length === 0 && pendencias.length === 0 ? (

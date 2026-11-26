@@ -804,6 +804,9 @@ model FormRound {
   finalizedAt   DateTime?
   // Avaliação: quando as notas Ético-profissional foram publicadas no Histórico.
   gradesPublishedAt DateTime?
+  // Arquivada pela coordenação: sai das listas padrão (continua consultável pelo filtro "Arquivados").
+  archivedAt        DateTime?
+  archivedById      String?
 
   responses FormResponse[]
 

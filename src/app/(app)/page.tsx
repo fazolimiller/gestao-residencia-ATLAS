@@ -5,6 +5,8 @@ import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { carregarAvisos } from "@/lib/avisos-servidor";
 import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
+import { hojeBrasil } from "@/lib/datas";
+import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { PainelAvisos } from "@/components/avisos/painel-avisos";
 
@@ -18,14 +20,18 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const coordenacao = podeFazer(usuario.perfil, "folga.decidir");
   const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
 
-  const [pedidosPendentes, avisos, prazos, proximos] = await Promise.all([
+  const [pedidosPendentes, avisos, prazosCientifico, proximosCientifico, desempenho] = await Promise.all([
     coordenacao
       ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
       : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
     carregarAvisos(usuario),
     prazosVencidos(usuario.id, usuario.perfil),
     prazosProximos(usuario.id, usuario.perfil),
+    pendenciasDesempenho(usuario.id, usuario.perfil, hojeBrasil()),
   ]);
+  // Avaliação e Feedback: prazo vencido junto dos prazos vencidos; em aberto junto dos próximos.
+  const prazos = [...desempenho.vencidas, ...prazosCientifico];
+  const proximos = [...desempenho.abertas, ...proximosCientifico];
 
   const primeiroNome = usuario.nome.split(" ")[0];
 

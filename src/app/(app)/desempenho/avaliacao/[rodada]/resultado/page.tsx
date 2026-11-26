@@ -14,7 +14,7 @@ import {
 import { formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { likertParaNota } from "@/lib/desempenho/rodadas";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
-import { finalizarRodada } from "@/server/rodadas-acoes";
+import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
@@ -64,6 +64,24 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
             tituloConfirmacao="Finalizar a Avaliação?"
             confirmacao="Ninguém mais poderá responder. Depois você confere e publica as notas Ético-profissional no Histórico."
           />
+        )}
+        {rodada.finalizada && (
+          <BotaoAcao
+            acao={arquivarRodada.bind(null, rodada.id, !rodada.arquivadaEm)}
+            rotulo={rodada.arquivadaEm ? "Desarquivar" : "Arquivar resultados"}
+            variante="discreto"
+            tituloConfirmacao={rodada.arquivadaEm ? "Desarquivar os resultados?" : "Arquivar os resultados?"}
+            confirmacao={
+              rodada.arquivadaEm
+                ? "Os resultados voltam às listas de resultados ativos."
+                : "Os resultados saem das listas de resultados ativos (inclusive do resultado de cada pessoa) e ficam no filtro Arquivados. Nada é apagado."
+            }
+          />
+        )}
+        {rodada.arquivadaEm && (
+          <span className="rounded-full bg-bg px-2.5 py-1 text-xs font-semibold text-ink-secondary">
+            Arquivada em {formatarData(rodada.arquivadaEm)}
+          </span>
         )}
         {rodada.notasPublicadasEm && (
           <span className="text-sm text-success">Notas publicadas no Histórico em {formatarData(rodada.notasPublicadasEm)}.</span>

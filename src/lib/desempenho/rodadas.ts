@@ -122,3 +122,43 @@ export function resultadoFeedback(
   const geral = brutas.reduce((s, m) => s + m, 0) / quantidadePerguntas;
   return { medias: brutas.map(likertParaNota), geral: likertParaNota(geral), respostas: validas.length };
 }
+
+/**
+ * Pendência de quem ainda precisa responder uma rodada aberta. Com o prazo em dia, aparece no
+ * Início; depois do prazo, também no sino (a rodada continua aberta até todos responderem ou até a
+ * coordenação finalizar).
+ */
+export function pendenciaDaRodada(
+  r: { tipo: "EVALUATION" | "FEEDBACK"; rotuloQuadrimestre: string; prazo: string; faltam: number },
+  hoje: string,
+): { vencida: boolean; mensagem: string } | null {
+  if (r.faltam <= 0) return null;
+  const vencida = hoje > r.prazo;
+  const [a, m, d] = r.prazo.split("-");
+  const prazo = `${d}/${m}/${a}`;
+  const quem =
+    r.tipo === "EVALUATION"
+      ? `${r.faltam} ${r.faltam === 1 ? "residente" : "residentes"} para avaliar`
+      : `${r.faltam} ${r.faltam === 1 ? "pessoa" : "pessoas"} do staff para avaliar`;
+  const nome = r.tipo === "EVALUATION" ? "Avaliação" : "Feedback";
+  return {
+    vencida,
+    mensagem: vencida
+      ? `${nome} do ${r.rotuloQuadrimestre}: prazo vencido em ${prazo}. Ainda ${r.faltam === 1 ? "falta" : "faltam"} ${quem}.`
+      : `${nome} do ${r.rotuloQuadrimestre}: ${quem} até ${prazo}.`,
+  };
+}
+
+/** Ano pedido na URL, se for um dos oferecidos (o atual e os cinco seguintes); senão, o atual. */
+export function escolherAno(pedido: unknown, anos: number[], anoAtual: number): number {
+  const n = typeof pedido === "string" && /^\d{4}$/.test(pedido) ? Number(pedido) : NaN;
+  return anos.includes(n) ? n : anoAtual;
+}
+
+/** Rodadas do ano escolhido; arquivadas só aparecem no filtro "Arquivados" (e só elas). */
+export function filtrarRodadas<T extends { anoResidencia: number; arquivadaEm: Date | null }>(
+  rodadas: T[],
+  filtro: { ano: number; arquivados: boolean },
+): T[] {
+  return rodadas.filter((r) => r.anoResidencia === filtro.ano && (r.arquivadaEm !== null) === filtro.arquivados);
+}

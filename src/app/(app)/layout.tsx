@@ -2,6 +2,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { prazosVencidos } from "@/lib/cientifico/servidor";
+import { hojeBrasil } from "@/lib/datas";
+import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
 
 const FORMATO = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -14,7 +16,7 @@ const FORMATO = new Intl.DateTimeFormat("pt-BR", {
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const usuario = await exigirUsuario();
 
-  const [recentes, naoLidas, pendencias] = await Promise.all([
+  const [recentes, naoLidas, prazos, desempenho] = await Promise.all([
     db.notification.findMany({
       where: { userId: usuario.id },
       orderBy: { createdAt: "desc" },
@@ -23,7 +25,10 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
     }),
     db.notification.count({ where: { userId: usuario.id, readAt: null } }),
     prazosVencidos(usuario.id, usuario.perfil),
+    pendenciasDesempenho(usuario.id, usuario.perfil, hojeBrasil()),
   ]);
+  // No sino: prazos vencidos do Científico e Avaliação/Feedback com prazo vencido.
+  const pendencias = [...desempenho.vencidas, ...prazos];
 
   return (
     <AppShell

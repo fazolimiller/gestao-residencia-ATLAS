@@ -443,8 +443,9 @@ async function semearDesempenho() {
 }
 
 /**
- * Avaliação fictícia do 2º quadrimestre de 2026/2027, já finalizada e sem notas publicadas: a
- * coordenação e os preceptores avaliaram os residentes ME1 (um preceptor optou por não avaliar um deles).
+ * Avaliação fictícia do 2º quadrimestre de 2026/2027, já finalizada e com as notas publicadas (as notas
+ * Ético-profissional fictícias desse quadrimestre já estão no Histórico): a coordenação e os preceptores
+ * avaliaram os residentes ME1 (um preceptor optou por não avaliar um deles).
  */
 async function semearAvaliacao() {
   const termo = await db.academicTerm.findUnique({
@@ -476,6 +477,7 @@ async function semearAvaliacao() {
       deadline: new Date("2026-10-31T00:00:00Z"),
       status: "FINALIZED",
       finalizedAt: new Date("2026-11-03T12:00:00Z"),
+      gradesPublishedAt: new Date("2026-11-04T12:00:00Z"),
     },
   });
   for (const a of avaliadores) {

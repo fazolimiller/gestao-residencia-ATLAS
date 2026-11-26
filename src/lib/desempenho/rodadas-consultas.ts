@@ -26,6 +26,7 @@ export type RodadaResumo = {
   prazo: string;
   finalizada: boolean;
   notasPublicadasEm: Date | null;
+  arquivadaEm: Date | null;
   versao: number;
   situacao: SituacaoFormulario;
 };
@@ -36,6 +37,7 @@ type RodadaBruta = {
   deadline: Date;
   status: "OPEN" | "FINALIZED";
   gradesPublishedAt: Date | null;
+  archivedAt: Date | null;
   term: { academicYear: number; number: number };
   version: { version: number };
 };
@@ -51,6 +53,7 @@ function resumo(r: RodadaBruta, hoje: string): RodadaResumo {
     prazo,
     finalizada,
     notasPublicadasEm: r.gradesPublishedAt,
+    arquivadaEm: r.archivedAt,
     versao: r.version.version,
     situacao: situacaoRodada({ finalizada, prazo }, hoje),
   };

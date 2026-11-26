@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
-import { hojeBrasil, isoParaBr } from "@/lib/datas";
+import { formatarData, hojeBrasil, isoParaBr } from "@/lib/datas";
 import { carregarRodada, participantesDoFeedback, resultadosAnonimos } from "@/lib/desempenho/rodadas-consultas";
 import { obterParametros } from "@/lib/desempenho/consultas";
 import { abaixoDoMinimo, formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
-import { finalizarRodada } from "@/server/rodadas-acoes";
+import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
@@ -58,6 +58,24 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
             tituloConfirmacao="Finalizar o Feedback?"
             confirmacao="Ninguém mais poderá responder, e cada preceptor passa a ver o próprio resultado."
           />
+        )}
+        {rodada.finalizada && (
+          <BotaoAcao
+            acao={arquivarRodada.bind(null, rodada.id, !rodada.arquivadaEm)}
+            rotulo={rodada.arquivadaEm ? "Desarquivar" : "Arquivar resultados"}
+            variante="discreto"
+            tituloConfirmacao={rodada.arquivadaEm ? "Desarquivar os resultados?" : "Arquivar os resultados?"}
+            confirmacao={
+              rodada.arquivadaEm
+                ? "Os resultados voltam às listas de resultados ativos."
+                : "Os resultados saem das listas de resultados ativos (inclusive do resultado de cada pessoa) e ficam no filtro Arquivados. Nada é apagado."
+            }
+          />
+        )}
+        {rodada.arquivadaEm && (
+          <span className="rounded-full bg-bg px-2.5 py-1 text-xs font-semibold text-ink-secondary">
+            Arquivada em {formatarData(rodada.arquivadaEm)}
+          </span>
         )}
       </div>
 

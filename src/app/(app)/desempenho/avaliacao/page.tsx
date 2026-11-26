@@ -3,24 +3,44 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { hojeBrasil, isoParaBr } from "@/lib/datas";
-import { ANOS_ANTERIORES_LANCAMENTO } from "@/lib/desempenho/consultas";
-import { ANOS_RESIDENTE, chaveQuadrimestre, quadrimestresLancaveis } from "@/lib/desempenho/notas";
+import { ANOS_RESIDENTE, chaveQuadrimestre } from "@/lib/desempenho/notas";
 import { participantesDaAvaliacao, rodadasDoTipo } from "@/lib/desempenho/rodadas-consultas";
-import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import {
+  anosOferecidos,
+  NUMEROS_QUADRIMESTRE,
+  quadrimestreDaData,
+  rotuloAnoResidencia,
+  rotuloQuadrimestre,
+} from "@/lib/desempenho/regras";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { SeloResposta, SeloSituacaoFormulario, type SituacaoResposta } from "@/components/desempenho/selos";
 import { FormularioAbrirRodada } from "@/components/desempenho/abrir-rodada";
 
+import { escolherAno, filtrarRodadas } from "@/lib/desempenho/rodadas";
+import { SeletorAnoResultados } from "@/components/desempenho/seletor-ano";
+
 export const metadata: Metadata = { title: "Avaliação" };
 
-export default async function Avaliacao() {
+export default async function Avaliacao({ searchParams }: PageProps<"/desempenho/avaliacao">) {
   const usuario = await exigirPermissao("desempenho.avaliar");
   const coordenacao = podeFazer(usuario.perfil, "desempenho.gerenciar");
   const hoje = hojeBrasil();
 
   const rodadas = await rodadasDoTipo("EVALUATION", hoje);
+
+  // Ano escolhido (ex.: 2025/2026) e ativos/arquivados. Rodadas ainda abertas aparecem sempre entre
+  // os ativos, seja qual for o ano, para não passarem despercebidas.
+  const filtros = await searchParams;
+  const anoAtual = quadrimestreDaData(hoje).anoInicio;
+  // Como em Quadrimestres: o ano atual e os cinco seguintes (para abrir rodadas futuras).
+  const anos = anosOferecidos(hoje);
+  const ano = escolherAno(filtros.ano, anos, anoAtual);
+  const arquivados = filtros.arquivados === "1";
+  const doAno = filtrarRodadas(rodadas, { ano, arquivados });
+  const visiveis = arquivados ? doAno : [...rodadas.filter((r) => !r.finalizada && r.anoResidencia !== ano), ...doAno];
+  const quantidadeArquivadas = filtrarRodadas(rodadas, { ano, arquivados: true }).length;
   const abertas = rodadas.filter((r) => !r.finalizada);
 
   // Minhas avaliações nas rodadas abertas.
@@ -48,10 +68,11 @@ export default async function Avaliacao() {
 
   // Coordenação: progresso de cada rodada e quadrimestres que ainda podem ser abertos.
   const progresso = coordenacao
-    ? await Promise.all(rodadas.map(async (r) => ({ rodada: r, ...(await participantesDaAvaliacao(r, hoje)) })))
+    ? await Promise.all(visiveis.map(async (r) => ({ rodada: r, ...(await participantesDaAvaliacao(r, hoje)) })))
     : [];
   const jaAbertos = new Set(rodadas.map((r) => chaveQuadrimestre(r.anoResidencia, r.numero)));
-  const disponiveis = quadrimestresLancaveis(hoje, ANOS_ANTERIORES_LANCAMENTO).filter(
+  // Quadrimestres do ano escolhido que ainda não têm esta rodada.
+  const disponiveis = NUMEROS_QUADRIMESTRE.map((numero) => ({ anoResidencia: ano, numero })).filter(
     (q) => !jaAbertos.has(chaveQuadrimestre(q.anoResidencia, q.numero)),
   );
 
@@ -61,6 +82,16 @@ export default async function Avaliacao() {
         titulo="Avaliação"
         descricao="Preceptores e coordenação avaliam cada residente no quadrimestre. As avaliações geram a nota Ético-profissional. Cada um vê só as avaliações que fez."
       />
+
+      {coordenacao && (
+        <SeletorAnoResultados
+          base="/desempenho/avaliacao"
+          anos={anos}
+          ano={ano}
+          arquivados={arquivados}
+          quantidadeArquivadas={quantidadeArquivadas}
+        />
+      )}
 
       <div className={`grid gap-6 ${coordenacao ? "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
         <div className="flex flex-col gap-6">
@@ -118,21 +149,22 @@ export default async function Avaliacao() {
 
         {coordenacao && (
           <div className="flex flex-col gap-6">
-            <Cartao titulo="Abrir Avaliação">
-              {disponiveis.length === 0 ? (
-                <p className="text-ink-muted">Todos os quadrimestres disponíveis já têm Avaliação aberta.</p>
-              ) : (
-                <FormularioAbrirRodada
+            <Cartao titulo={`Abrir Avaliação · ${rotuloAnoResidencia(ano)}`}>
+              <FormularioAbrirRodada
+                  key={ano}
                   tipo="EVALUATION"
                   opcoes={disponiveis.map((q) => ({
                     valor: chaveQuadrimestre(q.anoResidencia, q.numero),
                     rotulo: `${rotuloQuadrimestre(q.numero)} · ${rotuloAnoResidencia(q.anoResidencia)}`,
                   }))}
                 />
-              )}
             </Cartao>
-            <Cartao titulo="Acompanhamento (coordenação)">
-              {progresso.length === 0 && <p className="text-ink-muted">Nenhuma Avaliação aberta ainda.</p>}
+            <Cartao titulo={arquivados ? `Arquivadas · ${rotuloAnoResidencia(ano)}` : `Acompanhamento · ${rotuloAnoResidencia(ano)}`}>
+              {progresso.length === 0 && (
+                <p className="text-ink-muted">
+                  {arquivados ? "Nenhuma Avaliação arquivada neste ano." : "Nenhuma Avaliação neste ano."}
+                </p>
+              )}
               <ul className="flex flex-col gap-3">
                 {progresso.map(({ rodada, progresso: p }) => (
                   <li key={rodada.id} className="rounded-xl border border-line p-4">

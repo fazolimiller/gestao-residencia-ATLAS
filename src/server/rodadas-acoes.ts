@@ -5,8 +5,7 @@ import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
-import { ANOS_ANTERIORES_LANCAMENTO } from "@/lib/desempenho/consultas";
-import { lerChaveQuadrimestre, quadrimestresLancaveis } from "@/lib/desempenho/notas";
+import { lerChaveQuadrimestre } from "@/lib/desempenho/notas";
 import {
   calcularNotasEticas,
   carregarRodada,
@@ -15,7 +14,7 @@ import {
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
 import { lerComentario, lerNotasLikert } from "@/lib/desempenho/rodadas";
-import { formatarNota, lerNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import { anosOferecidos, formatarNota, lerNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { ROTULO_TIPO, type TipoFormulario } from "@/lib/desempenho/formularios";
 
 export type EstadoRodada = { erro?: string; ok?: string };
@@ -36,12 +35,9 @@ export async function abrirRodada(tipo: TipoFormulario, _: EstadoRodada, dados: 
   const hoje = hojeBrasil();
 
   const chave = lerChaveQuadrimestre(String(dados.get("quadrimestre") ?? ""));
-  const permitido =
-    chave &&
-    quadrimestresLancaveis(hoje, ANOS_ANTERIORES_LANCAMENTO).some(
-      (q) => q.anoResidencia === chave.anoResidencia && q.numero === chave.numero,
-    );
-  if (!chave || !permitido) return { erro: "Escolha um quadrimestre que já começou." };
+  // Como na tela de Quadrimestres: do ano da residência atual aos cinco seguintes.
+  const permitido = chave && anosOferecidos(hoje).includes(chave.anoResidencia);
+  if (!chave || !permitido) return { erro: "Escolha um quadrimestre do ano atual ou dos próximos anos." };
 
   const prazoTexto = String(dados.get("prazo") ?? "");
   const prazo = paraDiaCalendario(prazoTexto);
@@ -364,4 +360,32 @@ export async function identificarAutorFeedback(
   });
   revalidatePath("/admin/auditoria");
   return { autor: resposta.respondent.name };
+}
+
+// ---------------------------------------------------------------------------
+// Arquivar resultados (coordenação)
+// ---------------------------------------------------------------------------
+
+/**
+ * Arquiva (ou desarquiva) uma rodada finalizada: ela sai das listas padrão da Avaliação e do
+ * Feedback, inclusive do resultado de cada preceptor, e continua consultável no filtro "Arquivados".
+ * Nada é apagado.
+ */
+export async function arquivarRodada(id: string, arquivar: boolean): Promise<EstadoRodada> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const r = await db.formRound.updateMany({
+    where: { id, status: "FINALIZED", archivedAt: arquivar ? null : { not: null } },
+    data: arquivar ? { archivedAt: new Date(), archivedById: ator.id } : { archivedAt: null, archivedById: null },
+  });
+  if (r.count === 0) {
+    return { erro: arquivar ? "Só é possível arquivar uma rodada finalizada e ainda não arquivada." : "Esta rodada não está arquivada." };
+  }
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: arquivar ? "rodada.arquivada" : "rodada.desarquivada",
+    entidade: "form_round",
+    entidadeId: id,
+  });
+  revalidar();
+  return { ok: arquivar ? "Resultados arquivados." : "Resultados desarquivados." };
 }

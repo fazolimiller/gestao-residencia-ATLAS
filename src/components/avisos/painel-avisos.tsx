@@ -9,8 +9,9 @@ import { FormularioAviso } from "./formulario-aviso";
 /**
  * Painel de avisos da tela Início: uma área flutuante (elevada, fixa ao rolar no computador) com o sino
  * e a lista de avisos. A coordenação publica por aqui; os demais só leem.
- * No topo ficam os prazos vencidos dos trabalhos científicos da pessoa (somem quando resolvidos) e,
- * para residentes, os prazos que vencem nos próximos 30 dias.
+ * No topo ficam os prazos vencidos (trabalhos científicos e Avaliação/Feedback do Desempenho; somem
+ * quando resolvidos) e os prazos em aberto (Avaliação/Feedback a responder e, para residentes, os
+ * prazos dos trabalhos que vencem nos próximos 30 dias).
  */
 export function PainelAvisos({
   itens,
@@ -102,7 +103,7 @@ export function PainelAvisos({
                 </li>
               ))}
             </ul>
-            <p className="px-4 pb-3 text-xs text-ink-muted">Some daqui quando o prazo for resolvido no trabalho.</p>
+            <p className="px-4 pb-3 text-xs text-ink-muted">Some daqui quando a pendência for resolvida.</p>
           </section>
         )}
         {proximos.length > 0 && (
@@ -120,7 +121,7 @@ export function PainelAvisos({
                 </li>
               ))}
             </ul>
-            <p className="px-4 pb-3 text-xs text-ink-muted">Prazos dos seus trabalhos que vencem nos próximos 30 dias.</p>
+            <p className="px-4 pb-3 text-xs text-ink-muted">Avaliações e feedbacks a responder e prazos dos seus trabalhos nos próximos 30 dias.</p>
           </section>
         )}
         {itens.length === 0 && prazos.length + proximos.length > 0 ? null : itens.length === 0 ? (
