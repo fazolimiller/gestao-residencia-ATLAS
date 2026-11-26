@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, CalendarOff, UserRound } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CalendarOff, FileWarning, UserRound } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
@@ -20,7 +20,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const coordenacao = podeFazer(usuario.perfil, "folga.decidir");
   const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
 
-  const [pedidosPendentes, avisos, prazosCientifico, proximosCientifico, desempenho] = await Promise.all([
+  const responderOcorrencias = podeFazer(usuario.perfil, "ocorrencia.responder");
+  const [pedidosPendentes, avisos, prazosCientifico, proximosCientifico, desempenho, ocorrenciasAbertas] = await Promise.all([
     coordenacao
       ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
       : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
@@ -28,6 +29,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     prazosVencidos(usuario.id, usuario.perfil),
     prazosProximos(usuario.id, usuario.perfil),
     pendenciasDesempenho(usuario.id, usuario.perfil, hojeBrasil()),
+    responderOcorrencias ? db.occurrence.count({ where: { status: "OPEN" } }) : Promise.resolve(0),
   ]);
   // Avaliação e Feedback: prazo vencido junto dos prazos vencidos; em aberto junto dos próximos.
   const prazos = [...desempenho.vencidas, ...prazosCientifico];
@@ -57,6 +59,20 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           : `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} aguardando decisão.`,
       destaque: pedidosPendentes > 0,
     },
+    ...(responderOcorrencias
+      ? [
+          {
+            href: "/desempenho/ocorrencias",
+            icone: FileWarning,
+            titulo: "Ocorrências",
+            texto:
+              ocorrenciasAbertas === 0
+                ? "Nenhuma ocorrência aguardando resposta."
+                : `${ocorrenciasAbertas} ocorrência${ocorrenciasAbertas > 1 ? "s" : ""} aguardando resposta.`,
+            destaque: ocorrenciasAbertas > 0,
+          },
+        ]
+      : []),
   ];
 
   return (

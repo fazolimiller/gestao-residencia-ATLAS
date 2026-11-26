@@ -6,7 +6,9 @@ export type TipoNotificacao =
   | "LEAVE_DECIDED"
   | "SCHEDULE_PUBLISHED"
   | "ANNOUNCEMENT"
-  | "PROJECT_ADDED";
+  | "PROJECT_ADDED"
+  | "OCCURRENCE_CREATED"
+  | "OCCURRENCE_ANSWERED";
 
 /** Cria a mesma notificação para vários usuários. */
 export async function notificar(

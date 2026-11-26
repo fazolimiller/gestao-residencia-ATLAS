@@ -25,6 +25,7 @@ export const pendenciasDesempenho = cache(async function pendenciasDesempenho(
   const coordenacao = podeFazer(usuario.perfil, "desempenho.gerenciar");
   const abertas: PendenciaDesempenho[] = [];
   const vencidas: PendenciaDesempenho[] = [];
+
   if (!avalia && !responde) return { abertas, vencidas };
 
   const [avaliacoes, feedbacks] = await Promise.all([

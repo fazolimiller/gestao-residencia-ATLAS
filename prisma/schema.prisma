@@ -41,6 +41,9 @@ model User {
   announcements     Announcement[]
   announcementReads AnnouncementRead[]
 
+  occurrencesReported  Occurrence[]   @relation("OccurrenceReporter")
+  occurrencesInvolving Occurrence[]   @relation("OccurrenceInvolved")
+  occurrencesAnswered  Occurrence[]   @relation("OccurrenceResponder")
   formResponsesGiven    FormResponse[] @relation("FormRespondent")
   formResponsesReceived FormResponse[] @relation("FormTarget")
 
@@ -849,4 +852,67 @@ model FormAnswer {
 
   @@id([responseId, questionId])
   @@map("form_answer")
+}
+
+// ---------------------------------------------------------------------------
+// Ocorrências (Passo 3.7): residentes e preceptores relatam um ocorrido à coordenação.
+// Sigilo: só quem enviou e a coordenação veem. A pessoa envolvida não é informada.
+// ---------------------------------------------------------------------------
+
+enum OccurrenceStatus {
+  OPEN // Aberta, aguardando resposta
+  ANSWERED // Respondida (fechada)
+  CANCELLED // Cancelada por quem enviou, antes da resposta
+}
+
+model Occurrence {
+  id            String           @id @default(cuid())
+  // Protocolo legível (ex.: OC-2026-014), sequencial por ano.
+  protocol      String           @unique
+  reporterId    String
+  reporter      User             @relation("OccurrenceReporter", fields: [reporterId], references: [id])
+  involvedId    String
+  involved      User             @relation("OccurrenceInvolved", fields: [involvedId], references: [id])
+  // Outras pessoas relacionadas (texto livre, opcional).
+  otherPeople   String?
+  occurredOn    DateTime         @db.Date
+  location      String
+  report        String
+  status        OccurrenceStatus @default(OPEN)
+  // Resposta única da coordenação; não pode ser editada.
+  response      String?
+  respondedById String?
+  respondedBy   User?            @relation("OccurrenceResponder", fields: [respondedById], references: [id])
+  respondedAt   DateTime?
+  cancelledAt   DateTime?
+  createdAt     DateTime         @default(now())
+
+  attachments OccurrenceAttachment[]
+
+  @@index([reporterId, createdAt])
+  @@index([status, createdAt])
+  @@map("occurrence")
+}
+
+// Anexo (PDF ou imagem) guardado no armazenamento privado; o download passa pelo servidor.
+model OccurrenceAttachment {
+  id           String     @id @default(cuid())
+  occurrenceId String
+  occurrence   Occurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  storageKey   String     @unique
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime   @default(now())
+
+  @@index([occurrenceId])
+  @@map("occurrence_attachment")
+}
+
+// Contador do protocolo por ano (incrementado de forma atômica).
+model OccurrenceCounter {
+  year Int @id
+  last Int @default(0)
+
+  @@map("occurrence_counter")
 }

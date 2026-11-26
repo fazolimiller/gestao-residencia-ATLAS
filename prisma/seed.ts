@@ -564,6 +564,51 @@ async function semearFeedback() {
   }
 }
 
+/**
+ * Ocorrências fictícias: uma aguardando resposta e uma já respondida pela coordenação
+ * (textos inventados). Só roda se ainda não houver ocorrências.
+ */
+async function semearOcorrencias() {
+  if ((await db.occurrence.count()) > 0) return;
+  const pessoa = async (email: string) =>
+    (await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
+  const [me2, me3, preceptor1, preceptor2, coordenacao] = await Promise.all([
+    pessoa("me2.4@atlas.test"),
+    pessoa("me3.3@atlas.test"),
+    pessoa("preceptor1@atlas.test"),
+    pessoa("preceptor2@atlas.test"),
+    pessoa("coordenacao@atlas.test"),
+  ]);
+  await db.occurrenceCounter.upsert({ where: { year: 2026 }, create: { year: 2026, last: 2 }, update: { last: 2 } });
+  await db.occurrence.create({
+    data: {
+      protocol: "OC-2026-001",
+      reporterId: preceptor2,
+      involvedId: me3,
+      occurredOn: new Date("2026-11-10T00:00:00Z"),
+      location: "Centro cirúrgico, sala 4",
+      report: "Residente chegou 40 minutos depois do início da escala, sem aviso prévio. (Relato fictício.)",
+      status: "ANSWERED",
+      response: "Conversamos com o residente e registramos a orientação. Obrigado pelo relato. (Resposta fictícia.)",
+      respondedById: coordenacao,
+      respondedAt: new Date("2026-11-12T14:00:00Z"),
+      createdAt: new Date("2026-11-10T22:00:00Z"),
+    },
+  });
+  await db.occurrence.create({
+    data: {
+      protocol: "OC-2026-002",
+      reporterId: me2,
+      involvedId: preceptor1,
+      otherPeople: "Técnica de enfermagem do plantão",
+      occurredOn: new Date("2026-11-20T00:00:00Z"),
+      location: "Sala de recuperação pós-anestésica",
+      report: "Discussão em tom elevado durante a passagem de plantão, na frente da equipe. (Relato fictício.)",
+      createdAt: new Date("2026-11-21T09:30:00Z"),
+    },
+  });
+}
+
 async function main() {
   const hash = await hashPassword(SENHA_TEMPORARIA);
 
@@ -627,6 +672,7 @@ async function main() {
   await semearDesempenho();
   await semearAvaliacao();
   await semearFeedback();
+  await semearOcorrencias();
 
   // Conta de atalho SOMENTE para testes locais: senha fraca de propósito e sem
   // primeiro acesso. Nunca existe em produção (o seed recusa rodar lá).
