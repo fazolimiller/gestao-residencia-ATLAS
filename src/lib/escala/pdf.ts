@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { NOME_SISTEMA, SUBTITULO, TITULAR } from "@/lib/marca";
 
 /** Uma linha da escala do mês (um dia). Cada coluna lista os nomes escalados. */
 export type LinhaEscalaPdf = {
@@ -69,8 +70,8 @@ function limpar(texto: string): string {
 export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(limpar(dados.titulo));
-  pdf.setAuthor("Atlas");
-  pdf.setCreator("Atlas — Plataforma de Ensino Médico");
+  pdf.setAuthor(TITULAR);
+  pdf.setCreator(`${NOME_SISTEMA} — ${SUBTITULO}`);
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const negrito = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -96,7 +97,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
       const x = MARGEM + (logo ? 44 : 0);
       pagina.drawText("ATLAS", { x, y: y - 14, size: 15, font: negrito, color: NAVY });
       pagina.drawLine({ start: { x, y: y - 19 }, end: { x: x + 120, y: y - 19 }, thickness: 0.8, color: OURO });
-      pagina.drawText("Plataforma de Ensino Médico", { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
+      pagina.drawText(SUBTITULO, { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
       const titulo = limpar(dados.titulo);
       const wt = negrito.widthOfTextAtSize(titulo, 14);
       pagina.drawText(titulo, { x: largura - MARGEM - wt, y: y - 14, size: 14, font: negrito, color: NAVY });
@@ -163,7 +164,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
   // Rodapé com legenda e numeração.
   const total = paginas.length;
   paginas.forEach((p, i) => {
-    const numero = `Página ${i + 1} de ${total}`;
+    const numero = `© 2026 ${TITULAR} · Página ${i + 1} de ${total}`;
     p.drawText(numero, {
       x: largura - MARGEM - regular.widthOfTextAtSize(numero, 7.5),
       y: MARGEM - 10,

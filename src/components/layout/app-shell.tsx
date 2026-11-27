@@ -9,6 +9,7 @@ import { Sino, type ItemNotificacao, type PendenciaSino } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
 import { podeFazer, ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
+import { COPYRIGHT } from "@/lib/marca";
 
 const CHAVE_GRUPOS = "atlas.menu.grupos";
 
@@ -345,6 +346,7 @@ export function AppShell({
         <div key={pathname} className="animate-entrada">
           {children}
         </div>
+        <footer className="mt-12 border-t border-line pt-4 text-xs text-ink-muted">{COPYRIGHT}</footer>
       </main>
     </div>
   );

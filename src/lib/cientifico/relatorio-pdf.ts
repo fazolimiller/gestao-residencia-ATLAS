@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { NOME_SISTEMA, SUBTITULO, TITULAR } from "@/lib/marca";
 import type { Relatorio } from "@/lib/cientifico/relatorio";
 
 // Cores da marca (brand/tokens.css).
@@ -38,8 +39,8 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
   const pdf = await PDFDocument.create();
   const titulo = `Relatório da COREME — Científico ${r.ano}`;
   pdf.setTitle(limpar(titulo));
-  pdf.setAuthor("Atlas");
-  pdf.setCreator("Atlas — Plataforma de Ensino Médico");
+  pdf.setAuthor(TITULAR);
+  pdf.setCreator(`${NOME_SISTEMA} — ${SUBTITULO}`);
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const negrito = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -60,7 +61,7 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
       const x = MARGEM + (logo ? 44 : 0);
       pagina.drawText("ATLAS", { x, y: y - 14, size: 15, font: negrito, color: NAVY });
       pagina.drawLine({ start: { x, y: y - 19 }, end: { x: x + 120, y: y - 19 }, thickness: 0.8, color: OURO });
-      pagina.drawText("Plataforma de Ensino Médico", { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
+      pagina.drawText(SUBTITULO, { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
       const g = limpar(`Gerado em ${geradoEm}`);
       pagina.drawText(g, { x: largura - MARGEM - regular.widthOfTextAtSize(g, 7.5), y: y - 14, size: 7.5, font: regular, color: MUDO });
       y -= 52;
@@ -135,7 +136,7 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
 
   const total = paginas.length;
   paginas.forEach((p, i) => {
-    const numero = `Página ${i + 1} de ${total}`;
+    const numero = `© 2026 ${TITULAR} · Página ${i + 1} de ${total}`;
     p.drawText(numero, { x: largura - MARGEM - regular.widthOfTextAtSize(numero, 7.5), y: MARGEM - 14, size: 7.5, font: regular, color: MUDO });
   });
 

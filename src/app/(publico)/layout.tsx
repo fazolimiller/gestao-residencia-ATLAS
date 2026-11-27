@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Logo } from "@/components/layout/logo";
+import { COPYRIGHT, SUBTITULO } from "@/lib/marca";
 
 /**
  * Telas públicas (login e primeiro acesso), com a tela dividida entre azul e branco:
@@ -30,7 +31,7 @@ export default function LayoutPublico({ children }: LayoutProps<"/">) {
 
         <div className="relative max-w-md">
           <p className="text-[1.65rem] font-semibold leading-tight tracking-tight sm:text-3xl lg:text-4xl">
-            Plataforma de Ensino Médico
+            {SUBTITULO}
           </p>
           <div className="mt-4 h-px w-14 bg-gold lg:mt-5 lg:w-16" />
           <p className="mt-4 hidden text-base leading-relaxed text-white/75 sm:block lg:mt-5">
@@ -42,7 +43,10 @@ export default function LayoutPublico({ children }: LayoutProps<"/">) {
       </aside>
 
       <main className="relative z-10 -mt-9 flex flex-1 items-start justify-center rounded-t-[2rem] bg-bg px-6 pb-12 pt-10 shadow-[0_-12px_32px_-18px_rgb(23_50_77/0.45)] sm:px-10 lg:mt-0 lg:items-center lg:rounded-none lg:py-10 lg:shadow-none">
-        <div className="w-full max-w-md animate-entrada">{children}</div>
+        <div className="w-full max-w-md animate-entrada">
+          {children}
+          <p className="mt-10 text-center text-xs text-ink-muted">{COPYRIGHT}</p>
+        </div>
       </main>
     </div>
   );

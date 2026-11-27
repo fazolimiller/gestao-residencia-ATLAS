@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { SUBTITULO } from "@/lib/marca";
 
 type LogoProps = {
   /** Mostra o subtítulo (use só com 240 px de largura ou mais). */
@@ -46,7 +47,7 @@ export function Logo({ comSubtitulo = false, grande = false, tema = "claro", com
               grande ? "text-xs" : "text-[10px]"
             }`}
           >
-            Plataforma de Ensino Médico
+            {SUBTITULO}
           </div>
         )}
       </div>

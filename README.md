@@ -95,3 +95,7 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 Veja `docs/SEGURANCA.md` (revisão do MVP e o que falta antes de produção).
 
 Sem cadastro público: a coordenação cria as contas e o primeiro acesso exige troca de senha e aceite do termo. As permissões são verificadas no servidor (`src/lib/rbac`). O texto do termo em `src/lib/termo.ts` é um **rascunho** e precisa de revisão da COREME e da TI antes do uso com pessoas reais.
+
+## Licença
+
+© 2026 Miller Fazoli Lambert. Todos os direitos reservados. Veja o arquivo [LICENSE](LICENSE).
