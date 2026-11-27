@@ -1,81 +1,92 @@
 "use client";
 
-import { useFormulario } from "@/lib/use-formulario";
 import { useState, useTransition } from "react";
-import { alternarServicoAtivo, atualizarServico, excluirServico } from "@/server/cadastros-acoes";
+import { alternarServicoAtivo, excluirServico } from "@/server/cadastros-acoes";
 import { BotaoAcao } from "@/components/ui/botao-acao";
-import { BotaoPrimario, Erro } from "@/components/ui/campos";
-import { CamposServico, ROTULO_TIPO, ROTULO_USO, type DadosServico } from "./campos-servico";
+import { ROTULO_TIPO, ROTULO_USO, type DadosServico } from "./campos-servico";
+import { PainelServico } from "./painel-servico";
 
-function Edicao({ servico, aoFechar }: { servico: DadosServico; aoFechar: () => void }) {
-  const [estado, acao, pendente] = useFormulario(
-    async (anterior: { erro?: string; ok?: string }, dados: FormData) => {
-      const resultado = await atualizarServico(servico.id!, anterior, dados);
-      if (resultado.ok) aoFechar();
-      return resultado;
-    },
-    {},
-  );
-  return (
-    <form onSubmit={acao} className="flex flex-col gap-4 py-3">
-      <CamposServico prefixo={servico.id!} inicial={servico} />
-      <Erro mensagem={estado.erro} />
-      <div className="flex gap-2">
-        <div className="w-40">
-          <BotaoPrimario pendente={pendente}>{pendente ? "Salvando..." : "Salvar"}</BotaoPrimario>
-        </div>
-        <button
-          type="button"
-          onClick={aoFechar}
-          className="rounded-lg border border-line px-4 py-2.5 text-sm font-medium text-ink-secondary hover:bg-bg"
-        >
-          Cancelar
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function LinhaServico({ servico }: { servico: DadosServico }) {
-  const [editando, setEditando] = useState(false);
+/**
+ * Uma linha da tabela de serviços. `uso`: residentes com estágio no serviço no ano (null quando o
+ * serviço é só de escala diária). `usado`: se já tem estágio, plantão ou escala diária (não pode ser excluído).
+ */
+export function LinhaServico({
+  servico,
+  uso,
+  totalResidentes,
+  usado,
+  ano,
+}: {
+  servico: DadosServico;
+  uso: number | null;
+  totalResidentes: number;
+  usado: boolean;
+  ano: number;
+}) {
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
-
-  if (editando) {
-    return (
-      <li>
-        <Edicao servico={servico} aoFechar={() => setEditando(false)} />
-      </li>
-    );
-  }
+  const ativo = servico.ativo !== false;
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 py-3">
-      <div className={servico.ativo ? "" : "opacity-60"}>
-        <div className="font-medium text-navy">
-          {servico.nome}
-          {!servico.ativo && <span className="ml-2 text-xs font-normal text-danger">Desativado</span>}
-        </div>
-        <div className="text-xs text-ink-muted">
-          {ROTULO_TIPO[servico.tipo]} · {servico.usos.map((u) => ROTULO_USO[u]).join(", ")}
-          {servico.cobertura > 0 && ` · exige ${servico.cobertura} por dia útil`}
-        </div>
+    <tr className={`align-middle [&>td]:border-b [&>td]:border-line ${ativo ? "" : "text-ink-muted"}`}>
+      <td className="px-4 py-3">
+        <span className={`block text-[13.5px] font-semibold ${ativo ? "text-navy" : "text-ink-muted"}`}>{servico.nome}</span>
+        {!usado && <span className="block text-xs text-ink-muted">nunca usado</span>}
         {mensagem && (
-          <p role="status" className="mt-1 text-xs text-danger">
+          <span role="alert" className="mt-1 block text-xs text-danger">
             {mensagem}
-          </p>
+          </span>
         )}
-      </div>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setEditando(true)}
-          className="rounded-lg border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg"
+      </td>
+      <td className="px-4 py-3">
+        <span
+          className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11.5px] font-semibold ${
+            servico.tipo === "EXTERNAL" ? "bg-navy text-white" : "bg-active text-petrol-text"
+          }`}
         >
-          Editar
-        </button>
+          {ROTULO_TIPO[servico.tipo]}
+        </span>
+      </td>
+      <td className="px-4 py-3">
+        <span className="flex flex-wrap gap-1">
+          {servico.usos.map((u) => (
+            <span key={u} className="whitespace-nowrap rounded-md border border-line px-1.5 text-[11.5px] text-ink-secondary">
+              {ROTULO_USO[u]}
+            </span>
+          ))}
+        </span>
+      </td>
+      <td className="px-4 py-3 tabular-nums">
+        {servico.usos.includes("DAILY") && servico.cobertura > 0 ? (
+          <span className="font-semibold text-navy">
+            {servico.cobertura} residente{servico.cobertura > 1 ? "s" : ""}
+          </span>
+        ) : (
+          <span className="text-ink-muted">—</span>
+        )}
+      </td>
+      <td className="px-4 py-3">
+        {uso === null ? (
+          <span className="text-xs text-ink-muted">Escala diária</span>
+        ) : (
+          <span className="flex items-center gap-2 whitespace-nowrap text-xs text-ink-secondary">
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-active" aria-hidden="true">
+              <span
+                className="block h-full rounded-full bg-petrol/70"
+                style={{ width: `${totalResidentes ? Math.min(100, (uso / totalResidentes) * 100) : 0}%` }}
+              />
+            </span>
+            {uso} de {totalResidentes}
+            <span className="sr-only"> residentes com estágio em {ano}</span>
+          </span>
+        )}
+      </td>
+      <td className="px-4 py-3">
         <button
           type="button"
+          role="switch"
+          aria-checked={ativo}
+          aria-label={`${servico.nome} ativo`}
           disabled={pendente}
           onClick={() =>
             iniciar(async () => {
@@ -83,19 +94,31 @@ export function LinhaServico({ servico }: { servico: DadosServico }) {
               setMensagem(r.erro ?? null);
             })
           }
-          className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
+          className="inline-flex items-center gap-2 text-[13px] text-ink-secondary disabled:opacity-60"
         >
-          {servico.ativo ? "Desativar" : "Reativar"}
+          <span className={`relative h-[18px] w-8 shrink-0 rounded-full transition-colors ${ativo ? "bg-success" : "bg-line"}`} aria-hidden="true">
+            <span
+              className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-[left] ${ativo ? "left-4" : "left-0.5"}`}
+            />
+          </span>
+          {ativo ? "Ativo" : "Inativo"}
         </button>
-        <BotaoAcao
-          acao={excluirServico.bind(null, servico.id!)}
-          rotulo="Excluir"
-          variante="discreto"
-          perigo
-          tituloConfirmacao="Excluir serviço?"
-          confirmacao={`O serviço "${servico.nome}" será apagado permanentemente. Se ele já tiver estágios, plantões ou escalas diárias, a exclusão é recusada e você deve usar Desativar.`}
-        />
-      </div>
-    </li>
+      </td>
+      <td className="whitespace-nowrap px-4 py-3 text-right">
+        <span className="inline-flex items-center gap-3">
+          <PainelServico servico={servico} />
+          {!ativo && !usado && (
+            <BotaoAcao
+              acao={excluirServico.bind(null, servico.id!)}
+              rotulo="Excluir"
+              variante="discreto"
+              perigo
+              tituloConfirmacao="Excluir serviço?"
+              confirmacao={`O serviço "${servico.nome}" será apagado permanentemente.`}
+            />
+          )}
+        </span>
+      </td>
+    </tr>
   );
 }

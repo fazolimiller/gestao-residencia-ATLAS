@@ -54,3 +54,12 @@ export function feriadosNacionais(ano: number): FeriadoSugerido[] {
   ];
   return lista.sort((x, y) => x.data.localeCompare(y.data));
 }
+
+/**
+ * Origem de um feriado cadastrado: "NACIONAL" se a data está na lista de feriados nacionais do ano
+ * (a mesma da importação), "LOCAL" se não (estaduais e municipais, cadastrados à mão).
+ */
+export function origemFeriado(dataIso: string): "NACIONAL" | "LOCAL" {
+  const ano = Number(dataIso.slice(0, 4));
+  return feriadosNacionais(ano).some((f) => f.data === dataIso) ? "NACIONAL" : "LOCAL";
+}
