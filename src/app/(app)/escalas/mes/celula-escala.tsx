@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Plus, TriangleAlert, X } from "lucide-react";
+import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
+import type { AnoResidencia } from "@/lib/escala/regras/tipos";
 import { adicionarFolga, escalarNaCelula, removerAtribuicao, removerDiaria, removerFolga } from "@/server/escala-acoes";
 
 export type ItemCelula = {
@@ -12,13 +14,26 @@ export type ItemCelula = {
   alerta: boolean;
   /** Texto pequeno ao lado do nome (ex.: "planejada", "até 23/12"). */
   detalhe?: string;
+  /** Ano do residente (R1, R2, R3), para a etiqueta colorida. */
+  ano?: AnoResidencia;
 };
 
 type Residente = { id: string; nome: string; ano: string };
 
+/** "Ana Ribeiro" vira "Ana R."; nomes de uma palavra ficam como estão. */
+function nomeCurto(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  if (partes.length < 2) return nome;
+  const ultimo = partes[partes.length - 1];
+  // Nomes fictícios do tipo "Residente R1 3" viram "Residente 3" (o ano já está na etiqueta).
+  if (/^\d+$/.test(ultimo)) return `${partes[0]} ${ultimo}`;
+  return `${partes[0]} ${ultimo[0]}.`;
+}
+
 /**
- * Uma célula da tabela "Escala do mês": lista quem está escalado e, para a coordenação,
- * permite remover e adicionar residentes (quantos forem necessários).
+ * Uma célula da tabela "Escala do mês": lista quem está escalado em etiquetas com o ano e, para a
+ * coordenação, permite remover e adicionar residentes (quantos forem necessários). Quando a célula
+ * tem uma cobertura mínima, mostra "n/mín" no canto e destaca o botão de adicionar se faltar gente.
  */
 export function CelulaEscala({
   coluna,
@@ -27,6 +42,7 @@ export function CelulaEscala({
   itens,
   residentes,
   editavel,
+  cobertura = 0,
 }: {
   coluna: string;
   rotuloColuna: string;
@@ -34,6 +50,8 @@ export function CelulaEscala({
   itens: ItemCelula[];
   residentes: Residente[];
   editavel: boolean;
+  /** Quantos residentes a célula precisa (0 = sem mínimo). */
+  cobertura?: number;
 }) {
   const [adicionando, setAdicionando] = useState(false);
   const [escolhido, setEscolhido] = useState("");
@@ -67,32 +85,51 @@ export function CelulaEscala({
 
   const jaEscalados = new Set(itens.map((i) => i.nome));
 
+  const faltando = cobertura > 0 && itens.length < cobertura;
+
   return (
-    <div className="flex flex-col gap-1">
-      <ul className="flex flex-col gap-1">
-        {itens.map((item) => (
-          <li key={item.id} className="flex items-center justify-between gap-1">
-            <span className={`flex min-w-0 items-center gap-1 ${item.rascunho ? "italic text-ink-secondary" : ""}`}>
+    <div className={`flex flex-col gap-1.5 ${cobertura > 0 ? "pr-9" : ""}`}>
+      {cobertura > 0 && (
+        <span
+          className={`absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+            faltando ? "bg-warning/10 text-warning" : "bg-success/10 text-success"
+          }`}
+          title={faltando ? `Mínimo de ${cobertura} residente(s) neste dia` : "Cobertura completa"}
+        >
+          {itens.length}/{cobertura}
+          <span className="sr-only">{faltando ? " (falta residente)" : " (completo)"}</span>
+        </span>
+      )}
+      {itens.length > 0 && (
+        <ul className="flex flex-wrap gap-1">
+          {itens.map((item) => (
+            <li
+              key={item.id}
+              className={`group/item inline-flex max-w-full items-center gap-1.5 rounded-md border py-0.5 pl-1 pr-1.5 text-xs font-medium ${
+                item.rascunho ? "border-dashed border-ink-muted/50 bg-bg text-ink-secondary" : "border-line bg-surface text-ink"
+              } ${item.alerta ? "border-warning/60" : ""}`}
+              title={`${item.nome}${item.rascunho ? " (rascunho)" : ""}${item.detalhe ? ` · ${item.detalhe}` : ""}`}
+            >
+              {item.ano && <EtiquetaAno ano={item.ano} />}
               {item.alerta && <TriangleAlert size={12} className="shrink-0 text-warning" aria-label="Com alerta" />}
-              <span className="truncate" title={item.rascunho ? `${item.nome} (rascunho)` : item.nome}>
-                {item.nome}
-              </span>
-              {item.detalhe && <span className="shrink-0 text-[10px] text-ink-muted">{item.detalhe}</span>}
-            </span>
-            {editavel && (
-              <button
-                type="button"
-                disabled={pendente}
-                onClick={() => remover(item)}
-                aria-label={`Remover ${item.nome} de ${rotuloColuna} em ${dataBr}`}
-                className="shrink-0 rounded p-0.5 text-ink-muted hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+              <span className="truncate">{nomeCurto(item.nome)}</span>
+              {item.rascunho && <span className="sr-only">(rascunho)</span>}
+              {item.detalhe && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
+              {editavel && (
+                <button
+                  type="button"
+                  disabled={pendente}
+                  onClick={() => remover(item)}
+                  aria-label={`Remover ${item.nome} de ${rotuloColuna} em ${dataBr}`}
+                  className="-mr-0.5 shrink-0 rounded p-0.5 text-ink-muted opacity-60 hover:bg-danger/10 hover:text-danger hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50"
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {editavel &&
         (adicionando ? (
@@ -141,10 +178,15 @@ export function CelulaEscala({
               setMensagem(null);
             }}
             aria-label={`Adicionar residente em ${rotuloColuna} em ${dataBr}`}
-            className="flex w-fit items-center gap-0.5 rounded-lg border border-dashed border-line px-1.5 py-0.5 text-[11px] text-ink-muted hover:border-petrol hover:text-petrol-text"
+            title={itens.length === 0 ? "Adicionar residente" : "Adicionar mais um"}
+            className={`flex w-fit items-center gap-0.5 rounded-md border border-dashed px-1.5 py-0.5 text-[11px] font-medium ${
+              faltando
+                ? "border-warning/50 bg-warning/5 text-warning hover:bg-warning/10"
+                : "border-line text-ink-muted hover:border-petrol hover:text-petrol-text"
+            }`}
           >
             <Plus size={12} aria-hidden="true" />
-            {itens.length === 0 ? "Adicionar" : "Mais um"}
+            {faltando ? "Adicionar" : ""}
           </button>
         ))}
 

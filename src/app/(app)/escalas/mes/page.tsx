@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { FileDown } from "lucide-react";
+import { Fragment } from "react";
+import { CircleHelp, FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
@@ -7,6 +8,8 @@ import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
+import { LegendaAnos } from "@/components/escala/etiqueta-ano";
+import { hojeBrasil } from "@/lib/datas";
 import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
 import { dataCurta } from "@/lib/escala/descricao";
 import { colunaAplicavel, diaDaSemanaNumero, diasEntre, ehDiaUtil, type TipoColuna } from "@/lib/escala/regras";
@@ -104,6 +107,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     alertas.filter((a) => a.residenteId && a.data).map((a) => `${a.residenteId}|${a.data}`),
   );
 
+  const anoPorResidente = new Map(residentes.map((r) => [r.id, r.ano]));
+
   function itensDaCelula(c: Coluna, d: string): ItemCelula[] {
     if (c.tipo === "LOCAL") {
       return diarias
@@ -112,6 +117,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           id: x.id,
           tipo: "diaria" as const,
           nome: x.resident.user.name,
+          ano: anoPorResidente.get(x.residentId),
           rascunho: x.status === "DRAFT",
           alerta: alertaPorResidenteDia.has(`${x.residentId}|${d}`),
         }));
@@ -122,6 +128,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         id: x.id,
         tipo: "plantao" as const,
         nome: x.resident.user.name,
+        ano: anoPorResidente.get(x.residentId),
         rascunho: x.status === "DRAFT",
         alerta: alertaPorResidenteDia.has(`${x.residentId}|${d}`),
       }));
@@ -135,6 +142,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         id: f.id,
         tipo: "folga" as const,
         nome: f.resident.user.name,
+        ano: anoPorResidente.get(f.residentId),
         rascunho: false,
         alerta: false,
         detalhe:
@@ -159,119 +167,234 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
   });
 
   const residentesLista = residentes.map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }));
+  const colunasLocais = colunas.filter((c) => c.tipo === "LOCAL");
+  const colunasPlantao = colunas.filter((c) => c.tipo !== "LOCAL");
+  const hoje = hojeBrasil();
+  const totalColunas = colunas.length + 2;
+
+  // Separadores de semana: uma linha antes do primeiro dia listado e antes de cada domingo.
+  function semanaDe(d: string) {
+    const dom = diaDaSemanaNumero(d);
+    const inicioSemana = diasEntre(inicio, d).at(-1 - dom) ?? inicio;
+    const fimSemana = diasEntre(d, fim)[6 - dom] ?? fim;
+    return `Semana de ${dataCurta(inicioSemana < inicio ? inicio : inicioSemana).slice(0, 5)} a ${dataCurta(fimSemana).slice(0, 5)}`;
+  }
+
+  function celula(c: Coluna, d: string, aplicavel: boolean) {
+    const itens = itensDaCelula(c, d);
+    const cobertura = c.tipo === "LOCAL" ? (locais.find((l) => l.id === c.localId)?.dailyCoverage ?? 0) : 0;
+    return (
+      <td key={c.id} className={`relative px-2.5 py-2 ${c.id === colunas[0]?.id || c.tipo === "DAY" ? "border-l border-line" : ""}`}>
+        <CelulaEscala
+          coluna={c.id}
+          rotuloColuna={c.rotulo}
+          data={d}
+          itens={itens}
+          residentes={residentesLista}
+          editavel={coordenacao && aplicavel}
+          cobertura={coordenacao && aplicavel ? cobertura : 0}
+        />
+      </td>
+    );
+  }
+
+  function naoSeAplica(chave: string, texto: string, colSpan = 1, bordaEsquerda = true) {
+    return (
+      <td
+        key={chave}
+        colSpan={colSpan}
+        className={`bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--atlas-border)_6px_7px)] px-3 py-2 text-[11px] text-ink-muted ${
+          bordaEsquerda ? "border-l border-line" : ""
+        }`}
+      >
+        {texto}
+      </td>
+    );
+  }
 
   return (
     <>
       <CabecalhoPagina
         titulo="Escala do mês"
-        descricao={
-          coordenacao
-            ? "Quem está em cada lugar em cada dia: escalas diárias e plantões diurnos e noturnos."
-            : "Escala publicada do mês."
+        descricao={coordenacao ? "Escala diária e plantões de cada dia." : "Escala publicada do mês."}
+        acoes={
+          <>
+            {coordenacao && (
+              <details className="relative">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-navy hover:border-ink-muted/40 [&::-webkit-details-marker]:hidden">
+                  <CircleHelp size={16} aria-hidden="true" />
+                  Como escalar
+                </summary>
+                <div className="absolute right-0 z-30 mt-2 w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-4 text-sm leading-relaxed text-ink-secondary shadow-flutuante">
+                  <p>
+                    Em cada dia, clique em <strong className="text-navy">+ Adicionar</strong> na coluna desejada, escolha o
+                    residente e confirme. Dá para colocar quantos residentes forem necessários em cada célula.
+                  </p>
+                  <p className="mt-2">
+                    Em dia útil valem as colunas da escala diária e o Noturno; em fim de semana e feriado, Diurno e Noturno. O
+                    que não se aplica fica hachurado. O número no canto da célula mostra quantos residentes estão escalados e
+                    quantos são necessários.
+                  </p>
+                  <p className="mt-2">
+                    Etiquetas com borda tracejada são rascunho: só a coordenação vê até você clicar em &quot;Publicar escala do
+                    mês&quot;.
+                  </p>
+                </div>
+              </details>
+            )}
+            <a
+              href={`/escalas/mes/pdf?mes=${mes}`}
+              download
+              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-navy hover:border-ink-muted/40"
+            >
+              <FileDown size={16} aria-hidden="true" />
+              Exportar PDF
+            </a>
+            {coordenacao && (
+              <BotaoAcao
+                acao={publicarMes.bind(null, mes)}
+                rotulo="Publicar escala do mês"
+                variante="primario"
+                mostrarSucesso
+                tituloConfirmacao="Publicar a escala do mês?"
+                confirmacao="Residentes e preceptores passarão a ver tudo o que está em rascunho neste mês."
+              />
+            )}
+          </>
         }
       />
 
-      <NavegadorMes
-        mes={mes}
-        montarHref={(m) => `/escalas/mes?mes=${m}${filtroResidente ? `&residente=${filtroResidente}` : ""}`}
-        acao={
-          <a
-            href={`/escalas/mes/pdf?mes=${mes}`}
-            download
-            className="inline-flex items-center gap-2 rounded-lg border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-surface"
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <NavegadorMes
+          mes={mes}
+          montarHref={(m) => `/escalas/mes?mes=${m}${filtroResidente ? `&residente=${filtroResidente}` : ""}`}
+        />
+        <form method="get" className="flex items-center gap-2">
+          <input type="hidden" name="mes" value={mes} />
+          <label htmlFor="f-res" className="sr-only">Ver só os dias de</label>
+          <select
+            id="f-res"
+            name="residente"
+            defaultValue={filtroResidente}
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink"
           >
-            <FileDown size={16} aria-hidden="true" />
-            Exportar PDF
-          </a>
-        }
-      />
-
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
-        <input type="hidden" name="mes" value={mes} />
-        <div>
-          <label htmlFor="f-res" className="block text-xs font-medium text-navy">Ver só os dias de</label>
-          <select id="f-res" name="residente" defaultValue={filtroResidente} className="mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
             <option value="">Todos os residentes</option>
-            {residentes.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+            {residentes.map((r) => (
+              <option key={r.id} value={r.id}>{r.nome} ({r.ano})</option>
+            ))}
           </select>
-        </div>
-        <button type="submit" className="rounded-lg border border-navy px-4 py-2 text-sm font-medium text-navy hover:bg-bg">
-          Filtrar
-        </button>
-      </form>
+          <button type="submit" className="rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-navy hover:border-ink-muted/40">
+            Filtrar
+          </button>
+        </form>
+        {coordenacao && (
+          <span className="ml-auto inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink-secondary">
+            <span className={`h-2 w-2 rounded-full ${rascunhos > 0 ? "bg-gold" : "bg-success"}`} aria-hidden="true" />
+            {rascunhos > 0 ? `${rascunhos} item(ns) em rascunho` : "Tudo publicado"}
+            {historico[0] && (
+              <span className="text-ink-muted">
+                · publicado em{" "}
+                {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(historico[0].publishedAt)}
+              </span>
+            )}
+          </span>
+        )}
+      </div>
 
       {coordenacao && (
-        <div className="mb-4 flex flex-col gap-3">
-          <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
-            <strong className="text-navy">Como escalar:</strong> em cada dia, clique em <strong>Adicionar</strong> (ou{" "}
-            <strong>Mais um</strong>) na coluna desejada, escolha o residente e confirme. Dá para colocar quantos residentes
-            forem necessários em cada célula. Em dia útil valem Endoscopia, Ambulatório e Noturno; em fim de semana e
-            feriado, Diurno e Noturno. A coluna Folga mostra quem está de folga e também aceita adicionar ou remover. Itens em <em>itálico</em> são rascunho (só a coordenação vê) até você clicar em
-            &quot;Publicar escala do mês&quot;.
-          </p>
-          <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />
+        <div className="mb-4">
+          <ListaAlertas
+            alertas={alertas}
+            residentes={nomes.residentes}
+            locais={nomes.locais}
+            extra={<LegendaAnos />}
+          />
         </div>
       )}
 
       <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
-        <table className="w-full min-w-[1060px] table-fixed border-collapse text-left text-xs">
+        <table className="w-full min-w-[1060px] table-fixed border-separate border-spacing-0 text-left text-xs">
           <caption className="sr-only">Escala de {mes}</caption>
-          <thead className="border-b border-line text-ink-secondary">
+          <colgroup>
+            <col className="w-24" />
+            {colunas.map((c) => <col key={c.id} />)}
+            <col className="w-48" />
+          </colgroup>
+          <thead className="text-ink-muted">
             <tr>
-              <th scope="col" className="w-24 px-3 py-2.5 font-medium">Dia</th>
-              <th scope="col" className="w-44 px-3 py-2.5 font-medium">Folga</th>
-              {colunas.map((c) => (
-                <th key={c.id} scope="col" className="px-3 py-2.5 font-medium">{c.rotulo}</th>
-              ))}
+              <th scope="col" className="border-b border-line px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Dia</th>
+              {colunas.map((c, i) => {
+                const [nome, horario] = c.tipo === "LOCAL" ? [c.rotulo, "dia útil"] : c.tipo === "DAY" ? ["Diurno", "7h–19h · fim de semana e feriado"] : ["Noturno", "19h–22h · todos os dias"];
+                return (
+                  <th
+                    key={c.id}
+                    scope="col"
+                    className={`border-b border-line px-3 py-2.5 align-top ${i === 0 || c.tipo === "DAY" ? "border-l" : ""}`}
+                  >
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider">{nome}</span>
+                    <span className="block text-[11px] font-normal">{horario}</span>
+                  </th>
+                );
+              })}
+              <th scope="col" className="border-b border-l border-line px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Folga</th>
             </tr>
           </thead>
           <tbody>
             {dias.length === 0 && (
-              <tr><td colSpan={colunas.length + 2} className="px-3 py-6 text-center text-ink-muted">Nenhum dia encontrado.</td></tr>
+              <tr><td colSpan={totalColunas} className="px-3 py-6 text-center text-ink-muted">Nenhum dia encontrado.</td></tr>
             )}
-            {dias.map((d) => {
+            {dias.map((d, i) => {
               const util = ehDiaUtil(d, feriadosSet);
               const feriado = feriados.get(d);
+              const ehHoje = d === hoje;
+              const novaSemana = i === 0 || semanaDe(d) !== semanaDe(dias[i - 1]);
+              // Em fim de semana e feriado, as colunas da escala diária viram uma faixa única, se estiverem vazias.
+              const locaisVazios = colunasLocais.every((c) => !colunaAplicavel(c.tipo, d, feriadosSet) && itensDaCelula(c, d).length === 0);
               return (
-                <tr key={d} className={`border-b border-line align-top last:border-0 ${util ? "" : "bg-bg/70"}`}>
-                  <th scope="row" className="px-3 py-2 text-left font-medium text-navy">
-                    {dataCurta(d).slice(0, 5)} <span className="text-xs font-normal capitalize text-ink-muted">{SEMANA[diaDaSemanaNumero(d)]}</span>
-                    {feriado && <div className="text-[11px] font-normal text-danger">{feriado}</div>}
-                  </th>
-                  <td className="px-3 py-2">
-                    <CelulaEscala
-                      coluna="FOLGA"
-                      rotuloColuna="Folga"
-                      data={d}
-                      itens={folgasDoDia(d)}
-                      residentes={residentesLista}
-                      editavel={coordenacao}
-                    />
-                  </td>
-                  {colunas.map((c) => {
-                    const aplicavel = colunaAplicavel(c.tipo, d, feriadosSet);
-                    const itens = itensDaCelula(c, d);
-                    const cobertura =
-                      c.tipo === "LOCAL" ? (locais.find((l) => l.id === c.localId)?.dailyCoverage ?? 0) : 0;
-                    const faltando = coordenacao && aplicavel && cobertura > 0 && itens.length < cobertura;
-                    if (!aplicavel && itens.length === 0) {
-                      return <td key={c.id} className="px-3 py-2 text-ink-muted" aria-label="Não se aplica">—</td>;
-                    }
-                    return (
-                      <td key={c.id} className={`px-3 py-2 ${faltando ? "bg-warning/10" : ""}`}>
-                        <CelulaEscala
-                          coluna={c.id}
-                          rotuloColuna={c.rotulo}
-                          data={d}
-                          itens={itens}
-                          residentes={residentesLista}
-                          editavel={coordenacao && aplicavel}
-                        />
-                        {faltando && <p className="mt-1 text-[11px] font-medium text-warning">Falta residente</p>}
-                      </td>
-                    );
-                  })}
-                </tr>
+                <Fragment key={d}>
+                  {novaSemana && (
+                    <tr>
+                      <th colSpan={totalColunas} scope="colgroup" className="border-b border-line bg-bg px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                        {semanaDe(d)}
+                      </th>
+                    </tr>
+                  )}
+                  <tr className={`align-top ${util ? "" : "bg-bg/60"} [&>*]:border-b [&>*]:border-line`}>
+                    <th
+                      scope="row"
+                      className={`px-3 py-2 text-left font-medium text-navy ${ehHoje ? "shadow-[inset_3px_0_0_var(--atlas-petrol)]" : ""}`}
+                    >
+                      <span className="text-base font-semibold tabular-nums tracking-tight">{d.slice(8)}</span>
+                      <span className="ml-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{SEMANA[diaDaSemanaNumero(d)]}</span>
+                      {feriado && <span className="mt-1 block text-[11px] font-semibold leading-tight text-danger">{feriado}</span>}
+                      {ehHoje && <span className="mt-1 block w-fit rounded bg-petrol px-1.5 text-[10px] font-bold text-white">Hoje</span>}
+                    </th>
+                    {locaisVazios && colunasLocais.length > 0
+                      ? naoSeAplica("locais", `Sem escala diária (${feriado ? "feriado" : "fim de semana"})`, colunasLocais.length)
+                      : colunasLocais.map((c) => {
+                          const aplicavel = colunaAplicavel(c.tipo, d, feriadosSet);
+                          if (!aplicavel && itensDaCelula(c, d).length === 0) return naoSeAplica(c.id, "Não se aplica", 1, c.id === colunas[0]?.id);
+                          return celula(c, d, aplicavel);
+                        })}
+                    {colunasPlantao.map((c) => {
+                      const aplicavel = colunaAplicavel(c.tipo, d, feriadosSet);
+                      if (!aplicavel && itensDaCelula(c, d).length === 0) {
+                        return naoSeAplica(c.id, c.tipo === "DAY" ? "Só fim de semana e feriado" : "Não se aplica", 1, c.tipo === "DAY");
+                      }
+                      return celula(c, d, aplicavel);
+                    })}
+                    <td className="border-l border-line px-2.5 py-2">
+                      <CelulaEscala
+                        coluna="FOLGA"
+                        rotuloColuna="Folga"
+                        data={d}
+                        itens={folgasDoDia(d)}
+                        residentes={residentesLista}
+                        editavel={coordenacao}
+                      />
+                    </td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>
@@ -287,23 +410,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               dataInicial={inicio}
             />
           </Cartao>
-          <Cartao titulo="Publicação">
-            <p>
-              {rascunhos > 0
-                ? `${rascunhos} item(ns) em rascunho neste mês (visíveis só à coordenação).`
-                : "Não há itens em rascunho neste mês."}
-            </p>
-            <div className="mt-3">
-              <BotaoAcao
-                acao={publicarMes.bind(null, mes)}
-                rotulo="Publicar escala do mês"
-                variante="primario"
-                mostrarSucesso
-                tituloConfirmacao="Publicar a escala do mês?"
-                confirmacao="Residentes e preceptores passarão a ver tudo o que está em rascunho neste mês."
-              />
-            </div>
-            <h3 className="mb-1 mt-5 text-sm font-semibold text-navy">Histórico de publicações</h3>
+          <Cartao titulo="Histórico de publicações">
             {historico.length === 0 ? (
               <p>Nenhuma publicação neste mês.</p>
             ) : (
