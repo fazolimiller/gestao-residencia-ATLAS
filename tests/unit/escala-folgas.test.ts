@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folgasPlanejadas, somarDias, type RegraFolga } from "@/lib/escala/regras";
+import { descreverRegra, folgasPlanejadas, somarDias, type RegraFolga } from "@/lib/escala/regras";
 
 const REGRAS: RegraFolga[] = [
   { ano: "R1", tipoDia: "SATURDAY", dias: 2, ativa: true },
@@ -50,5 +50,18 @@ describe("somarDias", () => {
   it("atravessa mês e ano", () => {
     expect(somarDias("2026-12-31", 1)).toBe("2027-01-01");
     expect(somarDias("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("descreverRegra", () => {
+  it("traduz sábado e domingo para o dia da semana da folga", () => {
+    expect(descreverRegra("SATURDAY", 2)).toBe("sábado + 2 → segunda");
+    expect(descreverRegra("SUNDAY", 1)).toBe("domingo + 1 → segunda");
+    expect(descreverRegra("SATURDAY", 7)).toBe("sábado + 7 → sábado");
+  });
+  it("feriado e noturno dizem só a distância; 0 é sem folga", () => {
+    expect(descreverRegra("HOLIDAY", 1)).toBe("Folga no dia seguinte");
+    expect(descreverRegra("NIGHT_SHIFT", 3)).toBe("Folga 3 dias depois");
+    expect(descreverRegra("NIGHT_SHIFT", 0)).toBe("Sem folga");
   });
 });

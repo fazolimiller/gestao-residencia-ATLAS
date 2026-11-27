@@ -466,28 +466,56 @@ const esquemaRegra = z.object({
   ano: z.enum(["R1", "R2", "R3"]),
   tipoDia: z.enum(["SATURDAY", "SUNDAY", "HOLIDAY", "NIGHT_SHIFT"]),
   dias: z.coerce.number({ error: "Informe os dias." }).int().min(0, "Use de 0 a 7 dias.").max(7, "Use de 0 a 7 dias."),
-  ativa: z.boolean(),
 });
+const esquemaRegras = z.array(esquemaRegra).min(1, "Nenhuma alteração para salvar.").max(12);
 
-export async function salvarRegraFolga(valores: z.input<typeof esquemaRegra>): Promise<EstadoEscala> {
+/**
+ * Salva de uma vez as regras alteradas (0 dias = sem folga). Cada mudança vai para a auditoria com o
+ * valor anterior, para o histórico da tela. Salvar também confirma a regra (deixa de ser exemplo).
+ */
+export async function salvarRegrasFolga(valores: z.input<typeof esquemaRegras>): Promise<EstadoEscala> {
   const ator = await exigirPermissao("configuracoes.gerenciar");
-  const lido = esquemaRegra.safeParse(valores);
+  const lido = esquemaRegras.safeParse(valores);
   if (!lido.success) return { erro: lido.error.issues[0].message };
-  const v = lido.data;
 
-  await db.leaveRule.upsert({
-    where: { year_dayType: { year: v.ano, dayType: v.tipoDia } },
-    create: { year: v.ano, dayType: v.tipoDia, offsetDays: v.dias, active: v.ativa && v.dias > 0, isExample: false },
-    update: { offsetDays: v.dias, active: v.ativa && v.dias > 0, isExample: false },
-  });
+  const atuais = await db.leaveRule.findMany();
+  const antes = new Map(atuais.map((r) => [`${r.year}|${r.dayType}`, r.active ? r.offsetDays : 0]));
+
+  await db.$transaction(
+    lido.data.map((v) =>
+      db.leaveRule.upsert({
+        where: { year_dayType: { year: v.ano, dayType: v.tipoDia } },
+        create: { year: v.ano, dayType: v.tipoDia, offsetDays: v.dias, active: v.dias > 0, isExample: false },
+        update: { offsetDays: v.dias, active: v.dias > 0, isExample: false },
+      }),
+    ),
+  );
+  for (const v of lido.data) {
+    await registrarAuditoria({
+      atorId: ator.id,
+      acao: "regra_folga.editada",
+      entidade: "leave_rule",
+      resumo: { ano: v.ano, tipoDia: v.tipoDia, antes: antes.get(`${v.ano}|${v.tipoDia}`) ?? 0, dias: v.dias },
+    });
+  }
+  revalidarEscalas();
+  const n = lido.data.length;
+  return { ok: `${n} regra${n > 1 ? "s" : ""} salva${n > 1 ? "s" : ""}. Recalcule as folgas para aplicar aos plantões já escalados.` };
+}
+
+/** A coordenação assume os valores atuais das regras ainda marcadas como exemplo. */
+export async function confirmarRegrasExemplo(): Promise<EstadoEscala> {
+  const ator = await exigirPermissao("configuracoes.gerenciar");
+  const r = await db.leaveRule.updateMany({ where: { isExample: true }, data: { isExample: false } });
+  if (r.count === 0) return { ok: "Não há valores de exemplo para confirmar." };
   await registrarAuditoria({
     atorId: ator.id,
-    acao: "regra_folga.editada",
+    acao: "regra_folga.confirmada",
     entidade: "leave_rule",
-    resumo: { ano: v.ano, tipoDia: v.tipoDia, dias: v.dias, ativa: v.ativa },
+    resumo: { regras: r.count },
   });
   revalidarEscalas();
-  return { ok: "Regra salva. Use \"Recalcular folgas\" para aplicar aos plantões já atribuídos." };
+  return { ok: `${r.count} regra${r.count > 1 ? "s" : ""} confirmada${r.count > 1 ? "s" : ""}.` };
 }
 
 /** Recalcula as folgas planejadas de todos os plantões atribuídos de hoje em diante. */

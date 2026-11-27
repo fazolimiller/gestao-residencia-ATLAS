@@ -28,3 +28,16 @@ export function folgasPlanejadas(args: {
   }
   return [...dias].sort();
 }
+
+const NOMES_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/**
+ * Traduz uma regra para a tela: "sábado + 2 → segunda", "Folga no dia seguinte", "Sem folga".
+ * Sábado e domingo têm dia fixo; feriado e noturno dependem da data, então dizem só a distância.
+ */
+export function descreverRegra(tipoDia: RegraFolga["tipoDia"], dias: number): string {
+  if (dias < 1) return "Sem folga";
+  const base = tipoDia === "SATURDAY" ? 6 : tipoDia === "SUNDAY" ? 0 : null;
+  if (base === null) return dias === 1 ? "Folga no dia seguinte" : `Folga ${dias} dias depois`;
+  return `${NOMES_SEMANA[base]} + ${dias} → ${NOMES_SEMANA[(base + dias) % 7]}`;
+}
