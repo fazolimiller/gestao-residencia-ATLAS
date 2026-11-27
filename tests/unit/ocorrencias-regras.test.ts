@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatarProtocolo, podeVerOcorrencia, validarAnexos, validarOcorrencia } from "@/lib/ocorrencias/regras";
+import {
+  diasEntre,
+  formatarProtocolo,
+  podeVerOcorrencia,
+  tempoMedioResposta,
+  textoAguardando,
+  tomAguardando,
+  validarAnexos,
+  validarOcorrencia,
+} from "@/lib/ocorrencias/regras";
 
 const HOJE = "2026-11-26";
 const base = { envolvidoId: "u2", outras: "", data: "2026-11-20", local: "Centro cirúrgico, sala 3", relato: "Atraso de 40 minutos para a passagem do plantão." };
@@ -70,5 +79,28 @@ describe("sigilo", () => {
     expect(podeVerOcorrencia({ id: "autor", coordenacao: false }, oc)).toBe(true);
     expect(podeVerOcorrencia({ id: "coord", coordenacao: true }, oc)).toBe(true);
     expect(podeVerOcorrencia({ id: "envolvido", coordenacao: false }, oc)).toBe(false);
+  });
+});
+
+describe("tempo aguardando resposta", () => {
+  const d = (iso: string) => new Date(iso);
+  it("conta dias inteiros e escolhe o tom pelos limites de exemplo", () => {
+    expect(diasEntre(d("2026-11-09T10:00:00Z"), d("2026-11-27T09:00:00Z"))).toBe(17);
+    expect(diasEntre(d("2026-11-27T10:00:00Z"), d("2026-11-27T09:00:00Z"))).toBe(0);
+    expect(tomAguardando(6)).toBe("normal");
+    expect(tomAguardando(7)).toBe("atencao");
+    expect(tomAguardando(15)).toBe("atraso");
+    expect(textoAguardando(0)).toBe("hoje");
+    expect(textoAguardando(1)).toBe("há 1 dia");
+    expect(textoAguardando(18)).toBe("há 18 dias");
+  });
+  it("tempo médio de resposta", () => {
+    expect(tempoMedioResposta([])).toBeNull();
+    expect(
+      tempoMedioResposta([
+        { enviada: d("2026-11-01T00:00:00Z"), respondida: d("2026-11-03T00:00:00Z") },
+        { enviada: d("2026-11-10T00:00:00Z"), respondida: d("2026-11-16T00:00:00Z") },
+      ]),
+    ).toBe(4);
   });
 });

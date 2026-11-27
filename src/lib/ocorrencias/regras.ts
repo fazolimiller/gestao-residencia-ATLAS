@@ -117,3 +117,35 @@ export function podeVerOcorrencia(
 ): boolean {
   return usuario.coordenacao || ocorrencia.reporterId === usuario.id;
 }
+
+/**
+ * Tempo de espera pela resposta: a partir de quantos dias o tempo aparece em amarelo (atenção) e em
+ * vermelho (atraso). VALORES DE EXEMPLO, só visuais: ajuste aqui se a coordenação definir outros.
+ */
+export const DIAS_AGUARDANDO = { atencao: 7, atraso: 15 } as const;
+
+const UM_DIA = 86_400_000;
+
+/** Dias inteiros entre dois instantes (no calendário de São Paulo não importa: conta 24h por dia). */
+export function diasEntre(de: Date, ate: Date): number {
+  return Math.max(0, Math.floor((ate.getTime() - de.getTime()) / UM_DIA));
+}
+
+/** Tom do tempo aguardando: normal, atenção (amarelo) ou atraso (vermelho). */
+export function tomAguardando(dias: number): "normal" | "atencao" | "atraso" {
+  if (dias >= DIAS_AGUARDANDO.atraso) return "atraso";
+  if (dias >= DIAS_AGUARDANDO.atencao) return "atencao";
+  return "normal";
+}
+
+/** "hoje", "há 1 dia", "há 18 dias". */
+export function textoAguardando(dias: number): string {
+  return dias === 0 ? "hoje" : `há ${dias} dia${dias === 1 ? "" : "s"}`;
+}
+
+/** Tempo médio (em dias, arredondado) entre o envio e a resposta. Null sem respondidas. */
+export function tempoMedioResposta(respondidas: readonly { enviada: Date; respondida: Date }[]): number | null {
+  if (respondidas.length === 0) return null;
+  const total = respondidas.reduce((soma, r) => soma + (r.respondida.getTime() - r.enviada.getTime()) / UM_DIA, 0);
+  return Math.round(total / respondidas.length);
+}
