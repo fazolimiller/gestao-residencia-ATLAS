@@ -131,37 +131,48 @@ test("Biblioteca: preceptor envia e só apaga o que ele mesmo enviou; residente 
   await irPara(preceptor, "/cientifico/biblioteca");
   await expect(preceptor.getByRole("heading", { name: "Biblioteca", level: 1 })).toBeVisible();
 
-  // O documento de exemplo é de outro preceptor: pode baixar, não pode apagar nem editar.
-  const doOutro = preceptor.getByRole("listitem").filter({ hasText: "Guia de escrita de relato de caso" });
+  // O documento de exemplo é de outro preceptor: pode abrir, mas não tem o menu de editar/apagar.
+  const doOutro = preceptor.getByRole("row").filter({ hasText: "Guia de escrita de relato de caso" });
   await expect(doOutro.getByRole("link", { name: /Abrir link/ })).toBeVisible();
-  await expect(doOutro.getByRole("button", { name: "Apagar" })).toHaveCount(0);
-  await expect(doOutro.getByRole("button", { name: /Editar ou substituir/ })).toHaveCount(0);
+  await expect(doOutro.getByLabel(/Mais ações/)).toHaveCount(0);
 
-  // Envia um link para a pasta atual.
-  await preceptor.getByText("Enviar documento para esta pasta").click();
-  await preceptor.getByLabel("Título (opcional", { exact: false }).fill("Checklist de revisão (teste automático)");
-  await preceptor.getByLabel("Link externo", { exact: false }).check();
-  await preceptor.getByLabel("Link (https://...)").fill("https://exemplo.test/checklist");
-  await preceptor.getByRole("button", { name: "Enviar documento" }).click();
-  await expect(preceptor.getByText("Documento enviado.")).toBeVisible();
+  // Envia um link para a pasta atual pelo painel; ao enviar, o painel fecha e o link aparece na tabela.
+  await preceptor.getByRole("button", { name: "Enviar documento para esta pasta" }).click();
+  let painel = preceptor.getByRole("dialog", { name: /Enviar para/ });
+  await painel.getByLabel("Título (opcional", { exact: false }).fill("Checklist de revisão (teste automático)");
+  await painel.getByLabel("Link externo", { exact: false }).check();
+  await painel.getByLabel("Link (https://...)").fill("https://exemplo.test/checklist");
+  await painel.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(painel).toBeHidden();
+  await expect(preceptor.getByRole("row").filter({ hasText: "Checklist de revisão (teste automático)" })).toBeVisible();
 
-  // Link que não é https é recusado.
-  await preceptor.getByLabel("Link (https://...)").fill("http://exemplo.test/inseguro");
-  await preceptor.getByRole("button", { name: "Enviar documento" }).click();
-  await expect(preceptor.getByText("O link precisa começar com https://")).toBeVisible();
+  // Link que não é https é recusado (o painel fica aberto com o erro).
+  await preceptor.getByRole("button", { name: "Enviar documento para esta pasta" }).click();
+  painel = preceptor.getByRole("dialog", { name: /Enviar para/ });
+  await painel.getByLabel("Link externo", { exact: false }).check();
+  await painel.getByLabel("Link (https://...)").fill("http://exemplo.test/inseguro");
+  await painel.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(painel.getByText("O link precisa começar com https://")).toBeVisible();
+  await painel.getByRole("button", { name: "Fechar" }).click();
 
-  // Residente vê e abre, mas não envia nem apaga.
+  // Residente vê e abre, mas não envia, não edita, não apaga e não gerencia pastas.
   await entrarComoResidente(residente, "r1.5@atlas.test");
   await irPara(residente, "/cientifico/biblioteca");
-  const proprio = residente.getByRole("listitem").filter({ hasText: "Checklist de revisão (teste automático)" });
+  const proprio = residente.getByRole("row").filter({ hasText: "Checklist de revisão (teste automático)" });
   await expect(proprio.getByRole("link", { name: /Abrir link/ })).toBeVisible();
-  await expect(residente.getByText("Enviar documento para esta pasta")).toHaveCount(0);
-  await expect(residente.getByRole("button", { name: "Apagar" })).toHaveCount(0);
-  await expect(residente.getByText("Gerenciar pastas (coordenação)")).toHaveCount(0);
+  await expect(residente.getByRole("button", { name: "Enviar documento para esta pasta" })).toHaveCount(0);
+  await expect(residente.getByLabel(/Mais ações/)).toHaveCount(0);
+  await expect(residente.getByText("Nova pasta na raiz")).toHaveCount(0);
 
-  // O preceptor apaga o que ele mesmo enviou.
+  // A busca acha o documento em toda a Biblioteca.
+  await residente.getByLabel("Buscar em toda a Biblioteca").fill("checklist de revisão");
+  await residente.getByLabel("Buscar em toda a Biblioteca").press("Enter");
+  await expect(residente.getByText(/1 resultado para/)).toBeVisible();
+
+  // O preceptor apaga o que ele mesmo enviou (menu ⋯ da linha).
   await irPara(preceptor, "/cientifico/biblioteca");
-  const meu = preceptor.getByRole("listitem").filter({ hasText: "Checklist de revisão (teste automático)" });
+  const meu = preceptor.getByRole("row").filter({ hasText: "Checklist de revisão (teste automático)" });
+  await meu.getByLabel(/Mais ações/).click();
   await meu.getByRole("button", { name: "Apagar" }).click();
   await preceptor.getByRole("dialog", { name: "Apagar o documento?" }).getByRole("button", { name: "Apagar" }).click();
   await expect(preceptor.getByText("Checklist de revisão (teste automático)")).toHaveCount(0);
@@ -183,11 +194,15 @@ test("Modelos é uma pasta da Biblioteca com setinha; coordenação cria subpast
   await expect(menuPastas.getByRole("link", { name: /^TCLE/ })).toHaveCount(0);
   await menuPastas.getByRole("button", { name: "Abrir subpastas de Modelos" }).click();
   await menuPastas.getByRole("link", { name: /^TCLE/ }).click();
-  await expect(admin.getByRole("button", { name: "Renomear" })).toBeVisible();
-  await admin.getByLabel("Nome da pasta").last().fill("TCLE pediátrico (teste)");
-  await admin.getByRole("button", { name: "Criar subpasta" }).click();
-  await expect(admin.getByText("Pasta criada.")).toBeVisible();
-  await expect(admin.getByRole("link", { name: "TCLE pediátrico (teste)" }).first()).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "TCLE", level: 2 })).toBeVisible();
+  // Menu "⋯ Pasta" da coordenação: nova subpasta numa janela.
+  await admin.getByText("Pasta", { exact: true }).click();
+  await admin.getByRole("button", { name: "Nova subpasta" }).click();
+  const janela = admin.getByRole("dialog", { name: /Nova subpasta/ });
+  await janela.getByLabel("Nome da pasta").fill("TCLE pediátrico (teste)");
+  await janela.getByRole("button", { name: "Criar subpasta" }).click();
+  await expect(janela).toBeHidden();
+  await expect(admin.getByRole("link", { name: /TCLE pediátrico \(teste\)/ }).first()).toBeVisible();
 
   // Relatórios: só a coordenação (tela e PDF).
   await irPara(admin, "/cientifico/relatorios");

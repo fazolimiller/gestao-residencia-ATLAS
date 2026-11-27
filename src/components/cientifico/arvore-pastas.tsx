@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Folder } from "lucide-react";
+import { ChevronRight, Folder, Star } from "lucide-react";
 
-export type NoPasta = { id: string; name: string; parentId: string | null };
+/** `total`: arquivos na pasta, somando as subpastas. */
+export type NoPasta = { id: string; name: string; parentId: string | null; total?: number };
 
 /** Pastas da Biblioteca com setinha para abrir as subpastas. Começa recolhida; só o caminho até a pasta atual fica aberto. */
 export function ArvorePastas({ nos, atualId, base }: { nos: NoPasta[]; atualId: string | undefined; base: string }) {
@@ -57,8 +58,18 @@ export function ArvorePastas({ nos, atualId, base }: { nos: NoPasta[]; atualId: 
                     n.id === atualId ? "bg-active font-semibold text-petrol-text" : "text-ink-secondary hover:bg-bg"
                   }`}
                 >
-                  <Folder size={16} aria-hidden="true" className="shrink-0" />
-                  <span className="min-w-0 break-words">{n.name}</span>
+                  {n.id === "pasta-modelos" ? (
+                    <Star size={16} aria-hidden="true" className="shrink-0" />
+                  ) : (
+                    <Folder size={16} aria-hidden="true" className="shrink-0" />
+                  )}
+                  <span className="min-w-0 flex-1 break-words">{n.name}</span>
+                  {n.total !== undefined && (
+                    <span className="shrink-0 text-[11px] font-normal tabular-nums text-ink-muted">
+                      {n.total}
+                      <span className="sr-only"> arquivo{n.total === 1 ? "" : "s"}</span>
+                    </span>
+                  )}
                 </Link>
               </div>
               {aberta && <Nivel paiId={n.id} />}

@@ -66,3 +66,17 @@ export function formatarTamanho(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
+
+export type TipoVisual = "PDF" | "DOC" | "XLS" | "PPT" | "IMG" | "LINK" | "ARQ";
+
+/** Tipo do documento para o ícone colorido da lista (pela extensão do arquivo; link externo é LINK). */
+export function tipoVisual(storage: "FILE" | "LINK", nomeArquivo: string | null): TipoVisual {
+  if (storage === "LINK") return "LINK";
+  const ext = nomeArquivo ? extensaoDe(nomeArquivo) : "";
+  if (ext === "pdf") return "PDF";
+  if (ext === "doc" || ext === "docx") return "DOC";
+  if (ext === "xls" || ext === "xlsx") return "XLS";
+  if (ext === "ppt" || ext === "pptx") return "PPT";
+  if (ext === "png" || ext === "jpg" || ext === "jpeg") return "IMG";
+  return "ARQ";
+}

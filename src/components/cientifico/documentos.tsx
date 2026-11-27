@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, ExternalLink, FileText, Link2, Pencil } from "lucide-react";
 import { editarDocumento, enviarDocumento, excluirDocumento, substituirDocumento } from "@/server/documentos-acoes";
 import { useFormulario } from "@/lib/use-formulario";
-import { TEXTO_ACEITOS } from "@/lib/cientifico/arquivos";
+import { TEXTO_ACEITOS, type TipoVisual } from "@/lib/cientifico/arquivos";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { AreaTexto, BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
@@ -22,6 +22,8 @@ export type DocumentoTela = {
   atualizado: string;
   podeEditar: boolean;
   podeApagar: boolean;
+  /** Tipo para o ícone colorido (PDF, DOC, LINK...). */
+  tipoVisual: TipoVisual;
 };
 
 const AVISO_LGPD =
@@ -83,16 +85,32 @@ export function EnvioDocumento({
   producaoId,
   pastaId,
   rotuloBotao = "Enviar documento",
+  arquivoInicial,
+  aoEnviar: depoisDeEnviar,
 }: {
   projetoId?: string;
   producaoId?: string;
   pastaId?: string;
   rotuloBotao?: string;
+  /** Arquivo já escolhido (por exemplo, arrastado para a pasta). */
+  arquivoInicial?: File;
+  /** Chamado depois de um envio bem-sucedido. */
+  aoEnviar?: () => void;
 }) {
   const formulario = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const campo = formulario.current?.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!campo || !arquivoInicial) return;
+    const dt = new DataTransfer();
+    dt.items.add(arquivoInicial);
+    campo.files = dt.files;
+  }, [arquivoInicial]);
   const [estado, aoEnviar, pendente] = useFormulario(async (anterior, dados) => {
     const r = await enviarDocumento(anterior, dados);
-    if (r.ok) formulario.current?.reset();
+    if (r.ok) {
+      formulario.current?.reset();
+      depoisDeEnviar?.();
+    }
     return r;
   });
   const sufixo = `${projetoId ?? ""}${producaoId ?? ""}${pastaId ?? ""}`;
@@ -111,7 +129,7 @@ export function EnvioDocumento({
   );
 }
 
-function PainelDoDocumento({ doc, aoFechar }: { doc: DocumentoTela; aoFechar: () => void }) {
+export function PainelDoDocumento({ doc, aoFechar }: { doc: DocumentoTela; aoFechar: () => void }) {
   const [estadoEdicao, aoEnviarEdicao, pendenteEdicao] = useFormulario(editarDocumento.bind(null, doc.id));
   const [estadoTroca, aoEnviarTroca, pendenteTroca] = useFormulario(async (anterior, dados) => {
     const r = await substituirDocumento(doc.id, anterior, dados);

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { contarComSubpastas, descendentes } from "@/lib/cientifico/pastas";
 import {
   ETAPAS,
   faseDoProjeto,
@@ -250,4 +251,69 @@ export async function arvoreDePastas() {
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: { id: true, name: true, parentId: true },
   });
+}
+
+/**
+ * Tudo o que a Biblioteca mostra: árvore com quantos arquivos há em cada pasta (somando as subpastas),
+ * a pasta aberta, os documentos dela e, quando a pasta só tem subpastas (como Modelos), os mais recentes
+ * dessas subpastas. Com `busca`, procura pelo título ou nome do arquivo em toda a Biblioteca.
+ */
+export async function dadosDaBiblioteca(pastaId: string | undefined, busca: string) {
+  const [nos, porPasta, pasta] = await Promise.all([
+    arvoreDePastas(),
+    db.document.groupBy({ by: ["folderId"], where: { folderId: { not: null } }, _count: { _all: true }, _max: { updatedAt: true } }),
+    carregarPasta(pastaId),
+  ]);
+  const diretos = new Map(porPasta.map((p) => [p.folderId!, p._count._all]));
+  const contagens = contarComSubpastas(nos, diretos);
+  const caminhoDe = (id: string | null) => {
+    const partes: string[] = [];
+    let cursor = nos.find((n) => n.id === id);
+    for (let i = 0; cursor && i < 8; i++) {
+      partes.unshift(cursor.name);
+      cursor = nos.find((n) => n.id === cursor!.parentId);
+    }
+    return partes.join(" › ");
+  };
+
+  const incluir = { owner: { select: { name: true } } } as const;
+  const termo = busca.trim();
+  const [recentes, resultados] = await Promise.all([
+    pasta.atual && pasta.documentos.length === 0 && pasta.subpastas.length > 0
+      ? db.document.findMany({
+          where: { folderId: { in: descendentes(nos, pasta.atual.id) } },
+          orderBy: { updatedAt: "desc" },
+          take: 8,
+          include: incluir,
+        })
+      : Promise.resolve([]),
+    termo
+      ? db.document.findMany({
+          where: {
+            folderId: { not: null },
+            OR: [{ title: { contains: termo, mode: "insensitive" } }, { fileName: { contains: termo, mode: "insensitive" } }],
+          },
+          orderBy: { updatedAt: "desc" },
+          take: 50,
+          include: incluir,
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const subtree = pasta.atual ? [pasta.atual.id, ...descendentes(nos, pasta.atual.id)] : [];
+  const ultima = porPasta
+    .filter((p) => subtree.includes(p.folderId!))
+    .map((p) => p._max.updatedAt)
+    .filter((d): d is Date => !!d)
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+
+  return {
+    nos: nos.map((n) => ({ ...n, total: contagens.get(n.id) ?? 0 })),
+    pasta,
+    subpastas: pasta.subpastas.map((s) => ({ ...s, total: contagens.get(s.id) ?? 0 })),
+    totalNaPasta: pasta.atual ? (contagens.get(pasta.atual.id) ?? 0) : 0,
+    ultimaAtualizacao: ultima ?? null,
+    recentes: recentes.map((d) => ({ doc: d, local: caminhoDe(d.folderId) })),
+    resultados: resultados?.map((d) => ({ doc: d, local: caminhoDe(d.folderId) })) ?? null,
+  };
 }

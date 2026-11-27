@@ -1,5 +1,5 @@
 import { formatarDiaCalendario, formatarData } from "@/lib/datas";
-import { formatarTamanho } from "@/lib/cientifico/arquivos";
+import { formatarTamanho, tipoVisual } from "@/lib/cientifico/arquivos";
 import { diaIso } from "@/lib/escala/servico";
 import {
   podeApagarDocumento,
@@ -40,6 +40,7 @@ export function paraDocumentoTela(
     tamanho: d.sizeBytes ? formatarTamanho(d.sizeBytes) : null,
     responsavel: d.owner.name,
     atualizado: formatarData(d.updatedAt),
+    tipoVisual: tipoVisual(d.storage, d.fileName),
     podeEditar: podeEditarDocumento({ perfil: usuario.perfil, contexto, papelNoProjeto: papel }),
     podeApagar: podeApagarDocumento({
       perfil: usuario.perfil,

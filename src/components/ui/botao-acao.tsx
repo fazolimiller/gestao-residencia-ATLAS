@@ -23,7 +23,8 @@ export function BotaoAcao({
   confirmacao?: string;
   tituloConfirmacao?: string;
   perigo?: boolean;
-  variante?: "primario" | "secundario" | "discreto";
+  /** "menu": item de menu suspenso (largura toda, sem borda). */
+  variante?: "primario" | "secundario" | "discreto" | "menu";
   mostrarSucesso?: boolean;
 }) {
   const [pendente, iniciar] = useTransition();
@@ -36,7 +37,9 @@ export function BotaoAcao({
     discreto: perigo
       ? "border border-danger/30 text-danger hover:bg-danger/5"
       : "border border-line text-ink-secondary hover:bg-bg",
+    menu: `w-full text-left text-[13px] font-normal ${perigo ? "text-danger hover:bg-danger/5" : "text-ink hover:bg-bg"}`,
   }[variante];
+  const ehMenu = variante === "menu";
 
   function executar() {
     iniciar(async () => {
@@ -47,12 +50,12 @@ export function BotaoAcao({
   }
 
   return (
-    <span className="inline-flex flex-col items-start gap-1">
+    <span className={`flex-col items-start gap-1 ${ehMenu ? "flex w-full" : "inline-flex"}`}>
       <button
         type="button"
         disabled={pendente}
         onClick={() => (confirmacao ? setConfirmando(true) : executar())}
-        className={`rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-60 ${classes}`}
+        className={`rounded-lg disabled:opacity-60 ${ehMenu ? "px-2.5 py-2" : "px-3 py-1.5 text-xs font-medium"} ${classes}`}
       >
         {pendente && !confirmando ? "Aguarde..." : rotulo}
       </button>
