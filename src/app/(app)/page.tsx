@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, CalendarOff, FileWarning, UserRound } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
@@ -7,28 +7,59 @@ import { carregarAvisos } from "@/lib/avisos-servidor";
 import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
 import { hojeBrasil } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
+import { calcularAlertasDoMes, diaIso, limitesDoMes, mesVizinho, paraDate } from "@/lib/escala/servico";
+import { diaDaSemanaNumero } from "@/lib/escala/regras";
+import { nomeDoMes } from "@/lib/escala/descricao";
+import {
+  estagiosDoAno,
+  hojeNoServico,
+  plantoesDaSemana,
+  rascunhosDoMes,
+  semanaDoResidente,
+  type PessoaEscala,
+  type PeriodoLinha,
+} from "@/lib/inicio";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { PainelAvisos } from "@/components/avisos/painel-avisos";
+import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
+import { nomeCurto } from "@/lib/nome-curto";
+
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEMANA_LONGA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+
+const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+type Pendencia = { href: string; titulo: string; texto: string; numero: string; legenda: string; nivel: "critico" | "atencao" | "neutro" };
+
+const COR_NIVEL = { critico: "bg-danger", atencao: "bg-warning", neutro: "bg-line" } as const;
+const TEXTO_NIVEL = { critico: "text-danger", atencao: "text-warning", neutro: "text-navy" } as const;
 
 /**
- * Tela inicial provisória. O painel (dashboard) completo será construído em uma etapa futura;
- * por enquanto ela traz a saudação, atalhos e o painel flutuante de avisos.
+ * Início: o essencial do dia. Para a coordenação e os preceptores, quem está em cada lugar hoje, o que
+ * precisa de ação e os plantões da semana; para o residente, a própria escala, os estágios do ano e
+ * a semana. Avisos e prazos ficam no painel da direita.
  */
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const { acesso } = await searchParams;
   const usuario = await exigirUsuario();
-  const coordenacao = podeFazer(usuario.perfil, "folga.decidir");
+  const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
   const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
-
+  const decideFolgas = podeFazer(usuario.perfil, "folga.decidir");
   const responderOcorrencias = podeFazer(usuario.perfil, "ocorrencia.responder");
-  const [pedidosPendentes, avisos, prazosCientifico, proximosCientifico, desempenho, ocorrenciasAbertas] = await Promise.all([
-    coordenacao
-      ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
-      : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
+
+  const hoje = hojeBrasil();
+  const mesAtual = hoje.slice(0, 7);
+  const proximoMes = mesVizinho(mesAtual, 1);
+
+  const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas] = await Promise.all([
     carregarAvisos(usuario),
     prazosVencidos(usuario.id, usuario.perfil),
     prazosProximos(usuario.id, usuario.perfil),
-    pendenciasDesempenho(usuario.id, usuario.perfil, hojeBrasil()),
+    pendenciasDesempenho(usuario.id, usuario.perfil, hoje),
+    decideFolgas
+      ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
+      : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
     responderOcorrencias ? db.occurrence.count({ where: { status: "OPEN" } }) : Promise.resolve(0),
   ]);
   // Avaliação e Feedback: prazo vencido junto dos prazos vencidos; em aberto junto dos próximos.
@@ -36,98 +67,408 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const proximos = [...desempenho.abertas, ...proximosCientifico];
 
   const primeiroNome = usuario.nome.split(" ")[0];
+  const dataHoje = `${SEMANA_LONGA[diaDaSemanaNumero(hoje)]}, ${dataBr(hoje)}`;
+
+  // Pendências: só o que pede ação de quem está vendo.
+  const pendencias: Pendencia[] = [];
+  if (coordenacao) {
+    const [alertas, rascunhoProximo] = await Promise.all([
+      calcularAlertasDoMes(mesAtual),
+      rascunhosDoMes(limitesDoMes(proximoMes).inicio, limitesDoMes(proximoMes).fim),
+    ]);
+    if (alertas.length > 0) {
+      const faltas = new Set(alertas.filter((a) => a.codigo === "FALTA_COBERTURA").map((a) => a.data)).size;
+      pendencias.push({
+        href: `/escalas/mes?mes=${mesAtual}`,
+        titulo: `Escala de ${nomeDoMes(mesAtual).split(" ")[0]} com alertas`,
+        texto: faltas > 0 ? `${faltas} dia(s) com falta de residente na escala diária` : "Conflitos de escala para revisar",
+        numero: String(alertas.length),
+        legenda: alertas.length === 1 ? "alerta" : "alertas",
+        nivel: "critico",
+      });
+    }
+    if (rascunhoProximo.rascunhos > 0 || rascunhoProximo.diasComEscala === 0) {
+      pendencias.push({
+        href: `/escalas/mes?mes=${proximoMes}`,
+        titulo: `Escala de ${nomeDoMes(proximoMes).split(" ")[0]} não publicada`,
+        texto:
+          rascunhoProximo.diasComEscala === 0
+            ? "Nenhum dia escalado ainda"
+            : `${rascunhoProximo.rascunhos} item(ns) em rascunho, aguardando publicação`,
+        numero: String(rascunhoProximo.diasComEscala),
+        legenda: `de ${rascunhoProximo.totalDias} dias`,
+        nivel: "neutro",
+      });
+    }
+  }
+  if (decideFolgas && pedidosPendentes > 0) {
+    pendencias.push({
+      href: "/escalas/folgas",
+      titulo: "Pedidos de folga",
+      texto: `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} aguardando decisão`,
+      numero: String(pedidosPendentes),
+      legenda: "aguardando",
+      nivel: "atencao",
+    });
+  }
+  if (ehResidente && pedidosPendentes > 0) {
+    pendencias.push({
+      href: "/escalas/folgas",
+      titulo: "Seus pedidos de folga",
+      texto: `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} em análise pela coordenação`,
+      numero: String(pedidosPendentes),
+      legenda: "em análise",
+      nivel: "neutro",
+    });
+  }
+  if (responderOcorrencias && ocorrenciasAbertas > 0) {
+    pendencias.push({
+      href: "/desempenho/ocorrencias",
+      titulo: "Ocorrências",
+      texto: `${ocorrenciasAbertas} ocorrência${ocorrenciasAbertas > 1 ? "s" : ""} aguardando resposta`,
+      numero: String(ocorrenciasAbertas),
+      legenda: "sem resposta",
+      nivel: "atencao",
+    });
+  }
 
   const atalhos = [
-    {
-      href: "/escalas/mes",
-      icone: CalendarClock,
-      titulo: "Escala do mês",
-      texto: "Plantões, escalas diárias e folgas. Dá para exportar em PDF.",
-    },
-    ...(ehResidente
-      ? [{ href: "/escalas/minha", icone: UserRound, titulo: "Minha escala", texto: "Seus estágios, plantões e folgas já publicados." }]
-      : []),
-    {
-      href: "/escalas/folgas",
-      icone: CalendarOff,
-      titulo: coordenacao ? "Pedidos de folga" : "Folgas",
-      texto:
-        pedidosPendentes === 0
-          ? coordenacao
-            ? "Nenhum pedido aguardando decisão."
-            : "Peça folga ou a troca de uma folga planejada."
-          : `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} aguardando decisão.`,
-      destaque: pedidosPendentes > 0,
-    },
-    ...(responderOcorrencias
-      ? [
-          {
-            href: "/desempenho/ocorrencias",
-            icone: FileWarning,
-            titulo: "Ocorrências",
-            texto:
-              ocorrenciasAbertas === 0
-                ? "Nenhuma ocorrência aguardando resposta."
-                : `${ocorrenciasAbertas} ocorrência${ocorrenciasAbertas > 1 ? "s" : ""} aguardando resposta.`,
-            destaque: ocorrenciasAbertas > 0,
-          },
-        ]
-      : []),
+    { href: "/escalas/mes", rotulo: "Escala do mês" },
+    ehResidente ? { href: "/escalas/minha", rotulo: "Minha escala" } : { href: "/escalas/rodizio", rotulo: "Quadro de rodízio" },
+    { href: "/escalas/folgas", rotulo: ehResidente ? "Pedir folga" : "Folgas" },
+    { href: "/cientifico/trabalhos", rotulo: "Trabalhos" },
   ];
 
   return (
     <>
-      <CabecalhoPagina titulo="Início" descricao={`Olá, ${primeiroNome}. Aqui está o essencial de hoje.`} />
+      <CabecalhoPagina titulo="Início" descricao={`Olá, ${primeiroNome}. ${dataHoje}.`} />
 
       {acesso === "negado" && (
-        <p
-          role="alert"
-          className="mb-6 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning"
-        >
+        <p role="alert" className="mb-6 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-warning">
           Seu perfil não tem acesso à página solicitada.
         </p>
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
         {/* No celular os avisos vêm primeiro; no computador ficam num painel à direita. */}
-        <div className="order-2 lg:order-1">
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {atalhos.map(({ href, icone: Icone, titulo, texto, destaque }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card hover:-translate-y-0.5 hover:border-petrol/40 hover:shadow-realce"
-                >
-                  <span className="flex items-center justify-between">
-                    <span
-                      className={`grid h-10 w-10 place-items-center rounded-xl ${
-                        destaque ? "bg-warning/10 text-warning" : "bg-active text-petrol-text"
-                      }`}
-                    >
-                      <Icone size={20} strokeWidth={1.6} aria-hidden="true" />
-                    </span>
-                    <ArrowUpRight
-                      size={18}
-                      aria-hidden="true"
-                      className="text-ink-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-petrol-text"
-                    />
-                  </span>
-                  <span className="mt-4 text-base font-semibold tracking-tight text-navy">{titulo}</span>
-                  <span className={`mt-1 text-sm leading-relaxed ${destaque ? "font-medium text-warning" : "text-ink-secondary"}`}>
-                    {texto}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <div className="order-2 flex min-w-0 flex-col gap-6 lg:order-1">
+          {ehResidente ? (
+            <SuaEscala residenteId={usuario.id} hoje={hoje} />
+          ) : (
+            <HojeNoServicoCartao hoje={hoje} publicados={!coordenacao} />
+          )}
 
-          <p className="mt-8 text-xs text-ink-muted">Em breve: um painel com os principais indicadores da residência.</p>
+          <Cartao titulo="Precisa da sua atenção">
+            {pendencias.length === 0 ? (
+              <p className="border-t border-line px-5 py-4 text-sm text-ink-secondary">Nada pendente por aqui.</p>
+            ) : (
+              <ul>
+                {pendencias.map((p) => (
+                  <li key={p.href + p.titulo} className="border-t border-line">
+                    <Link href={p.href} className="grid grid-cols-[4px_minmax(0,1fr)_auto] items-center gap-4 px-5 py-3 hover:bg-bg/70">
+                      <span className={`h-full min-h-9 rounded ${COR_NIVEL[p.nivel]}`} aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-navy">{p.titulo}</span>
+                        <span className="block text-[13px] text-ink-secondary">{p.texto}.</span>
+                      </span>
+                      <span className="text-right">
+                        <span className={`block text-xl font-semibold leading-none tabular-nums tracking-tight ${TEXTO_NIVEL[p.nivel]}`}>
+                          {p.numero}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-ink-muted">{p.legenda}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Cartao>
+
+          {ehResidente ? <SuaSemana residenteId={usuario.id} hoje={hoje} /> : <PlantoesDaSemana hoje={hoje} publicados={!coordenacao} />}
         </div>
 
-        <div className="order-1 lg:order-2">
+        <div className="order-1 flex flex-col gap-6 lg:order-2">
           <PainelAvisos itens={avisos} prazos={prazos} proximos={proximos} coordenacao={podeFazer(usuario.perfil, "aviso.publicar")} />
+          <section className="hidden rounded-2xl border border-line bg-surface p-5 shadow-card lg:block">
+            <h2 className="text-sm font-semibold text-navy">Acesso rápido</h2>
+            <ul className="mt-3 grid grid-cols-2 gap-2">
+              {atalhos.map((a) => (
+                <li key={a.href}>
+                  <Link
+                    href={a.href}
+                    className="block rounded-xl border border-line px-3 py-2.5 text-[13px] font-medium text-navy hover:border-petrol hover:bg-bg/60"
+                  >
+                    {a.rotulo}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </div>
     </>
+  );
+}
+
+function Cartao({ titulo, link, children }: { titulo: string; link?: { href: string; rotulo: string }; children: React.ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
+        <h2 className="text-sm font-semibold text-navy">{titulo}</h2>
+        {link && (
+          <Link href={link.href} className="inline-flex items-center gap-1 text-[13px] font-medium text-petrol-text hover:underline">
+            {link.rotulo}
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Pessoa({ p, compacta = false }: { p: PessoaEscala; compacta?: boolean }) {
+  return (
+    <span
+      className={`inline-flex max-w-full items-center gap-1.5 text-xs font-medium ${
+        compacta
+          ? `${p.rascunho ? "text-ink-secondary underline decoration-dashed underline-offset-2" : "text-ink"}`
+          : `rounded-md border py-0.5 pl-1 pr-2 ${p.rascunho ? "border-dashed border-ink-muted/50 bg-bg text-ink-secondary" : "border-line bg-surface text-ink"}`
+      }`}
+      title={p.rascunho ? `${p.nome} (rascunho)` : p.nome}
+    >
+      {p.ano && <EtiquetaAno ano={p.ano} />}
+      <span className="truncate">{nomeCurto(p.nome)}</span>
+    </span>
+  );
+}
+
+function Selo({ texto, tom }: { texto: string; tom: "ok" | "falta" | "neutro" }) {
+  const cor = { ok: "bg-success/10 text-success", falta: "bg-warning/10 text-warning", neutro: "bg-bg text-ink-secondary" }[tom];
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${cor}`}>{texto}</span>;
+}
+
+async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publicados: boolean }) {
+  const h = await hojeNoServico(hoje, publicados);
+  const blocos: { nome: string; selo?: { texto: string; tom: "ok" | "falta" | "neutro" }; pessoas: PessoaEscala[]; faltam?: number }[] = [
+    ...(h.diaUtil
+      ? h.locais.map((l) => ({
+          nome: l.nome,
+          selo: l.cobertura > 0 ? { texto: `${l.pessoas.length}/${l.cobertura}`, tom: l.pessoas.length < l.cobertura ? ("falta" as const) : ("ok" as const) } : undefined,
+          pessoas: l.pessoas,
+          faltam: Math.max(0, l.cobertura - l.pessoas.length),
+        }))
+      : [{ nome: "Diurno", selo: { texto: "7h–19h", tom: "neutro" as const }, pessoas: h.diurno }]),
+    { nome: "Noturno", selo: { texto: "19h–22h", tom: "neutro" }, pessoas: h.noturno },
+    { nome: "De folga", selo: { texto: String(h.folga.length), tom: "neutro" }, pessoas: h.folga },
+  ];
+  return (
+    <Cartao titulo={h.feriado ? `Hoje no serviço · ${h.feriado}` : "Hoje no serviço"} link={{ href: "/escalas/mes", rotulo: "Escala do mês" }}>
+      <div className="grid border-t border-line sm:grid-cols-2 xl:grid-cols-4">
+        {blocos.map((b) => (
+          <div key={b.nome} className="min-w-0 border-b border-line px-5 py-4 sm:[&:nth-child(odd)]:border-r xl:border-b-0 xl:border-r xl:last:border-r-0">
+            <div className="mb-2.5 flex items-baseline justify-between gap-2">
+              <span className="truncate text-[13px] font-semibold text-navy">{b.nome}</span>
+              {b.selo && <Selo {...b.selo} />}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {b.pessoas.map((p) => <Pessoa key={p.id} p={p} />)}
+              {!!b.faltam && (
+                <span className="rounded-md border border-dashed border-warning/50 bg-warning/5 px-2 py-0.5 text-xs font-medium text-warning">
+                  Falta{b.faltam > 1 ? "m" : ""} {b.faltam}
+                </span>
+              )}
+              {b.pessoas.length === 0 && !b.faltam && <span className="text-xs text-ink-muted">Ninguém</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Cartao>
+  );
+}
+
+async function PlantoesDaSemana({ hoje, publicados }: { hoje: string; publicados: boolean }) {
+  const semana = await plantoesDaSemana(hoje, publicados);
+  return (
+    <Cartao titulo="Plantões dos próximos 7 dias" link={{ href: "/escalas/mes", rotulo: "Ver mês" }}>
+      <div className="overflow-x-auto border-t border-line">
+        <ol className="grid min-w-[38rem] grid-cols-7">
+          {semana.map((d, i) => (
+            <li
+              key={d.dia}
+              className={`min-w-0 border-r border-line px-2.5 pb-4 pt-3 last:border-r-0 ${d.fimDeSemanaOuFeriado ? "bg-bg/70" : ""} ${
+                i === 0 ? "shadow-[inset_0_3px_0_var(--atlas-petrol)]" : ""
+              }`}
+            >
+              <p className="mb-2.5 flex items-baseline gap-1.5">
+                <span className={`text-lg font-semibold tabular-nums tracking-tight ${i === 0 ? "text-petrol-text" : "text-navy"}`}>{d.dia.slice(8)}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{i === 0 ? "hoje" : SEMANA[diaDaSemanaNumero(d.dia)]}</span>
+              </p>
+              {d.fimDeSemanaOuFeriado && <Turno nome="Diurno" pessoas={d.diurno} />}
+              <Turno nome="Noturno" pessoas={d.noturno} />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </Cartao>
+  );
+}
+
+function Turno({ nome, pessoas }: { nome: string; pessoas: PessoaEscala[] }) {
+  return (
+    <div className="mb-2 last:mb-0">
+      <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">{nome}</p>
+      <div className="flex flex-col items-start gap-1">
+        {pessoas.length === 0 ? <span className="text-xs text-ink-muted">—</span> : pessoas.map((p) => <Pessoa key={p.id} p={p} compacta />)}
+      </div>
+    </div>
+  );
+}
+
+async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: string }) {
+  const ano = Number(hoje.slice(0, 4));
+  const [semana, estagios, proximoPlantao, proximaFolga] = await Promise.all([
+    semanaDoResidente(residenteId, hoje),
+    estagiosDoAno(residenteId, ano),
+    db.shiftAssignment.findFirst({
+      where: { residentId: residenteId, status: "PUBLISHED", shift: { date: { gt: paraDate(hoje) } } },
+      orderBy: { shift: { date: "asc" } },
+      select: { shift: { select: { date: true, kind: true } } },
+    }),
+    db.leaveRequest.findFirst({
+      where: {
+        residentId: residenteId,
+        status: "APPROVED",
+        endDate: { gt: paraDate(hoje) },
+        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
+      },
+      orderBy: { startDate: "asc" },
+      select: { startDate: true, origin: true },
+    }),
+  ]);
+  const hojeItens = semana[0]?.itens ?? [];
+  const estagioAtual = estagios.find((e) => e.inicio <= hoje && e.fim >= hoje);
+  const proximoEstagio = estagios.find((e) => e.inicio > hoje);
+
+  const destaques = [
+    {
+      rotulo: "Hoje",
+      valor: hojeItens.length > 0 ? hojeItens.map((i) => i.rotulo).join(" + ") : semana[0]?.fimDeSemanaOuFeriado ? "Sem escala" : "Rotina",
+      detalhe: hojeItens.map((i) => i.detalhe).filter(Boolean).join(" · ") || (semana[0]?.fimDeSemanaOuFeriado ? "Fim de semana ou feriado" : "7h às 19h"),
+    },
+    proximoPlantao
+      ? {
+          rotulo: "Próximo plantão",
+          valor: `${proximoPlantao.shift.kind === "DAY" ? "Diurno" : "Noturno"} · ${SEMANA[diaDaSemanaNumero(diaIso(proximoPlantao.shift.date))]} ${diaMes(diaIso(proximoPlantao.shift.date))}`,
+          detalhe: proximoPlantao.shift.kind === "DAY" ? "7h às 19h" : "19h às 22h",
+        }
+      : { rotulo: "Próximo plantão", valor: "Nenhum publicado", detalhe: "Aguarde a escala do mês" },
+    proximaFolga
+      ? {
+          rotulo: "Próxima folga",
+          valor: `${SEMANA[diaDaSemanaNumero(diaIso(proximaFolga.startDate))]} ${diaMes(diaIso(proximaFolga.startDate))}`,
+          detalhe: proximaFolga.origin === "PLANNED" ? "Folga planejada" : "Folga aprovada",
+        }
+      : { rotulo: "Próxima folga", valor: "Nenhuma marcada", detalhe: "Peça em Folgas" },
+  ];
+
+  return (
+    <Cartao titulo="Sua escala" link={{ href: "/escalas/minha", rotulo: "Minha escala" }}>
+      <div className="grid border-t border-line sm:grid-cols-3">
+        {destaques.map((d) => (
+          <div key={d.rotulo} className="min-w-0 border-b border-line px-5 py-4 sm:border-b-0 sm:border-r sm:last:border-r-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{d.rotulo}</p>
+            <p className="mt-1.5 truncate text-lg font-semibold tracking-tight text-navy">{d.valor}</p>
+            <p className="text-[13px] text-ink-secondary">{d.detalhe}</p>
+          </div>
+        ))}
+      </div>
+      {estagios.length > 0 && (
+        <div className="border-t border-line px-5 pb-5 pt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Seus estágios em {ano}</p>
+          <LinhaEstagios estagios={estagios} hoje={hoje} ano={ano} />
+          <p className="mt-2 text-xs text-ink-secondary">
+            {estagioAtual
+              ? `${estagioAtual.rotulo} até ${dataBr(estagioAtual.fim)}${proximoEstagio ? `; depois, ${proximoEstagio.rotulo}` : ""}.`
+              : proximoEstagio
+                ? `Próximo: ${proximoEstagio.rotulo}, a partir de ${dataBr(proximoEstagio.inicio)}.`
+                : "Nenhum estágio a partir de hoje neste ano."}
+          </p>
+        </div>
+      )}
+    </Cartao>
+  );
+}
+
+function LinhaEstagios({ estagios, hoje, ano }: { estagios: PeriodoLinha[]; hoje: string; ano: number }) {
+  const inicioAno = Date.UTC(ano, 0, 1);
+  const total = (Date.UTC(ano + 1, 0, 1) - inicioAno) / 86_400_000;
+  const pos = (iso: string) => Math.min(Math.max((Date.parse(`${iso}T00:00:00Z`) - inicioAno) / 86_400_000, 0), total);
+  const pct = (n: number) => `${(n / total) * 100}%`;
+  return (
+    <div className="relative mt-2.5 h-8 overflow-hidden rounded-lg bg-bg" role="img" aria-label="Linha do tempo dos estágios do ano">
+      {estagios.map((e) => {
+        const passado = e.fim < hoje;
+        const atual = e.inicio <= hoje && e.fim >= hoje;
+        const cor = atual
+          ? "bg-petrol text-white"
+          : passado
+            ? "bg-line/80 text-ink-muted"
+            : e.tipo === "FERIAS"
+              ? "bg-gold/25 text-navy"
+              : e.tipo === "EXTERNAL"
+                ? "bg-navy text-white"
+                : "bg-active text-petrol-text";
+        const ini = pos(e.inicio);
+        return (
+          <span
+            key={e.id}
+            title={`${e.rotulo}: ${diaMes(e.inicio)} a ${diaMes(e.fim)}`}
+            className={`absolute inset-y-0 flex items-center overflow-hidden whitespace-nowrap rounded-md px-2 text-[11px] font-medium ${cor}`}
+            style={{ left: `calc(${pct(ini)} + 1px)`, width: `calc(${pct(pos(e.fim) + 1 - ini)} - 2px)` }}
+          >
+            <span className="truncate">{e.rotulo}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+async function SuaSemana({ residenteId, hoje }: { residenteId: string; hoje: string }) {
+  const semana = await semanaDoResidente(residenteId, hoje);
+  const cor = { diaria: "bg-active text-petrol-text", plantao: "bg-navy text-white", folga: "bg-success/10 text-success" } as const;
+  return (
+    <Cartao titulo="Sua semana" link={{ href: "/escalas/minha", rotulo: "Minha escala" }}>
+      <div className="overflow-x-auto border-t border-line">
+        <ol className="grid min-w-[38rem] grid-cols-7">
+          {semana.map((d, i) => (
+            <li
+              key={d.dia}
+              className={`min-w-0 border-r border-line px-2.5 pb-4 pt-3 last:border-r-0 ${d.fimDeSemanaOuFeriado ? "bg-bg/70" : ""} ${
+                i === 0 ? "shadow-[inset_0_3px_0_var(--atlas-petrol)]" : ""
+              }`}
+            >
+              <p className="mb-2.5 flex items-baseline gap-1.5">
+                <span className={`text-lg font-semibold tabular-nums tracking-tight ${i === 0 ? "text-petrol-text" : "text-navy"}`}>{d.dia.slice(8)}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{i === 0 ? "hoje" : SEMANA[diaDaSemanaNumero(d.dia)]}</span>
+              </p>
+              <div className="flex flex-col items-start gap-1">
+                {d.itens.length === 0 ? (
+                  <span className="text-xs text-ink-muted">{d.fimDeSemanaOuFeriado ? "—" : "Rotina"}</span>
+                ) : (
+                  d.itens.map((it, k) => (
+                    <span key={k} className={`max-w-full truncate rounded-md px-2 py-0.5 text-xs font-medium ${cor[it.tipo]}`}>
+                      {it.rotulo}
+                      {it.detalhe && <span className="sr-only"> {it.detalhe}</span>}
+                    </span>
+                  ))
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </Cartao>
   );
 }

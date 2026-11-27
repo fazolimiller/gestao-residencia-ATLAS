@@ -290,7 +290,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         {coordenacao && (
           <span className="ml-auto inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink-secondary">
             <span className={`h-2 w-2 rounded-full ${rascunhos > 0 ? "bg-gold" : "bg-success"}`} aria-hidden="true" />
-            {rascunhos > 0 ? `${rascunhos} item(ns) em rascunho` : "Tudo publicado"}
+            {rascunhos > 0 ? `${rascunhos} item(ns) em rascunho neste mês` : "Tudo publicado neste mês"}
             {historico[0] && (
               <span className="text-ink-muted">
                 · publicado em{" "}
@@ -364,7 +364,9 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                       scope="row"
                       className={`px-3 py-2 text-left font-medium text-navy ${ehHoje ? "shadow-[inset_3px_0_0_var(--atlas-petrol)]" : ""}`}
                     >
-                      <span className="text-base font-semibold tabular-nums tracking-tight">{d.slice(8)}</span>
+                      {/* Leitores de tela ouvem a data completa; na tela, só o dia e a semana. */}
+                      <span className="sr-only">{dataCurta(d)} </span>
+                      <span aria-hidden="true" className="text-base font-semibold tabular-nums tracking-tight">{d.slice(8)}</span>
                       <span className="ml-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{SEMANA[diaDaSemanaNumero(d)]}</span>
                       {feriado && <span className="mt-1 block text-[11px] font-semibold leading-tight text-danger">{feriado}</span>}
                       {ehHoje && <span className="mt-1 block w-fit rounded bg-petrol px-1.5 text-[10px] font-bold text-white">Hoje</span>}

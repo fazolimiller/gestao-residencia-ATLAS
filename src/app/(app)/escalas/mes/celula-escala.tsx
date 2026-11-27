@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Plus, TriangleAlert, X } from "lucide-react";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
+import { nomeCurto } from "@/lib/nome-curto";
 import type { AnoResidencia } from "@/lib/escala/regras/tipos";
 import { adicionarFolga, escalarNaCelula, removerAtribuicao, removerDiaria, removerFolga } from "@/server/escala-acoes";
 
@@ -19,16 +20,6 @@ export type ItemCelula = {
 };
 
 type Residente = { id: string; nome: string; ano: string };
-
-/** "Ana Ribeiro" vira "Ana R."; nomes de uma palavra ficam como estão. */
-function nomeCurto(nome: string) {
-  const partes = nome.trim().split(/\s+/);
-  if (partes.length < 2) return nome;
-  const ultimo = partes[partes.length - 1];
-  // Nomes fictícios do tipo "Residente R1 3" viram "Residente 3" (o ano já está na etiqueta).
-  if (/^\d+$/.test(ultimo)) return `${partes[0]} ${ultimo}`;
-  return `${partes[0]} ${ultimo[0]}.`;
-}
 
 /**
  * Uma célula da tabela "Escala do mês": lista quem está escalado em etiquetas com o ano e, para a
@@ -112,7 +103,8 @@ export function CelulaEscala({
             >
               {item.ano && <EtiquetaAno ano={item.ano} />}
               {item.alerta && <TriangleAlert size={12} className="shrink-0 text-warning" aria-label="Com alerta" />}
-              <span className="truncate">{nomeCurto(item.nome)}</span>
+              <span aria-hidden="true" className="truncate">{nomeCurto(item.nome)}</span>
+              <span className="sr-only">{item.nome}</span>
               {item.rascunho && <span className="sr-only">(rascunho)</span>}
               {item.detalhe && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
               {editavel && (
