@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Lock, Plus } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
-import { formatarData, formatarDiaCalendario } from "@/lib/datas";
+import { formatarData, formatarDiaCalendario, hojeBrasil } from "@/lib/datas";
 import { podeFazer, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import {
   diasDecorridos,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/ocorrencias/regras";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloOcorrencia } from "@/components/desempenho/selo-ocorrencia";
+import { FaixaNumeros } from "@/components/ui/faixa-numeros";
 
 export const metadata: Metadata = { title: "Ocorrências" };
 
@@ -36,7 +37,8 @@ export default async function Ocorrencias({ searchParams }: PageProps<"/desempen
   const filtros = await searchParams;
   const filtro = FILTROS.find((f) => f.valor === filtros.situacao)?.valor ?? (coordenacao ? "OPEN" : "todas");
   const agora = new Date();
-  const inicioAno = new Date(Date.UTC(agora.getUTCFullYear(), 0, 1));
+  const anoAtual = Number(hojeBrasil().slice(0, 4));
+  const inicioAno = new Date(Date.UTC(anoAtual, 0, 1));
 
   // Sigilo: quem envia vê só as próprias; a coordenação vê todas. A pessoa envolvida não vê nada.
   const [ocorrencias, contagem, respondidasAno] = await Promise.all([
@@ -93,18 +95,14 @@ export default async function Ocorrencias({ searchParams }: PageProps<"/desempen
       />
 
       {coordenacao && (
-        <dl className="mb-5 grid overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:grid-cols-3">
-          {[
-            { r: "aguardando resposta", v: String(total("OPEN")), cor: total("OPEN") ? "text-warning" : "text-navy" },
-            { r: `tempo médio de resposta em ${agora.getUTCFullYear()}`, v: media === null ? "—" : `${media} dia${media === 1 ? "" : "s"}`, cor: "text-navy" },
-            { r: `respondidas em ${agora.getUTCFullYear()}`, v: String(respondidasAno.length), cor: "text-navy" },
-          ].map((x) => (
-            <div key={x.r} className="flex flex-col-reverse border-b border-line px-5 py-3.5 sm:border-b-0 sm:border-r sm:last:border-r-0">
-              <dt className="text-xs text-ink-muted">{x.r}</dt>
-              <dd className={`text-2xl font-semibold tabular-nums tracking-tight ${x.cor}`}>{x.v}</dd>
-            </div>
-          ))}
-        </dl>
+        <FaixaNumeros
+          colunas={3}
+          itens={[
+            { rotulo: "aguardando resposta", valor: total("OPEN"), tom: total("OPEN") ? "atencao" : "normal" },
+            { rotulo: `tempo médio de resposta em ${anoAtual}`, valor: media === null ? "—" : `${media} dia${media === 1 ? "" : "s"}` },
+            { rotulo: `respondidas em ${anoAtual}`, valor: respondidasAno.length },
+          ]}
+        />
       )}
 
       <p className="mb-4 inline-flex items-center gap-2 text-xs text-ink-secondary">

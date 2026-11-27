@@ -16,6 +16,7 @@ import { avisosAoAprovar, diasDoPeriodo } from "@/lib/folgas-impacto";
 import { cancelarPedido } from "@/server/folgas-acoes";
 import { FormularioPedido } from "./formulario-pedido";
 import { DecidirPedido } from "./decidir-pedido";
+import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Folgas" };
 
@@ -428,25 +429,14 @@ async function VisaoCoordenacao({
             <button type="submit" className="rounded-xl border border-line bg-surface px-3 py-2 text-sm font-medium text-navy hover:border-ink-muted/40">
               Filtrar
             </button>
-            <nav aria-label="Decisão" className="inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-              {[
+            <Segmentado
+              rotulo="Decisão"
+              opcoes={[
                 { v: undefined, r: "Todas" },
                 { v: "APPROVED", r: "Aprovadas" },
                 { v: "REJECTED", r: "Recusadas" },
-              ].map((o) => {
-                const ativo = filtroDecisao === o.v;
-                return (
-                  <Link
-                    key={o.r}
-                    href={params({ decisao: o.v })}
-                    aria-current={ativo ? "page" : undefined}
-                    className={`rounded-lg px-3 py-1 font-medium ${ativo ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-                  >
-                    {o.r}
-                  </Link>
-                );
-              })}
-            </nav>
+              ].map((o) => ({ chave: o.r, href: params({ decisao: o.v }), rotulo: o.r, ativo: filtroDecisao === o.v }))}
+            />
           </form>
         </div>
 

@@ -2,12 +2,12 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
 import { useFormulario } from "@/lib/use-formulario";
 import { abrirRodada, arquivarRodada, excluirRodada } from "@/server/rodadas-acoes";
 import { ROTULO_TIPO, type TipoFormulario } from "@/lib/desempenho/formularios";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { Campo, Erro } from "@/components/ui/campos";
+import { MenuAcoes } from "@/components/ui/menu-acoes";
 
 /**
  * Abertura de uma rodada direto no cartão do quadrimestre: o botão "Abrir" revela o campo de prazo
@@ -128,38 +128,28 @@ export function MenuRodada({
   const nome = ROTULO_TIPO[tipo];
   const apaga = oQueApaga(tipo);
   return (
-    <details className="group relative">
-      <summary
-        className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg text-ink-secondary hover:bg-bg hover:text-navy [&::-webkit-details-marker]:hidden"
-        aria-label={`Mais ações: ${nome} do ${rotuloQuadrimestre}`}
-      >
-        <MoreHorizontal size={18} aria-hidden="true" />
-      </summary>
-      <div className="absolute right-0 z-10 mt-1 flex w-56 flex-col items-stretch gap-1 rounded-xl border border-line bg-surface p-2 shadow-realce">
-        {finalizada && (
-          <BotaoAcao
-            acao={arquivarRodada.bind(null, rodadaId, !arquivada)}
-            rotulo={arquivada ? "Desarquivar" : "Arquivar resultados"}
-            variante="discreto"
-            tituloConfirmacao={arquivada ? "Desarquivar os resultados?" : "Arquivar os resultados?"}
-            confirmacao={
-              arquivada
-                ? "Os resultados voltam a aparecer para quem foi avaliado e nas listas ativas."
-                : "Os resultados deixam de aparecer para quem foi avaliado e nos lembretes. Nada é apagado."
-            }
-          />
-        )}
-        <div className={finalizada ? "mt-1 border-t border-line pt-2" : ""}>
-          <BotaoAcao
-            acao={excluirRodada.bind(null, rodadaId)}
-            rotulo={`Excluir ${nome}`}
-            variante="discreto"
-            perigo
-            tituloConfirmacao={`Excluir a ${nome} do ${rotuloQuadrimestre}?`}
-            confirmacao={`Isto apaga ${apaga}. Não pode ser desfeito.`}
-          />
-        </div>
-      </div>
-    </details>
+    <MenuAcoes rotulo={`Mais ações: ${nome} do ${rotuloQuadrimestre}`}>
+      {finalizada && (
+        <BotaoAcao
+          acao={arquivarRodada.bind(null, rodadaId, !arquivada)}
+          rotulo={arquivada ? "Desarquivar" : "Arquivar resultados"}
+          variante="menu"
+          tituloConfirmacao={arquivada ? "Desarquivar os resultados?" : "Arquivar os resultados?"}
+          confirmacao={
+            arquivada
+              ? "Os resultados voltam a aparecer para quem foi avaliado e nas listas ativas."
+              : "Os resultados deixam de aparecer para quem foi avaliado e nos lembretes. Nada é apagado."
+          }
+        />
+      )}
+      <BotaoAcao
+        acao={excluirRodada.bind(null, rodadaId)}
+        rotulo={`Excluir ${nome}`}
+        variante="menu"
+        perigo
+        tituloConfirmacao={`Excluir a ${nome} do ${rotuloQuadrimestre}?`}
+        confirmacao={`Isto apaga ${apaga}. Não pode ser desfeito.`}
+      />
+    </MenuAcoes>
   );
 }

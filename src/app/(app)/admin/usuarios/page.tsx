@@ -9,6 +9,8 @@ import { ehPerfil, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { AcoesUsuario } from "./acoes-usuario";
+import { Segmentado } from "@/components/ui/segmentado";
+import { FaixaNumeros } from "@/components/ui/faixa-numeros";
 
 export const metadata: Metadata = { title: "Usuários" };
 
@@ -94,34 +96,32 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
         }
       />
 
-      <dl className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-card lg:grid-cols-4">
-        <div className="flex flex-col-reverse border-b border-r border-line px-5 py-3.5 lg:border-b-0">
-          <dt className="text-xs text-ink-muted">coordenação</dt>
-          <dd className="text-2xl font-semibold tabular-nums tracking-tight text-navy">{conta("COORDINATOR")}</dd>
-        </div>
-        <div className="flex flex-col-reverse border-b border-line px-5 py-3.5 lg:border-b-0 lg:border-r">
-          <dt className="text-xs text-ink-muted">preceptores</dt>
-          <dd className="text-2xl font-semibold tabular-nums tracking-tight text-navy">{conta("PRECEPTOR")}</dd>
-        </div>
-        <div className="flex flex-col border-r border-line px-5 py-3.5">
-          <dd className="text-2xl font-semibold tabular-nums tracking-tight text-navy">{conta("RESIDENT")}</dd>
-          <dt className="text-xs text-ink-muted">residentes</dt>
-          <dd className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
-            {(["R1", "R2", "R3"] as const).map((a) => (
-              <span key={a} className="inline-flex items-center gap-1">
-                <EtiquetaAno ano={a} /> {porAno(a)}
+      <FaixaNumeros
+        colunas={4}
+        itens={[
+          { rotulo: "coordenação", valor: conta("COORDINATOR") },
+          { rotulo: "preceptores", valor: conta("PRECEPTOR") },
+          {
+            rotulo: "residentes",
+            valor: conta("RESIDENT"),
+            extra: (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {(["R1", "R2", "R3"] as const).map((a) => (
+                  <span key={a} className="inline-flex items-center gap-1">
+                    <EtiquetaAno ano={a} /> {porAno(a)}
+                  </span>
+                ))}
               </span>
-            ))}
-          </dd>
-        </div>
-        <div className="flex flex-col px-5 py-3.5">
-          <dd className={`text-2xl font-semibold tabular-nums tracking-tight ${aguardam ? "text-warning" : "text-navy"}`}>{aguardam}</dd>
-          <dt className="text-xs text-ink-muted">aguardam o primeiro acesso</dt>
-          <dd className="mt-1 text-xs text-ink-secondary">
-            {inativas} inativa{inativas === 1 ? "" : "s"}
-          </dd>
-        </div>
-      </dl>
+            ),
+          },
+          {
+            rotulo: "aguardam o primeiro acesso",
+            valor: aguardam,
+            tom: aguardam ? "atencao" : "normal",
+            extra: `${inativas} inativa${inativas === 1 ? "" : "s"}`,
+          },
+        ]}
+      />
 
       <section aria-label="Contas" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
@@ -140,18 +140,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                 className="w-52 bg-transparent py-1.5 text-sm text-ink outline-none placeholder:text-ink-muted"
               />
             </form>
-            <nav aria-label="Perfil" className="inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-              {PERFIS.map((p) => (
-                <Link
-                  key={p.r}
-                  href={href({ perfil: p.v })}
-                  aria-current={p.v === perfil ? "page" : undefined}
-                  className={`rounded-lg px-3 py-1 font-medium ${p.v === perfil ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-                >
-                  {p.r}
-                </Link>
-              ))}
-            </nav>
+            <Segmentado rotulo="Perfil" opcoes={PERFIS.map((p) => ({ chave: p.r, href: href({ perfil: p.v }), rotulo: p.r, ativo: p.v === perfil }))} />
           </div>
           <nav aria-label="Situação" className="flex flex-wrap gap-1.5 text-[13px]">
             {SITUACOES.map((s) => (

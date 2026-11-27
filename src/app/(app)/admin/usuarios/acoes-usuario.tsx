@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { MoreHorizontal } from "lucide-react";
 import { DialogoConfirmacao } from "@/components/ui/dialogo-confirmacao";
 import {
   alternarAtivo,
@@ -9,6 +8,7 @@ import {
   redefinirSenha,
   type EstadoUsuario,
 } from "@/server/usuarios-acoes";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 type Pedido = "senha" | "ativo" | "excluir";
 
@@ -68,33 +68,21 @@ export function AcoesUsuario({
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <details className="relative [&[open]>summary]:bg-bg">
-        <summary
-          aria-label={`Mais ações: ${nome}`}
-          className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-ink-muted hover:bg-bg [&::-webkit-details-marker]:hidden"
-        >
-          <MoreHorizontal size={18} aria-hidden="true" />
-        </summary>
-        <div className="absolute right-0 top-[calc(100%+4px)] z-20 flex min-w-48 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 text-left shadow-flutuante">
-          {([
-            ["senha", "Redefinir senha", false],
-            ...(ehVoce ? [] : ([["ativo", ativo ? "Desativar" : "Reativar", false], ["excluir", "Excluir", true]] as const)),
-          ] as const).map(([chave, rotulo, perigo]) => (
-            <button
-              key={chave}
-              type="button"
-              disabled={pendente}
-              onClick={(e) => {
-                setPedido(chave);
-                (e.currentTarget.closest("details") as HTMLDetailsElement).open = false;
-              }}
-              className={`rounded-lg px-2.5 py-2 text-left text-[13px] disabled:opacity-60 ${perigo ? "text-danger hover:bg-danger/5" : "text-ink hover:bg-bg"}`}
-            >
-              {rotulo}
-            </button>
-          ))}
-        </div>
-      </details>
+      <MenuAcoes rotulo={`Mais ações: ${nome}`}>
+        <ItemMenu aoEscolher={() => setPedido("senha")} disabled={pendente}>
+          Redefinir senha
+        </ItemMenu>
+        {!ehVoce && (
+          <>
+            <ItemMenu aoEscolher={() => setPedido("ativo")} disabled={pendente}>
+              {ativo ? "Desativar" : "Reativar"}
+            </ItemMenu>
+            <ItemMenu aoEscolher={() => setPedido("excluir")} disabled={pendente} perigo>
+              Excluir
+            </ItemMenu>
+          </>
+        )}
+      </MenuAcoes>
       <div aria-live="polite">
         {resultado?.ok && <p className="text-right text-xs text-success">{resultado.ok}</p>}
         {resultado?.senhaTemporaria && (

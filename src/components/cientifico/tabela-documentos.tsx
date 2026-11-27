@@ -1,11 +1,12 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Download, ExternalLink, MoreHorizontal } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { excluirDocumento } from "@/server/documentos-acoes";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import type { TipoVisual } from "@/lib/cientifico/arquivos";
 import { PainelDoDocumento, type DocumentoTela } from "./documentos";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 const COR_TIPO: Record<TipoVisual, string> = {
   PDF: "bg-danger text-white",
@@ -98,38 +99,21 @@ export function TabelaDocumentos({
                       </a>
                     )}
                     {(d.podeEditar || d.podeApagar) && (
-                      <details className="relative [&[open]>summary]:bg-bg">
-                        <summary
-                          aria-label={`Mais ações: ${d.titulo}`}
-                          className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-ink-muted hover:bg-bg [&::-webkit-details-marker]:hidden"
-                        >
-                          <MoreHorizontal size={18} aria-hidden="true" />
-                        </summary>
-                        <div className="absolute right-0 top-[calc(100%+4px)] z-20 flex min-w-48 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 shadow-flutuante">
-                          {d.podeEditar && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                setEditando(editando === d.id ? null : d.id);
-                                (e.currentTarget.closest("details") as HTMLDetailsElement).open = false;
-                              }}
-                              className="rounded-lg px-2.5 py-2 text-left text-[13px] text-ink hover:bg-bg"
-                            >
-                              Editar ou substituir
-                            </button>
-                          )}
-                          {d.podeApagar && (
-                            <BotaoAcao
-                              acao={excluirDocumento.bind(null, d.id)}
-                              rotulo="Apagar"
-                              variante="menu"
-                              perigo
-                              tituloConfirmacao="Apagar o documento?"
-                              confirmacao={`"${d.titulo}" será apagado e não poderá ser recuperado.`}
-                            />
-                          )}
-                        </div>
-                      </details>
+                      <MenuAcoes rotulo={`Mais ações: ${d.titulo}`}>
+                        {d.podeEditar && (
+                          <ItemMenu aoEscolher={() => setEditando(editando === d.id ? null : d.id)}>Editar ou substituir</ItemMenu>
+                        )}
+                        {d.podeApagar && (
+                          <BotaoAcao
+                            acao={excluirDocumento.bind(null, d.id)}
+                            rotulo="Apagar"
+                            variante="menu"
+                            perigo
+                            tituloConfirmacao="Apagar o documento?"
+                            confirmacao={`"${d.titulo}" será apagado e não poderá ser recuperado.`}
+                          />
+                        )}
+                      </MenuAcoes>
                     )}
                   </span>
                 </td>

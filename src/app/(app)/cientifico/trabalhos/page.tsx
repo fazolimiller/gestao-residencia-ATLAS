@@ -26,6 +26,8 @@ import {
   type TipoEstudo,
 } from "@/lib/cientifico/regras";
 import type { AnoResidencia } from "@/lib/escala/regras/tipos";
+import { Segmentado } from "@/components/ui/segmentado";
+import { FaixaNumeros } from "@/components/ui/faixa-numeros";
 
 export const metadata: Metadata = { title: "Trabalhos científicos" };
 
@@ -150,22 +152,15 @@ export default async function Trabalhos({ searchParams }: PageProps<"/cientifico
         }
       />
 
-      <dl className="mb-5 grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-card lg:grid-cols-4">
-        {[
-          { n: resumo.andamento, r: "em andamento", cor: "text-navy" },
-          { n: resumo.atrasados, r: "com etapa atrasada", cor: resumo.atrasados ? "text-danger" : "text-navy" },
-          { n: resumo.proximos, r: "prazos nos próximos 30 dias", cor: resumo.proximos ? "text-warning" : "text-navy" },
-          { n: resumo.concluidosAno, r: `concluído${resumo.concluidosAno === 1 ? "" : "s"} em ${hoje.getUTCFullYear()}`, cor: "text-navy" },
-        ].map((x, i) => (
-          <div
-            key={x.r}
-            className={`flex flex-col-reverse px-5 py-3.5 ${i % 2 === 0 ? "border-r border-line" : "lg:border-r"} ${i < 2 ? "border-b border-line lg:border-b-0" : ""} lg:last:border-r-0`}
-          >
-            <dt className="text-xs text-ink-muted">{x.r}</dt>
-            <dd className={`text-2xl font-semibold tabular-nums tracking-tight ${x.cor}`}>{x.n}</dd>
-          </div>
-        ))}
-      </dl>
+      <FaixaNumeros
+        colunas={4}
+        itens={[
+          { rotulo: "em andamento", valor: resumo.andamento },
+          { rotulo: "com etapa atrasada", valor: resumo.atrasados, tom: resumo.atrasados ? "perigo" : "normal" },
+          { rotulo: "prazos nos próximos 30 dias", valor: resumo.proximos, tom: resumo.proximos ? "atencao" : "normal" },
+          { rotulo: `concluído${resumo.concluidosAno === 1 ? "" : "s"} em ${hoje.getUTCFullYear()}`, valor: resumo.concluidosAno },
+        ]}
+      />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Filtrar trabalhos" className="flex flex-wrap gap-2">
@@ -182,24 +177,13 @@ export default async function Trabalhos({ searchParams }: PageProps<"/cientifico
             </Link>
           ))}
         </nav>
-        <nav aria-label="Formato" className="inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-          {[
-            { v: undefined, r: "Lista" },
-            { v: "quadro", r: "Quadro" },
-          ].map((o) => {
-            const ativo = (o.v === "quadro") === quadro;
-            return (
-              <Link
-                key={o.r}
-                href={href({ ver: o.v })}
-                aria-current={ativo ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 font-medium ${ativo ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-              >
-                {o.r}
-              </Link>
-            );
-          })}
-        </nav>
+        <Segmentado
+          rotulo="Formato"
+          opcoes={[
+            { chave: "lista", href: href({ ver: undefined }), rotulo: "Lista", ativo: !quadro },
+            { chave: "quadro", href: href({ ver: "quadro" }), rotulo: "Quadro", ativo: quadro },
+          ]}
+        />
       </div>
 
       <form action="/cientifico/trabalhos" role="search" className="mb-5 flex flex-wrap items-center gap-2">

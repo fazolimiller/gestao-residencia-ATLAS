@@ -133,14 +133,14 @@ export function CartoesQuadrimestres({
       <FaixaDoAno ano={ano} hoje={hoje} />
       <ul className="grid gap-4 md:grid-cols-3">
         {NUMEROS_QUADRIMESTRE.map((numero) => (
-          <Cartao key={numero} tipo={tipo} ano={ano} numero={numero} rodada={porNumero.get(numero)} base={base} hoje={hoje} />
+          <CartaoRodada key={numero} tipo={tipo} ano={ano} numero={numero} rodada={porNumero.get(numero)} base={base} hoje={hoje} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Cartao({
+function CartaoRodada({
   tipo,
   ano,
   numero,

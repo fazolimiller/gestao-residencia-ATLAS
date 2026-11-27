@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
@@ -10,6 +9,7 @@ import { diaIso } from "@/lib/escala/servico";
 import { LinhaServico } from "./linha-servico";
 import { PainelServico } from "./painel-servico";
 import { BotaoExcluirFeriado, ImportarNacionais, NovoFeriado } from "./feriados-ui";
+import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Serviços e feriados" };
 
@@ -74,21 +74,22 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
         titulo="Serviços e feriados"
         descricao="Locais de estágio e de escala diária, e o calendário de feriados usado nas escalas e nas regras de folga."
         acoes={
-          <nav aria-label="Seção" className="inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-            {[
+          <Segmentado
+            rotulo="Seção"
+            opcoes={[
               { id: "servicos", rotulo: "Serviços", n: ativos.length },
               { id: "feriados", rotulo: "Feriados", n: feriados.length },
-            ].map((o) => (
-              <Link
-                key={o.id}
-                href={href(o.id)}
-                aria-current={aba === o.id ? "page" : undefined}
-                className={`rounded-lg px-4 py-1.5 font-medium ${aba === o.id ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-              >
-                {o.rotulo} <span className="ml-0.5 text-xs font-semibold text-ink-muted">{o.n}</span>
-              </Link>
-            ))}
-          </nav>
+            ].map((o) => ({
+              chave: o.id,
+              href: href(o.id),
+              ativo: aba === o.id,
+              rotulo: (
+                <>
+                  {o.rotulo} <span className="ml-0.5 text-xs font-semibold text-ink-muted">{o.n}</span>
+                </>
+              ),
+            }))}
+          />
         }
       />
 
@@ -142,18 +143,11 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
         </section>
       ) : (
         <section aria-label="Feriados">
-          <nav aria-label="Escolher o ano" className="mb-4 inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-            {[ano - 1, ano, ano + 1].map((a) => (
-              <Link
-                key={a}
-                href={href("feriados", a)}
-                aria-current={a === ano ? "page" : undefined}
-                className={`rounded-lg px-3.5 py-1.5 font-medium ${a === ano ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-              >
-                {a}
-              </Link>
-            ))}
-          </nav>
+          <Segmentado
+            rotulo="Escolher o ano"
+            className="mb-4"
+            opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: href("feriados", a), rotulo: a, ativo: a === ano }))}
+          />
 
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
             <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">

@@ -7,6 +7,7 @@ import { useFormulario } from "@/lib/use-formulario";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 import { Janela } from "@/components/ui/janela";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 export function NovaPasta({ paiId, rotulo = "Nova pasta", aoCriar }: { paiId: string | null; rotulo?: string; aoCriar?: () => void }) {
   const formulario = useRef<HTMLFormElement>(null);
@@ -48,34 +49,28 @@ function Renomear({ pastaId, nome, aoSalvar }: { pastaId: string; nome: string; 
 export function MenuDaPasta({ pastaId, nome }: { pastaId: string; nome: string }) {
   const [janela, setJanela] = useState<"nova" | "renomear" | null>(null);
   const fechar = () => setJanela(null);
-  const escolher = (e: React.MouseEvent, j: "nova" | "renomear") => {
-    setJanela(j);
-    (e.currentTarget.closest("details") as HTMLDetailsElement).open = false;
-  };
   return (
     <>
-      <details className="relative [&[open]>summary]:bg-bg">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-navy hover:border-ink-muted/40 [&::-webkit-details-marker]:hidden">
-          <MoreHorizontal size={16} aria-hidden="true" />
-          Pasta
-        </summary>
-        <div className="absolute right-0 top-[calc(100%+4px)] z-20 flex min-w-48 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 shadow-flutuante">
-          <button type="button" onClick={(e) => escolher(e, "nova")} className="rounded-lg px-2.5 py-2 text-left text-[13px] text-ink hover:bg-bg">
-            Nova subpasta
-          </button>
-          <button type="button" onClick={(e) => escolher(e, "renomear")} className="rounded-lg px-2.5 py-2 text-left text-[13px] text-ink hover:bg-bg">
-            Renomear
-          </button>
-          <BotaoAcao
-            acao={excluirPasta.bind(null, pastaId)}
-            rotulo="Apagar pasta"
-            variante="menu"
-            perigo
-            tituloConfirmacao="Apagar a pasta?"
-            confirmacao={`A pasta "${nome}" será apagada. Ela precisa estar vazia (sem documentos nem subpastas).`}
-          />
-        </div>
-      </details>
+      <MenuAcoes
+        rotulo="Ações da pasta"
+        gatilho={
+          <>
+            <MoreHorizontal size={16} aria-hidden="true" />
+            Pasta
+          </>
+        }
+      >
+        <ItemMenu aoEscolher={() => setJanela("nova")}>Nova subpasta</ItemMenu>
+        <ItemMenu aoEscolher={() => setJanela("renomear")}>Renomear</ItemMenu>
+        <BotaoAcao
+          acao={excluirPasta.bind(null, pastaId)}
+          rotulo="Apagar pasta"
+          variante="menu"
+          perigo
+          tituloConfirmacao="Apagar a pasta?"
+          confirmacao={`A pasta "${nome}" será apagada. Ela precisa estar vazia (sem documentos nem subpastas).`}
+        />
+      </MenuAcoes>
       <Janela aberta={janela === "nova"} aoFechar={fechar} titulo={`Nova subpasta em “${nome}”`}>
         <NovaPasta paiId={pastaId} rotulo="Criar subpasta" aoCriar={fechar} />
       </Janela>

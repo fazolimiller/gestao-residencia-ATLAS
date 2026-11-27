@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Download } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
@@ -7,6 +6,8 @@ import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { montarRelatorio, type LinhaResidente } from "@/lib/cientifico/relatorio";
 import { ROTULO_FASE, ROTULO_SITUACAO_RESIDENTE, type Fase, type SituacaoResidente } from "@/lib/cientifico/regras";
 import { hojeDia } from "@/lib/datas";
+import { Segmentado } from "@/components/ui/segmentado";
+import { FaixaNumeros } from "@/components/ui/faixa-numeros";
 
 export const metadata: Metadata = { title: "Relatórios do Científico" };
 
@@ -26,7 +27,7 @@ const COR_SITUACAO: Record<SituacaoResidente, string> = {
   SEM_TRABALHO: "bg-danger/10 text-danger",
 };
 
-function Cartao({ titulo, nota, children }: { titulo: string; nota?: string; children: React.ReactNode }) {
+function SecaoRelatorio({ titulo, nota, children }: { titulo: string; nota?: string; children: React.ReactNode }) {
   const id = `rel-${titulo.normalize("NFD").replace(/[^\w]+/g, "-").toLowerCase()}`;
   return (
     <section aria-labelledby={id} className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
@@ -89,18 +90,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
         descricao="Visão da COREME sobre os trabalhos da residência."
         acoes={
           <>
-            <nav aria-label="Escolher o ano" className="inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-              {[ano - 1, ano, ano + 1].map((a) => (
-                <Link
-                  key={a}
-                  href={`/cientifico/relatorios?ano=${a}`}
-                  aria-current={a === ano ? "true" : undefined}
-                  className={`rounded-lg px-3.5 py-1.5 font-medium ${a === ano ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-                >
-                  {a}
-                </Link>
-              ))}
-            </nav>
+            <Segmentado rotulo="Escolher o ano" atual="true" opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: `/cientifico/relatorios?ano=${a}`, rotulo: a, ativo: a === ano }))} />
             <a
               href={`/cientifico/relatorios/pdf?ano=${ano}`}
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-semibold text-white shadow-card hover:bg-navy/90"
@@ -112,23 +102,20 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
         }
       />
 
-      <dl className="mb-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-card lg:grid-cols-5">
-        {[
-          { r: "trabalhos ativos", n: r.resumo.ativos, alerta: false },
-          { r: "com pendência de prazo", n: r.resumo.atrasados, alerta: r.resumo.atrasados > 0 },
-          { r: "residentes sem trabalho", n: r.resumo.semTrabalho, alerta: r.resumo.semTrabalho > 0 },
-          { r: "encerrados", n: r.resumo.encerrados, alerta: false },
-          { r: `produções em ${ano}`, n: r.resumo.producoes, alerta: false },
-        ].map((x) => (
-          <div key={x.r} className="flex flex-col-reverse border-b border-r border-line px-5 py-3.5 lg:border-b-0 lg:last:border-r-0">
-            <dt className="text-xs text-ink-muted">{x.r}</dt>
-            <dd className={`text-2xl font-semibold tabular-nums tracking-tight ${x.alerta ? "text-danger" : "text-navy"}`}>{x.n}</dd>
-          </div>
-        ))}
-      </dl>
+      <FaixaNumeros
+        colunas={5}
+        className="mb-6"
+        itens={[
+          { rotulo: "trabalhos ativos", valor: r.resumo.ativos },
+          { rotulo: "com pendência de prazo", valor: r.resumo.atrasados, tom: r.resumo.atrasados > 0 ? "perigo" : "normal" },
+          { rotulo: "residentes sem trabalho", valor: r.resumo.semTrabalho, tom: r.resumo.semTrabalho > 0 ? "perigo" : "normal" },
+          { rotulo: "encerrados", valor: r.resumo.encerrados },
+          { rotulo: `produções em ${ano}`, valor: r.resumo.producoes },
+        ]}
+      />
 
       <div className="mb-6 grid gap-6 xl:grid-cols-2">
-        <Cartao titulo="Trabalhos por fase" nota={`${totalFases} no total`}>
+        <SecaoRelatorio titulo="Trabalhos por fase" nota={`${totalFases} no total`}>
           <div className="px-5 pb-5">
             {totalFases === 0 ? (
               <p className="text-sm text-ink-muted">Nenhum trabalho cadastrado.</p>
@@ -158,9 +145,9 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
               </>
             )}
           </div>
-        </Cartao>
+        </SecaoRelatorio>
 
-        <Cartao titulo="Carga por orientador" nota="trabalhos ativos">
+        <SecaoRelatorio titulo="Carga por orientador" nota="trabalhos ativos">
           <div className="px-5 pb-5">
             {r.porOrientador.length === 0 ? (
               <p className="text-sm text-ink-muted">Nenhum trabalho ativo.</p>
@@ -194,11 +181,11 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
               </>
             )}
           </div>
-        </Cartao>
+        </SecaoRelatorio>
       </div>
 
       <div className="mb-6">
-        <Cartao titulo="Residentes" nota="trabalhos em que cada residente participa">
+        <SecaoRelatorio titulo="Residentes" nota="trabalhos em que cada residente participa">
           {grupos.length === 0 ? (
             <p className="px-5 pb-5 text-sm text-ink-muted">Nenhum residente ativo.</p>
           ) : (
@@ -237,10 +224,10 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
               </table>
             </div>
           )}
-        </Cartao>
+        </SecaoRelatorio>
       </div>
 
-      <Cartao titulo={`Produção científica em ${ano}`} nota={`${r.resumo.producoes} produç${r.resumo.producoes === 1 ? "ão" : "ões"}`}>
+      <SecaoRelatorio titulo={`Produção científica em ${ano}`} nota={`${r.resumo.producoes} produç${r.resumo.producoes === 1 ? "ão" : "ões"}`}>
         <div className="px-5 pb-4 pt-2">
           <div role="img" aria-label={`Produções por mês em ${ano}: ${r.producoesPorMes.map((n, i) => `${MESES[i]} ${n}`).join(", ")}`} className="grid h-28 grid-cols-12 items-end gap-1.5">
             {r.producoesPorMes.map((n, i) => (
@@ -282,7 +269,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
             </table>
           </div>
         )}
-      </Cartao>
+      </SecaoRelatorio>
     </>
   );
 }

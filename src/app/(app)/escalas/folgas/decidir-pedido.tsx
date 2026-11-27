@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { decidirPedido } from "@/server/folgas-acoes";
+import { Janela } from "@/components/ui/janela";
 
 /** Aprovar ou recusar um pedido. Recusar exige explicar o motivo; aprovar aceita uma observação. */
 export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
@@ -9,14 +10,6 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
   const [observacao, setObservacao] = useState("");
   const [erro, setErro] = useState<string | undefined>();
   const [pendente, iniciar] = useTransition();
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (decisao && !d.open) d.showModal();
-    if (!decisao && d.open) d.close();
-  }, [decisao]);
 
   function fechar() {
     setDecisao(null);
@@ -57,16 +50,8 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
         </button>
       </div>
 
-      <dialog
-        ref={ref}
-        onClose={fechar}
-        aria-labelledby={`decisao-titulo-${id}`}
-        className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-6 text-ink shadow-lg backdrop:bg-navy/40"
-      >
-        <h2 id={`decisao-titulo-${id}`} className="text-lg font-semibold text-navy">
-          {aprovando ? "Aprovar pedido" : "Recusar pedido"}
-        </h2>
-        <p className="mt-1 text-sm text-ink-secondary">
+      <Janela aberta={decisao !== null} aoFechar={fechar} titulo={aprovando ? "Aprovar pedido" : "Recusar pedido"}>
+        <p className="text-sm text-ink-secondary">
           {aprovando
             ? `${nome} será avisado(a), e a folga entra na Escala do mês.`
             : `${nome} será avisado(a) e verá o motivo.`}
@@ -107,7 +92,7 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
             {pendente ? "Aguarde..." : aprovando ? "Aprovar" : "Recusar"}
           </button>
         </div>
-      </dialog>
+      </Janela>
     </>
   );
 }

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { descreverAcao, detalharResumo, prefixosDaArea, ROTULO_AREA, type AreaAuditoria } from "@/lib/auditoria";
 import { hojeBrasil } from "@/lib/datas";
+import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Auditoria" };
 
@@ -102,18 +103,7 @@ export default async function Auditoria({ searchParams }: PageProps<"/admin/audi
               Filtrar
             </button>
           </form>
-          <nav aria-label="Período" className="inline-flex rounded-xl bg-line/70 p-1 text-[13px]">
-            {PERIODOS.map((p) => (
-              <Link
-                key={p.v}
-                href={params({ periodo: p.v === "30" ? undefined : p.v })}
-                aria-current={p.v === periodo ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 font-medium ${p.v === periodo ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-              >
-                {p.r}
-              </Link>
-            ))}
-          </nav>
+          <Segmentado rotulo="Período" opcoes={PERIODOS.map((p) => ({ chave: p.v, href: params({ periodo: p.v === "30" ? undefined : p.v }), rotulo: p.r, ativo: p.v === periodo }))} />
         </div>
 
         {registros.length === 0 ? (

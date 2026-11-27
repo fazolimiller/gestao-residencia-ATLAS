@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
@@ -10,6 +9,7 @@ import { diaIso, paraDate, periodoParaRegra } from "@/lib/escala/servico";
 import { estagiosSobrepostos } from "@/lib/escala/regras";
 import { hojeBrasil } from "@/lib/datas";
 import { QuadroRodizio } from "./quadro-rodizio";
+import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Quadro de rodízio" };
 
@@ -52,20 +52,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
         titulo="Quadro de rodízio"
         descricao="Estágios e férias de cada residente ao longo do ano."
         acoes={
-          <nav aria-label="Escolher o ano" className="inline-flex rounded-xl bg-line/70 p-1 text-sm">
-            {[ano - 1, ano, ano + 1].map((a) => (
-              <Link
-                key={a}
-                href={`/escalas/rodizio?ano=${a}`}
-                aria-current={a === ano ? "page" : undefined}
-                className={`rounded-lg px-3.5 py-1.5 font-medium ${
-                  a === ano ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"
-                }`}
-              >
-                {a}
-              </Link>
-            ))}
-          </nav>
+          <Segmentado rotulo="Escolher o ano" opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: `/escalas/rodizio?ano=${a}`, rotulo: a, ativo: a === ano }))} />
         }
       />
 

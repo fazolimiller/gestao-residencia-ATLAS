@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Archive } from "lucide-react";
 import { rotuloAnoResidencia } from "@/lib/desempenho/regras";
+import { Segmentado } from "@/components/ui/segmentado";
 
 /**
  * Escolha do ano da residência (o atual e os cinco seguintes, ex.: 2027/2028): filtra os resultados e
@@ -27,20 +28,10 @@ export function SeletorAnoResultados({
       <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted" aria-hidden="true">
         Ano da residência
       </span>
-      <nav aria-label="Ano da residência" className="inline-flex flex-wrap rounded-xl bg-line/70 p-1 text-[13px]">
-        {anos.map((a) => (
-          <Link
-            key={a}
-            href={href(a, arquivados)}
-            aria-current={a === ano ? "page" : undefined}
-            className={`rounded-lg px-3 py-1.5 font-medium ${
-              a === ano ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"
-            }`}
-          >
-            {rotuloAnoResidencia(a)}
-          </Link>
-        ))}
-      </nav>
+      <Segmentado
+        rotulo="Ano da residência"
+        opcoes={anos.map((a) => ({ chave: String(a), href: href(a, arquivados), rotulo: rotuloAnoResidencia(a), ativo: a === ano }))}
+      />
       {(quantidadeArquivadas > 0 || arquivados) && (
         <Link
           href={href(ano, !arquivados)}

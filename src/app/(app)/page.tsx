@@ -157,7 +157,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             <HojeNoServicoCartao hoje={hoje} publicados={!coordenacao} />
           )}
 
-          <Cartao titulo="Precisa da sua atenção">
+          <BlocoInicio titulo="Precisa da sua atenção">
             {pendencias.length === 0 ? (
               <p className="border-t border-line px-5 py-4 text-sm text-ink-secondary">Nada pendente por aqui.</p>
             ) : (
@@ -181,7 +181,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 ))}
               </ul>
             )}
-          </Cartao>
+          </BlocoInicio>
 
           {ehResidente ? <SuaSemana residenteId={usuario.id} hoje={hoje} /> : <PlantoesDaSemana hoje={hoje} publicados={!coordenacao} />}
         </div>
@@ -209,7 +209,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   );
 }
 
-function Cartao({ titulo, link, children }: { titulo: string; link?: { href: string; rotulo: string }; children: React.ReactNode }) {
+function BlocoInicio({ titulo, link, children }: { titulo: string; link?: { href: string; rotulo: string }; children: React.ReactNode }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
@@ -262,7 +262,7 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
     { nome: "De folga", selo: { texto: String(h.folga.length), tom: "neutro" }, pessoas: h.folga },
   ];
   return (
-    <Cartao titulo={h.feriado ? `Hoje no serviço · ${h.feriado}` : "Hoje no serviço"} link={{ href: "/escalas/mes", rotulo: "Escala do mês" }}>
+    <BlocoInicio titulo={h.feriado ? `Hoje no serviço · ${h.feriado}` : "Hoje no serviço"} link={{ href: "/escalas/mes", rotulo: "Escala do mês" }}>
       <div className="grid border-t border-line sm:grid-cols-2 xl:grid-cols-4">
         {blocos.map((b) => (
           <div key={b.nome} className="min-w-0 border-b border-line px-5 py-4 sm:[&:nth-child(odd)]:border-r xl:border-b-0 xl:border-r xl:last:border-r-0">
@@ -282,14 +282,14 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
           </div>
         ))}
       </div>
-    </Cartao>
+    </BlocoInicio>
   );
 }
 
 async function PlantoesDaSemana({ hoje, publicados }: { hoje: string; publicados: boolean }) {
   const semana = await plantoesDaSemana(hoje, publicados);
   return (
-    <Cartao titulo="Plantões dos próximos 7 dias" link={{ href: "/escalas/mes", rotulo: "Ver mês" }}>
+    <BlocoInicio titulo="Plantões dos próximos 7 dias" link={{ href: "/escalas/mes", rotulo: "Ver mês" }}>
       <div className="overflow-x-auto border-t border-line">
         <ol className="grid min-w-[38rem] grid-cols-7">
           {semana.map((d, i) => (
@@ -309,7 +309,7 @@ async function PlantoesDaSemana({ hoje, publicados }: { hoje: string; publicados
           ))}
         </ol>
       </div>
-    </Cartao>
+    </BlocoInicio>
   );
 }
 
@@ -372,7 +372,7 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
   ];
 
   return (
-    <Cartao titulo="Sua escala" link={{ href: "/escalas/minha", rotulo: "Minha escala" }}>
+    <BlocoInicio titulo="Sua escala" link={{ href: "/escalas/minha", rotulo: "Minha escala" }}>
       <div className="grid border-t border-line sm:grid-cols-3">
         {destaques.map((d) => (
           <div key={d.rotulo} className="min-w-0 border-b border-line px-5 py-4 sm:border-b-0 sm:border-r sm:last:border-r-0">
@@ -395,7 +395,7 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
           </p>
         </div>
       )}
-    </Cartao>
+    </BlocoInicio>
   );
 }
 
@@ -438,7 +438,7 @@ async function SuaSemana({ residenteId, hoje }: { residenteId: string; hoje: str
   const semana = await semanaDoResidente(residenteId, hoje);
   const cor = { diaria: "bg-active text-petrol-text", plantao: "bg-navy text-white", folga: "bg-success/10 text-success" } as const;
   return (
-    <Cartao titulo="Sua semana" link={{ href: "/escalas/minha", rotulo: "Minha escala" }}>
+    <BlocoInicio titulo="Sua semana" link={{ href: "/escalas/minha", rotulo: "Minha escala" }}>
       <div className="overflow-x-auto border-t border-line">
         <ol className="grid min-w-[38rem] grid-cols-7">
           {semana.map((d, i) => (
@@ -468,6 +468,6 @@ async function SuaSemana({ residenteId, hoje }: { residenteId: string; hoje: str
           ))}
         </ol>
       </div>
-    </Cartao>
+    </BlocoInicio>
   );
 }

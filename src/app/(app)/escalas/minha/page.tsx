@@ -18,6 +18,7 @@ import {
   type TipoPeriodo,
 } from "@/lib/escala/minha";
 import { carregarMinhaEscala, carregarPeriodos, proximasFolgas, type FolgaLista } from "@/lib/escala/minha-servidor";
+import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Minha escala" };
 
@@ -101,24 +102,14 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <NavegadorMes mes={mes} montarHref={(m) => href(m)} />
-        <nav aria-label="Formato" className="hidden rounded-xl bg-line/70 p-1 text-[13px] md:inline-flex">
-          {[
-            { ver: "", rotulo: "Calendário" },
-            { ver: "lista", rotulo: "Lista" },
-          ].map((o) => {
-            const ativo = (o.ver === "lista") === emLista;
-            return (
-              <Link
-                key={o.rotulo}
-                href={href(mes, o.ver)}
-                aria-current={ativo ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 font-medium ${ativo ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"}`}
-              >
-                {o.rotulo}
-              </Link>
-            );
-          })}
-        </nav>
+        <Segmentado
+          rotulo="Formato"
+          exibicao="hidden md:inline-flex"
+          opcoes={[
+            { chave: "calendario", href: href(mes, ""), rotulo: "Calendário", ativo: !emLista },
+            { chave: "lista", href: href(mes, "lista"), rotulo: "Lista", ativo: emLista },
+          ]}
+        />
         <ul aria-label="Legenda" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary lg:ml-auto">
           {[
             ["Escala diária", COR_EVENTO.diaria],
