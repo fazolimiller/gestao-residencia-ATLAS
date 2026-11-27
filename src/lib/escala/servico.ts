@@ -7,6 +7,7 @@ import {
   estagiosSobrepostos,
   externoEmPlantaoInterno,
   folgasPlanejadas,
+  planoDeRecalculo,
   plantoesEmFerias,
   plantoesEmFolga,
   plantoesSobrepostos,
@@ -162,11 +163,18 @@ export async function carregarRegrasFolga(): Promise<RegraFolga[]> {
   return regras.map((r) => ({ ano: r.year, tipoDia: r.dayType, dias: r.offsetDays, ativa: r.active }));
 }
 
+/** Regras e feriados para recalcular várias atribuições de uma vez (carregados uma só vez). */
+export type ContextoFolgas = { regras: RegraFolga[]; feriados: ReadonlySet<Dia> };
+
 /**
- * Recria as folgas planejadas de uma atribuição de plantão conforme as regras atuais.
- * Se a folga cair nas férias do residente, ela não é criada (a escala já mostra o aviso).
+ * Recria as folgas planejadas de uma atribuição de plantão conforme as regras atuais, sem desfazer
+ * decisões: folga trocada ou removida (cancelada) não volta, e folga com troca em análise é mantida
+ * (ver planoDeRecalculo). Se a folga cair nas férias do residente, ela não é criada.
  */
-export async function gerarFolgasPlanejadas(atribuicaoId: string): Promise<{ criadas: Dia[]; puladas: Dia[] }> {
+export async function gerarFolgasPlanejadas(
+  atribuicaoId: string,
+  contexto?: ContextoFolgas,
+): Promise<{ criadas: Dia[]; puladas: Dia[] }> {
   const atribuicao = await db.shiftAssignment.findUnique({
     where: { id: atribuicaoId },
     select: {
@@ -179,38 +187,50 @@ export async function gerarFolgasPlanejadas(atribuicaoId: string): Promise<{ cri
   if (!atribuicao) return { criadas: [], puladas: [] };
 
   const data = diaIso(atribuicao.shift.date);
-  const [regras, feriado] = await Promise.all([
-    carregarRegrasFolga(),
-    db.holiday.findUnique({ where: { date: atribuicao.shift.date }, select: { id: true } }),
+  const [regras, feriados, existentes] = await Promise.all([
+    contexto ? contexto.regras : carregarRegrasFolga(),
+    contexto
+      ? contexto.feriados
+      : db.holiday
+          .findUnique({ where: { date: atribuicao.shift.date }, select: { id: true } })
+          .then((f) => new Set(f ? [data] : [])),
+    db.leaveRequest.findMany({
+      where: { shiftAssignmentId: atribuicaoId, origin: "PLANNED" },
+      select: { id: true, startDate: true, status: true },
+    }),
   ]);
+  const emTroca = new Set(
+    (
+      await db.leaveRequest.findMany({
+        where: { status: "PENDING", replacesId: { in: existentes.map((e) => e.id) } },
+        select: { replacesId: true },
+      })
+    ).map((p) => p.replacesId),
+  );
 
-  const dias = folgasPlanejadas({
-    regras,
-    ano: atribuicao.resident.year,
-    data,
-    tipo: atribuicao.shift.kind,
-    feriados: new Set(feriado ? [data] : []),
-  });
+  const dias = folgasPlanejadas({ regras, ano: atribuicao.resident.year, data, tipo: atribuicao.shift.kind, feriados });
+  const ferias = dias.length
+    ? await db.rotation.findMany({
+        where: {
+          residentId: atribuicao.residentId,
+          type: "VACATION",
+          startDate: { lte: paraDate(dias[dias.length - 1]) },
+          endDate: { gte: paraDate(dias[0]) },
+        },
+        select: { startDate: true, endDate: true },
+      })
+    : [];
+  const emFerias = (dia: Dia) => ferias.some((f) => diaIso(f.startDate) <= dia && diaIso(f.endDate) >= dia);
+  const puladas = dias.filter(emFerias);
 
-  const criadas: Dia[] = [];
-  const puladas: Dia[] = [];
-  for (const dia of dias) {
-    const emFerias = await db.rotation.findFirst({
-      where: {
-        residentId: atribuicao.residentId,
-        type: "VACATION",
-        startDate: { lte: paraDate(dia) },
-        endDate: { gte: paraDate(dia) },
-      },
-      select: { id: true },
-    });
-    if (emFerias) puladas.push(dia);
-    else criadas.push(dia);
-  }
+  const plano = planoDeRecalculo(
+    existentes.map((e) => ({ id: e.id, dia: diaIso(e.startDate), status: e.status, emTroca: emTroca.has(e.id) })),
+    dias.filter((d) => !emFerias(d)),
+  );
 
   await db.$transaction([
-    db.leaveRequest.deleteMany({ where: { shiftAssignmentId: atribuicaoId, origin: "PLANNED" } }),
-    ...criadas.map((dia) =>
+    db.leaveRequest.deleteMany({ where: { id: { in: plano.apagar } } }),
+    ...plano.criar.map((dia) =>
       db.leaveRequest.create({
         data: {
           residentId: atribuicao.residentId,
@@ -224,5 +244,5 @@ export async function gerarFolgasPlanejadas(atribuicaoId: string): Promise<{ cri
       }),
     ),
   ]);
-  return { criadas, puladas };
+  return { criadas: plano.criar, puladas };
 }

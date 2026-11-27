@@ -18,7 +18,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
   const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
 
   const filtros = await searchParams;
-  const anoAtual = new Date().getUTCFullYear();
+  const anoAtual = Number(hojeBrasil().slice(0, 4));
   const pedido = typeof filtros.ano === "string" ? Number(filtros.ano) : anoAtual;
   const ano = Number.isInteger(pedido) && pedido >= 2020 && pedido <= 2100 ? pedido : anoAtual;
 

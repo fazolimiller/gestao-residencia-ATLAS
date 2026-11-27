@@ -41,3 +41,30 @@ export function descreverRegra(tipoDia: RegraFolga["tipoDia"], dias: number): st
   if (base === null) return dias === 1 ? "Folga no dia seguinte" : `Folga ${dias} dias depois`;
   return `${NOMES_SEMANA[base]} + ${dias} → ${NOMES_SEMANA[(base + dias) % 7]}`;
 }
+
+export type FolgaPlanejadaExistente = {
+  id: string;
+  dia: Dia;
+  /** APPROVED: valendo; CANCELLED: trocada (troca aprovada) ou removida pela coordenação. */
+  status: "APPROVED" | "CANCELLED" | "PENDING" | "REJECTED";
+  /** Há um pedido de troca aguardando decisão que aponta para esta folga. */
+  emTroca: boolean;
+};
+
+/**
+ * Recálculo das folgas planejadas de um plantão sem desfazer decisões já tomadas:
+ * - folga cancelada (trocada ou removida) não volta: o dia fica protegido;
+ * - folga com pedido de troca em análise é mantida (o pedido continua apontando para ela);
+ * - as demais folgas valendo são apagadas e recriadas pela regra atual.
+ * `diasPelaRegra` já vem sem os dias que caem em férias.
+ */
+export function planoDeRecalculo(
+  existentes: readonly FolgaPlanejadaExistente[],
+  diasPelaRegra: readonly Dia[],
+): { apagar: string[]; criar: Dia[] } {
+  const protegidas = existentes.filter((e) => e.status === "CANCELLED" || e.emTroca);
+  const diasProtegidos = new Set(protegidas.map((e) => e.dia));
+  const apagar = existentes.filter((e) => e.status === "APPROVED" && !e.emTroca).map((e) => e.id);
+  const criar = [...new Set(diasPelaRegra)].filter((d) => !diasProtegidos.has(d)).sort();
+  return { apagar, criar };
+}

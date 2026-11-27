@@ -5,11 +5,12 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { paraDiaCalendario } from "@/lib/datas";
+import { hojeDia, paraDiaCalendario } from "@/lib/datas";
 import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
 import { idsPorPerfil, notificar } from "@/lib/notificacoes";
 import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } from "@/lib/escala/regras";
 import {
+  carregarRegrasFolga,
   diaIso,
   gerarFolgasPlanejadas,
   limitesDoMes,
@@ -361,8 +362,8 @@ export async function adicionarFolga(data: string, residenteId: string): Promise
 }
 
 /**
- * Remove uma folga. Folga planejada ou definida pela coordenação é apagada;
- * pedido aprovado do residente fica como cancelado, para manter o histórico, e ele é avisado.
+ * Remove uma folga. Folga definida pela coordenação é apagada; folga planejada fica cancelada (para o
+ * recálculo das regras não a recriar); pedido aprovado do residente fica cancelado e ele é avisado.
  */
 export async function removerFolga(id: string): Promise<EstadoEscala> {
   const ator = await exigirPermissao("escala.gerenciar");
@@ -381,6 +382,8 @@ export async function removerFolga(id: string): Promise<EstadoEscala> {
       mensagem: `A coordenação cancelou a sua folga de ${fim === ini ? dataCurta(ini) : `${dataCurta(ini)} a ${dataCurta(fim)}`}.`,
       link: "/escalas/folgas",
     });
+  } else if (folga.origin === "PLANNED") {
+    await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });
   } else {
     await db.leaveRequest.delete({ where: { id } });
   }
@@ -521,12 +524,15 @@ export async function confirmarRegrasExemplo(): Promise<EstadoEscala> {
 /** Recalcula as folgas planejadas de todos os plantões atribuídos de hoje em diante. */
 export async function recalcularFolgas(): Promise<EstadoEscala> {
   const ator = await exigirPermissao("configuracoes.gerenciar");
-  const hoje = paraDate(new Date().toISOString().slice(0, 10));
-  const atribuicoes = await db.shiftAssignment.findMany({
-    where: { shift: { date: { gte: hoje } } },
-    select: { id: true },
-  });
-  for (const a of atribuicoes) await gerarFolgasPlanejadas(a.id);
+  // "Hoje" no fuso da residência (em UTC, entre 21h e meia-noite já seria amanhã).
+  const hoje = hojeDia();
+  const [atribuicoes, regras, feriados] = await Promise.all([
+    db.shiftAssignment.findMany({ where: { shift: { date: { gte: hoje } } }, select: { id: true } }),
+    carregarRegrasFolga(),
+    db.holiday.findMany({ where: { date: { gte: hoje } }, select: { date: true } }),
+  ]);
+  const contexto = { regras, feriados: new Set(feriados.map((f) => diaIso(f.date))) };
+  for (const a of atribuicoes) await gerarFolgasPlanejadas(a.id, contexto);
 
   await registrarAuditoria({
     atorId: ator.id,
