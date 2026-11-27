@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { DialogoConfirmacao } from "@/components/ui/dialogo-confirmacao";
 import {
   alternarAtivo,
@@ -66,39 +67,36 @@ export function AcoesUsuario({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={pendente}
-          onClick={() => setPedido("senha")}
-          className="rounded-lg border border-navy px-3 py-1.5 text-xs font-medium text-navy hover:bg-bg disabled:opacity-60"
+    <div className="flex flex-col items-end gap-1.5">
+      <details className="relative [&[open]>summary]:bg-bg">
+        <summary
+          aria-label={`Mais ações: ${nome}`}
+          className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-ink-muted hover:bg-bg [&::-webkit-details-marker]:hidden"
         >
-          Redefinir senha
-        </button>
-        {!ehVoce && (
-          <>
+          <MoreHorizontal size={18} aria-hidden="true" />
+        </summary>
+        <div className="absolute right-0 top-[calc(100%+4px)] z-20 flex min-w-48 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 text-left shadow-flutuante">
+          {([
+            ["senha", "Redefinir senha", false],
+            ...(ehVoce ? [] : ([["ativo", ativo ? "Desativar" : "Reativar", false], ["excluir", "Excluir", true]] as const)),
+          ] as const).map(([chave, rotulo, perigo]) => (
             <button
+              key={chave}
               type="button"
               disabled={pendente}
-              onClick={() => setPedido("ativo")}
-              className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-bg disabled:opacity-60"
+              onClick={(e) => {
+                setPedido(chave);
+                (e.currentTarget.closest("details") as HTMLDetailsElement).open = false;
+              }}
+              className={`rounded-lg px-2.5 py-2 text-left text-[13px] disabled:opacity-60 ${perigo ? "text-danger hover:bg-danger/5" : "text-ink hover:bg-bg"}`}
             >
-              {ativo ? "Desativar" : "Reativar"}
+              {rotulo}
             </button>
-            <button
-              type="button"
-              disabled={pendente}
-              onClick={() => setPedido("excluir")}
-              className="rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger/5 disabled:opacity-60"
-            >
-              Excluir
-            </button>
-          </>
-        )}
-      </div>
+          ))}
+        </div>
+      </details>
       <div aria-live="polite">
-        {resultado?.ok && <p className="text-xs text-success">{resultado.ok}</p>}
+        {resultado?.ok && <p className="text-right text-xs text-success">{resultado.ok}</p>}
         {resultado?.senhaTemporaria && (
           <p className="mt-1 rounded-lg bg-active px-2 py-1 font-mono text-sm text-navy">
             {resultado.senhaTemporaria}

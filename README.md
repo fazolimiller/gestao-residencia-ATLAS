@@ -75,6 +75,11 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 - **Avaliação e Feedback:** "Para você responder" mostra o progresso ("3 de 12"), o prazo em dias e o botão Continuar. A coordenação vê a faixa do ano da residência (os três quadrimestres e hoje) e um cartão por quadrimestre; o quadrimestre atual fica destacado e, só na Avaliação, a rodada aberta lista quem ainda não terminou e quanto falta (no Feedback, anônimo, nunca há nomes). Na tela de responder, o progresso fica no topo com o atalho "Próximo pendente", e os pendentes aparecem primeiro.
 - **Ocorrências:** a coordenação vê no topo quantas aguardam resposta, o tempo médio de resposta e quantas foram respondidas no ano. A lista é uma tabela (protocolo, pessoa envolvida, quem enviou, data do ocorrido, há quanto tempo aguarda e situação); o tempo aguardando fica amarelo a partir de 7 dias e vermelho a partir de 15 (valores de exemplo em `DIAS_AGUARDANDO`, `src/lib/ocorrencias/regras.ts`). O detalhe tem o relato e a linha do tempo à esquerda e a resposta da coordenação à direita. Quem envia continua vendo só as próprias ocorrências.
 
+## Administração (o que cada tela faz)
+
+- **Usuários:** resumo de contas por perfil (residentes por ano), quantas aguardam o primeiro acesso e quantas estão inativas; busca por nome ou e-mail, filtros por perfil e situação, lista agrupada por perfil. Redefinir senha, desativar/reativar e excluir ficam no menu ⋯ de cada linha, com confirmação.
+- **Auditoria:** as ações aparecem em português, com a área (Escalas, Científico, Desempenho, Contas, Avisos) e uma linha de detalhe quando o registro guarda informação útil (sem identificadores); o código técnico fica em letra pequena. Filtros por área, pessoa e período (7 dias, 30 dias, tudo), registros agrupados por dia e "Carregar mais". Tradução em `src/lib/auditoria.ts`.
+
 ## Comandos
 | Comando | O que faz |
 |---|---|
