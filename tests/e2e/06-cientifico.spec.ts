@@ -23,8 +23,11 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   await autor.getByRole("button", { name: "Criar trabalho" }).click();
   await expect(autor).toHaveURL(/\/cientifico\/trabalhos\/[a-z0-9]+$/);
   await expect(autor.getByRole("heading", { name: titulo, level: 1 })).toBeVisible();
-  await expect(autor.getByText("Responsável", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("Residente R2 2 (R2)");
-  await expect(autor.getByText("Orientador", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("—");
+  // Equipe: o autor é o responsável (com o ano) e ainda não há orientador.
+  const equipe = autor.getByRole("region", { name: "Equipe" });
+  await expect(equipe.getByRole("listitem").filter({ hasText: "Responsável" })).toContainText("Residente R2 2");
+  await expect(equipe.getByRole("listitem").filter({ hasText: "Responsável" })).toContainText("R2");
+  await expect(equipe.getByRole("listitem").filter({ hasText: "Orientador" })).toHaveCount(0);
   await expect(autor.getByText("Editar equipe", { exact: false })).toHaveCount(0);
   const urlTrabalho = autor.url();
 

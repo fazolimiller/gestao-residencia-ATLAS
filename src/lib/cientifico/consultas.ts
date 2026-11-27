@@ -2,9 +2,12 @@ import "server-only";
 import { db } from "@/lib/db";
 import {
   ETAPAS,
+  faseDoProjeto,
+  type Fase,
   etapaAtrasada,
   projetoAtrasado,
   type Etapa,
+  type PassoDaLinha,
   type SituacaoProjeto,
 } from "@/lib/cientifico/regras";
 
@@ -23,10 +26,21 @@ export type ResumoProjeto = {
   orientador: string | null;
   passos: { stage: Etapa; state: "PENDING" | "IN_PROGRESS" | "DONE" | "SKIPPED"; atrasada: boolean }[];
   euParticipo: boolean;
+  /** Ano do responsável (R1, R2, R3), se for residente. */
+  anoResponsavel: string | null;
+  /** Posição da etapa atual (1 a 11). */
+  etapaNumero: number;
+  fase: Fase;
+  /** Próxima data a cumprir: a data prevista mais próxima de uma etapa aberta, ou o prazo do trabalho. */
+  proximaData: Date | null;
+  /** Se a próxima data é de uma etapa (e qual) ou o prazo final do trabalho. */
+  proximaDataEtapa: Etapa | null;
 };
 
+export type FiltrosExtras = { tipo?: string; orientadorId?: string };
+
 const incluirResumo = {
-  members: { select: { userId: true, role: true, user: { select: { name: true } } } },
+  members: { select: { userId: true, role: true, user: { select: { name: true, residentProfile: { select: { year: true } } } } } },
   steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
 } as const;
 
@@ -36,13 +50,17 @@ export async function listarProjetos(args: {
   filtro: FiltroTrabalhos;
   busca?: string;
   hoje: Date;
-}): Promise<ResumoProjeto[]> {
+} & FiltrosExtras): Promise<ResumoProjeto[]> {
   const { usuarioId, filtro, hoje } = args;
   const busca = args.busca?.trim();
   const projetos = await db.project.findMany({
     where: {
       ...(busca ? { title: { contains: busca, mode: "insensitive" as const } } : {}),
-      ...(filtro === "meus" ? { members: { some: { userId: usuarioId } } } : {}),
+      ...(args.tipo ? { studyType: args.tipo as never } : {}),
+      AND: [
+        ...(filtro === "meus" ? [{ members: { some: { userId: usuarioId } } }] : []),
+        ...(args.orientadorId ? [{ members: { some: { userId: args.orientadorId, role: "ADVISOR" as const } } }] : []),
+      ],
     },
     orderBy: [{ updatedAt: "desc" }],
     include: incluirResumo,
@@ -66,12 +84,76 @@ export async function listarProjetos(args: {
       orientador: p.members.find((m) => m.role === "ADVISOR")?.user.name ?? null,
       passos,
       euParticipo: p.members.some((m) => m.userId === usuarioId),
+      anoResponsavel: p.members.find((m) => m.role === "LEAD")?.user.residentProfile?.year ?? null,
+      etapaNumero: ETAPAS.indexOf(p.currentStage) + 1,
+      fase: faseDoProjeto(p.currentStage, p.situation),
+      ...proximaDataDo(p, hoje),
     };
   });
 
   if (filtro === "atrasados") return resumos.filter((r) => r.atrasado);
   if (filtro === "concluidos") return resumos.filter((r) => r.etapaAtual === "CLOSED" && r.situacao === "ACTIVE");
   return resumos;
+}
+
+/** Próxima data a cumprir de um trabalho ativo: etapa aberta com data prevista mais próxima, ou o prazo final. */
+function proximaDataDo(p: {
+  situation: SituacaoProjeto;
+  dueDate: Date | null;
+  steps: { stage: Etapa; state: string; plannedDate: Date | null; doneDate: Date | null }[];
+}, hoje: Date): { proximaData: Date | null; proximaDataEtapa: Etapa | null } {
+  if (p.situation !== "ACTIVE") return { proximaData: null, proximaDataEtapa: null };
+  const abertas = p.steps
+    .filter((s) => (s.state === "PENDING" || s.state === "IN_PROGRESS") && s.plannedDate)
+    .sort((a, b) => a.plannedDate!.getTime() - b.plannedDate!.getTime());
+  if (abertas[0]) return { proximaData: abertas[0].plannedDate, proximaDataEtapa: abertas[0].stage };
+  // Prazo final vencido só conta se o trabalho estiver de fato atrasado (mesma regra de projetoAtrasado:
+  // etapa concluída depois do prazo indica prazo renegociado).
+  if (p.dueDate && p.dueDate < hoje && !projetoAtrasado(p, p.steps as PassoDaLinha[], hoje)) {
+    return { proximaData: null, proximaDataEtapa: null };
+  }
+  return { proximaData: p.dueDate, proximaDataEtapa: null };
+}
+
+/** Números do topo da lista: em andamento, com atraso, prazos nos próximos 30 dias, concluídos no ano. */
+export async function resumoDosTrabalhos(hoje: Date) {
+  const projetos = await db.project.findMany({
+    select: {
+      situation: true,
+      dueDate: true,
+      currentStage: true,
+      steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
+    },
+  });
+  const ano = hoje.getUTCFullYear();
+  let andamento = 0;
+  let atrasados = 0;
+  let proximos = 0;
+  let concluidosAno = 0;
+  for (const p of projetos) {
+    const ativo = p.situation === "ACTIVE" && p.currentStage !== "CLOSED";
+    if (ativo) andamento++;
+    if (ativo && (projetoAtrasado(p, p.steps, hoje) || p.steps.some((s) => etapaAtrasada(s, hoje)))) atrasados++;
+    const { proximaData } = proximaDataDo(p, hoje);
+    if (ativo && proximaData) {
+      const dias = Math.round((proximaData.getTime() - hoje.getTime()) / 86_400_000);
+      if (dias >= 0 && dias <= 30) proximos++;
+    }
+    const fim = p.steps.find((s) => s.stage === "CLOSED")?.doneDate;
+    if (p.currentStage === "CLOSED" && fim && fim.getUTCFullYear() === ano) concluidosAno++;
+  }
+  return { andamento, atrasados, proximos, concluidosAno };
+}
+
+/** Orientadores que aparecem em algum trabalho, para o filtro da lista. */
+export async function orientadoresDosTrabalhos() {
+  const membros = await db.projectMember.findMany({
+    where: { role: "ADVISOR" },
+    distinct: ["userId"],
+    select: { userId: true, user: { select: { name: true } } },
+    orderBy: { user: { name: "asc" } },
+  });
+  return membros.map((m) => ({ id: m.userId, nome: m.user.name }));
 }
 
 export async function contagensDeTrabalhos(usuarioId: string, hoje: Date) {

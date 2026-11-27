@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ETAPAS,
+  faseDoProjeto,
+  prazoRelativo,
   aplicarMudancaDeEtapa,
   etapaAtrasada,
   etapaAtual,
@@ -319,5 +321,28 @@ describe("pastas", () => {
     expect(nomeDePastaValido("  ")).toBe(false);
     expect(nomeDePastaValido("a/b")).toBe(false);
     expect(nomeDePastaValido("x".repeat(81))).toBe(false);
+  });
+});
+
+describe("fase do trabalho e prazo em linguagem simples", () => {
+  const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  it("agrupa as 11 etapas em quatro fases", () => {
+    expect(faseDoProjeto("PLANNING", "ACTIVE")).toBe("PROJETO");
+    expect(faseDoProjeto("AWAITING_APPROVAL", "ACTIVE")).toBe("PROJETO");
+    expect(faseDoProjeto("DATA_COLLECTION", "ACTIVE")).toBe("EXECUCAO");
+    expect(faseDoProjeto("WRITING", "ACTIVE")).toBe("EXECUCAO");
+    expect(faseDoProjeto("SUBMITTED", "ACTIVE")).toBe("PUBLICACAO");
+    expect(faseDoProjeto("PUBLISHED", "ACTIVE")).toBe("PUBLICACAO");
+    expect(faseDoProjeto("CLOSED", "ACTIVE")).toBe("ENCERRADO");
+    expect(faseDoProjeto("WRITING", "SUSPENDED")).toBe("ENCERRADO");
+  });
+  it("descreve o prazo e o tom", () => {
+    const hoje = dia("2026-11-27");
+    expect(prazoRelativo(dia("2026-11-27"), hoje)).toEqual({ texto: "vence hoje", tom: "perto" });
+    expect(prazoRelativo(dia("2026-11-28"), hoje)).toEqual({ texto: "vence em 1 dia", tom: "perto" });
+    expect(prazoRelativo(dia("2026-12-09"), hoje)).toEqual({ texto: "vence em 12 dias", tom: "perto" });
+    expect(prazoRelativo(dia("2026-11-24"), hoje)).toEqual({ texto: "venceu há 3 dias", tom: "vencido" });
+    expect(prazoRelativo(dia("2027-03-25"), hoje)).toEqual({ texto: "em 4 meses", tom: "normal" });
+    expect(prazoRelativo(dia("2028-11-27"), hoje).texto).toBe("em 2 anos");
   });
 });

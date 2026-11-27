@@ -25,9 +25,11 @@ import {
   podeEditarProjeto,
   podeConduzirEtapas,
   podeGerenciarEquipe,
+  prazoRelativo,
   projetoAtrasado,
   type TipoEstudo,
 } from "@/lib/cientifico/regras";
+import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { formatarData, hojeDia } from "@/lib/datas";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { excluirProjeto } from "@/server/cientifico-acoes";
@@ -42,10 +44,11 @@ const COR_CEP = {
 } as const;
 
 function Secao({ titulo, children, acao }: { titulo: string; children: React.ReactNode; acao?: React.ReactNode }) {
+  const id = `secao-${titulo.normalize("NFD").replace(/[^\w]+/g, "-").toLowerCase()}`;
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6 shadow-card">
+    <section aria-labelledby={id} className="rounded-2xl border border-line bg-surface p-6 shadow-card">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold tracking-tight text-navy">{titulo}</h2>
+        <h2 id={id} className="text-base font-semibold tracking-tight text-navy">{titulo}</h2>
         {acao}
       </div>
       <div className="text-sm leading-relaxed text-ink-secondary">{children}</div>
@@ -110,9 +113,27 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
 
   const tipoRotulo = projeto.studyType === "OTHER" && projeto.studyTypeOther ? projeto.studyTypeOther : ROTULO_TIPO_ESTUDO[projeto.studyType as TipoEstudo];
 
+  const etapaNumero = ETAPAS.indexOf(projeto.currentStage) + 1;
+  const feitas = passos.filter((x) => x.estado === "DONE" || x.estado === "SKIPPED").length;
+  const puladas = passos.filter((x) => x.estado === "SKIPPED").length;
+  const prazo = projeto.situation === "ACTIVE" && projeto.dueDate ? prazoRelativo(projeto.dueDate, hoje) : null;
+  const iniciais = (nome: string) =>
+    nome
+      .split(/\s+/)
+      .filter((x) => !/^\d+$/.test(x) && !/^R\d$/.test(x))
+      .slice(0, 2)
+      .map((x) => x[0])
+      .join("")
+      .toUpperCase();
+  const equipe = [
+    ...(lead ? [{ m: lead, papel: "Responsável" }] : []),
+    ...(advisor ? [{ m: advisor, papel: "Orientador" }] : []),
+    ...colaboradores.map((c) => ({ m: c, papel: "Colaborador" })),
+  ];
+
   return (
     <>
-      <p className="mb-4 text-sm">
+      <p className="mb-3 text-sm">
         <Link href="/cientifico/trabalhos" className="font-medium text-petrol-text hover:underline">
           Trabalhos
         </Link>
@@ -137,15 +158,34 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
             </span>
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-md bg-bg px-2 py-0.5 font-semibold text-ink-secondary ring-1 ring-inset ring-line">{tipoRotulo}</span>
+          <span className="rounded-md bg-bg px-2 py-0.5 font-semibold text-ink-secondary ring-1 ring-inset ring-line">{projeto.program}</span>
+          {papel && <span className="rounded-md bg-active px-2 py-0.5 font-semibold text-petrol-text">Você participa</span>}
+        </div>
 
-        <dl className="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Responsável</dt><dd className="font-medium text-navy">{lead?.user.name ?? "—"}{lead?.user.residentProfile ? ` (${lead.user.residentProfile.year})` : ""}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Orientador</dt><dd className="font-medium text-navy">{advisor?.user.name ?? "—"}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Colaboradores</dt><dd className="font-medium text-navy">{colaboradores.length > 0 ? colaboradores.map((c) => c.user.name).join(", ") : "—"}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Programa</dt><dd className="font-medium text-navy">{projeto.program}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Início</dt><dd className="font-medium text-navy">{diaBr(projeto.startDate)}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Prazo previsto</dt><dd className="font-medium text-navy">{diaBr(projeto.dueDate) ?? "não definido"}</dd></div>
-        </dl>
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
+          <div
+            role="progressbar"
+            aria-label="Etapas resolvidas"
+            aria-valuemin={0}
+            aria-valuemax={ETAPAS.length}
+            aria-valuenow={feitas}
+            className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-active"
+          >
+            <div className="h-full rounded-full bg-petrol" style={{ width: `${(feitas / ETAPAS.length) * 100}%` }} />
+          </div>
+          <p className="text-[13px] text-ink-secondary">
+            {projeto.situation === "ACTIVE" && projeto.currentStage !== "CLOSED" ? `Etapa ${etapaNumero} de ${ETAPAS.length}` : "Concluído"}
+            {puladas > 0 && ` · ${puladas} não se aplica${puladas > 1 ? "m" : ""}`}
+            {prazo && (
+              <>
+                {" · prazo "}
+                {diaBr(projeto.dueDate)} (<span className={prazo.tom === "vencido" ? "font-semibold text-danger" : prazo.tom === "perto" ? "font-semibold text-warning" : ""}>{prazo.texto}</span>)
+              </>
+            )}
+          </p>
+        </div>
 
         {podeEditar && (
           <Recolhivel rotulo="Editar dados do trabalho">
@@ -164,29 +204,17 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
             />
           </Recolhivel>
         )}
-        {podeEquipe && (
-          <Recolhivel rotulo="Editar equipe (responsável, orientador e colaboradores)">
-            <FormularioEquipe
-              projetoId={projeto.id}
-              pessoas={pessoas}
-              inicial={{
-                responsavelId: lead?.userId ?? "",
-                orientadorId: advisor?.userId ?? "",
-                colaboradorIds: colaboradores.map((c) => c.userId),
-              }}
-            />
-          </Recolhivel>
-        )}
       </header>
 
-      <div className="mt-6">
-        <Secao titulo="Linha do tempo" acao={<span className="text-xs text-ink-muted">{podeEditar ? "Escolha uma etapa para atualizar." : "Só quem participa do trabalho atualiza as etapas."}</span>}>
-          <LinhaDoTempo projetoId={projeto.id} passos={passos} podeConduzir={podePrazos} />
-        </Secao>
-      </div>
-
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          <Secao
+            titulo="Linha do tempo"
+            acao={<span className="text-xs text-ink-muted">{podePrazos ? "Escolha uma etapa para atualizar." : "Escolha uma etapa para ver as datas."}</span>}
+          >
+            <LinhaDoTempo projetoId={projeto.id} passos={passos} podeConduzir={podePrazos} />
+          </Secao>
+
           <Secao titulo="Arquivos do trabalho">
             <ListaDocumentos docs={documentos} vazio="Nenhum arquivo enviado ainda." />
             {podeEditar && (
@@ -201,13 +229,61 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
           </Secao>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <Secao titulo="Comitê de ética (CEP)">
-            <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-              <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Protocolo (CAAE)</dt><dd className="break-all font-medium text-navy">{cep?.protocolNumber ?? "—"}</dd></div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Resultado</dt>
-                <dd>
+        <aside className="flex min-w-0 flex-col gap-6">
+          <Secao titulo="Equipe">
+            {equipe.length === 0 ? (
+              <p className="text-ink-muted">Ninguém na equipe ainda.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {equipe.map(({ m, papel: p }) => {
+                  const ano = m.user.residentProfile?.year;
+                  return (
+                    <li key={m.userId} className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
+                          p === "Orientador" ? "bg-petrol text-white" : p === "Responsável" ? "bg-navy text-white" : "bg-active text-petrol-text"
+                        }`}
+                      >
+                        {iniciais(m.user.name)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-navy">
+                          <span className="truncate">{m.user.name}</span>
+                          {ano && <EtiquetaAno ano={ano} />}
+                        </span>
+                        <span className="block text-xs text-ink-muted">{p}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {podeEquipe && (
+              <Recolhivel rotulo="Editar equipe (responsável, orientador e colaboradores)">
+                <FormularioEquipe
+                  projetoId={projeto.id}
+                  pessoas={pessoas}
+                  inicial={{
+                    responsavelId: lead?.userId ?? "",
+                    orientadorId: advisor?.userId ?? "",
+                    colaboradorIds: colaboradores.map((c) => c.userId),
+                  }}
+                />
+              </Recolhivel>
+            )}
+          </Secao>
+
+          <Secao titulo="Datas e comitê de ética (CEP)">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Início</dt><dd className="font-medium text-navy">{diaBr(projeto.startDate) ?? "—"}</dd></div>
+              <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Prazo previsto</dt><dd className="font-medium text-navy">{diaBr(projeto.dueDate) ?? "não definido"}</dd></div>
+              <div className="col-span-2"><dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Protocolo (CAAE)</dt><dd className="break-all font-medium tabular-nums text-navy">{cep?.protocolNumber ?? "—"}</dd></div>
+              <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Submissão</dt><dd className="font-medium text-navy">{diaBr(cep?.submittedAt ?? null) ?? "—"}</dd></div>
+              <div><dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Parecer</dt><dd className="font-medium text-navy">{diaBr(cep?.opinionAt ?? null) ?? "—"}</dd></div>
+              <div className="col-span-2">
+                <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Resultado</dt>
+                <dd className="mt-0.5">
                   {cep?.result ? (
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${COR_CEP[cep.result]}`}>{ROTULO_RESULTADO_CEP[cep.result]}</span>
                   ) : (
@@ -215,8 +291,6 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
                   )}
                 </dd>
               </div>
-              <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Submissão</dt><dd className="font-medium text-navy">{diaBr(cep?.submittedAt ?? null) ?? "—"}</dd></div>
-              <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Parecer</dt><dd className="font-medium text-navy">{diaBr(cep?.opinionAt ?? null) ?? "—"}</dd></div>
             </dl>
             {podeEditar && (
               <Recolhivel rotulo="Atualizar dados do CEP">
@@ -242,14 +316,9 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
             {projeto.updates.length === 0 ? (
               <p className="text-ink-muted">Sem atualizações ainda.</p>
             ) : (
-              <ol className="flex flex-col">
-                {projeto.updates.map((u, i) => (
-                  <li key={u.id} className="relative pb-4 pl-6 last:pb-0">
-                    <span
-                      className={`absolute left-0.5 top-1.5 h-2.5 w-2.5 rounded-full ${u.kind === "COMMENT" ? "bg-gold" : "bg-turquoise"}`}
-                      aria-hidden="true"
-                    />
-                    {i < projeto.updates.length - 1 && <span className="absolute bottom-0 left-[7px] top-4 w-px bg-line" aria-hidden="true" />}
+              <ol className="flex flex-col gap-3">
+                {projeto.updates.map((u) => (
+                  <li key={u.id} className={`border-l-2 pl-3 ${u.kind === "COMMENT" ? "border-gold" : "border-line"}`}>
                     {u.kind === "COMMENT" ? (
                       <>
                         <p className="text-navy">
@@ -263,7 +332,10 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
                         {u.message}
                       </p>
                     )}
-                    <p className="text-xs text-ink-muted">{formatarData(u.createdAt)} às {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(u.createdAt)}</p>
+                    <p className="text-xs text-ink-muted">
+                      {formatarData(u.createdAt)} às{" "}
+                      {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(u.createdAt)}
+                    </p>
                   </li>
                 ))}
               </ol>
@@ -284,7 +356,7 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
               />
             </section>
           )}
-        </div>
+        </aside>
       </div>
     </>
   );

@@ -76,9 +76,10 @@ function DataDaEtapa({
 }
 
 /**
- * Linha do tempo gráfica com as 11 etapas. Cada etapa é um botão: ao escolher uma, o painel abaixo mostra
- * os detalhes. Só a coordenação e o orientador conduzem as etapas (concluir, em andamento, não se aplica,
- * reabrir) e definem a data prevista; os demais participantes acompanham.
+ * Linha do tempo vertical com as 11 etapas. Cada etapa é um botão; a escolhida (no início, a etapa atual)
+ * abre logo abaixo com a data prevista, a data de conclusão e as ações. Só a coordenação e o orientador
+ * conduzem as etapas (concluir, em andamento, não se aplica, reabrir) e definem a data prevista; os demais
+ * participantes acompanham.
  */
 export function LinhaDoTempo({
   projetoId,
@@ -104,109 +105,120 @@ export function LinhaDoTempo({
   }
 
   return (
-    <div>
-      <ol className="linha-tempo" aria-label="Etapas do trabalho">
-        {passos.map((p, i) => (
+    <ol aria-label="Etapas do trabalho" className="flex flex-col">
+      {passos.map((p, i) => {
+        const aberta = selecionada === p.etapa;
+        const ultima = i === passos.length - 1;
+        const feita = p.estado === "DONE";
+        const atual = p.estado === "IN_PROGRESS";
+        const pulada = p.estado === "SKIPPED";
+        return (
           <li
             key={p.etapa}
-            data-estado={p.estado}
-            data-atrasada={p.atrasada}
-            aria-current={p.estado === "IN_PROGRESS" ? "step" : undefined}
+            aria-current={atual ? "step" : undefined}
+            className={`relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 rounded-xl ${aberta ? "-mx-3 bg-active/60 px-3 pt-2" : ""}`}
           >
-            <button
-              type="button"
-              onClick={() => {
-                setSelecionada(p.etapa);
-                setMensagem(null);
-              }}
-              aria-pressed={selecionada === p.etapa}
-              aria-label={`${ROTULO_ETAPA[p.etapa]}: ${p.atrasada ? "atrasada" : ROTULO_ESTADO[p.estado].toLowerCase()}`}
-              className={`etapa-botao rounded-lg ${selecionada === p.etapa ? "etapa-selecionada" : ""}`}
+            {!ultima && (
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-0 top-8 w-0 border-l-2 ${aberta ? "left-[25px]" : "left-[13px]"} ${
+                  feita ? "border-navy" : pulada ? "border-dashed border-ink-muted/50" : "border-line"
+                }`}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={`relative z-[1] mt-0.5 grid h-7 w-7 place-items-center rounded-full border-2 text-[11px] font-bold ${
+                p.atrasada
+                  ? "border-danger bg-surface text-danger"
+                  : feita
+                    ? "border-navy bg-navy text-white"
+                    : atual
+                      ? "border-petrol bg-surface text-petrol-text shadow-[0_0_0_4px_rgb(72_166_166/0.2)]"
+                      : pulada
+                        ? "border-dashed border-ink-muted/70 bg-surface text-ink-muted"
+                        : "border-line bg-surface text-ink-muted"
+              }`}
             >
-              <span className="etapa-no" aria-hidden="true">
-                {p.atrasada ? (
-                  <AlertTriangle size={16} strokeWidth={2.2} />
-                ) : p.estado === "DONE" ? (
-                  <Check size={16} strokeWidth={2.4} />
-                ) : p.estado === "SKIPPED" ? (
-                  <Minus size={16} strokeWidth={2.4} />
-                ) : (
-                  i + 1
-                )}
-              </span>
-              <span className="etapa-nome">{ROTULO_ETAPA[p.etapa]}</span>
-              <span className="etapa-situacao">{situacaoCurta(p)}</span>
-            </button>
+              {p.atrasada ? <AlertTriangle size={14} strokeWidth={2.2} /> : feita ? <Check size={14} strokeWidth={2.6} /> : pulada ? <Minus size={14} strokeWidth={2.6} /> : i + 1}
+            </span>
+            <div className="min-w-0 pb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelecionada(p.etapa);
+                  setMensagem(null);
+                }}
+                aria-expanded={aberta}
+                aria-label={`${ROTULO_ETAPA[p.etapa]}: ${p.atrasada ? "atrasada" : ROTULO_ESTADO[p.estado].toLowerCase()}`}
+                className="flex w-full items-baseline justify-between gap-3 rounded-md pt-1 text-left"
+              >
+                <span
+                  className={`text-[13.5px] font-semibold ${pulada ? "text-ink-muted line-through" : p.atrasada ? "text-danger" : "text-navy"} ${
+                    aberta ? "" : "hover:underline"
+                  }`}
+                >
+                  {ROTULO_ETAPA[p.etapa]}
+                </span>
+                <span className={`shrink-0 text-xs ${p.atrasada ? "font-semibold text-danger" : "text-ink-muted"}`}>{situacaoCurta(p)}</span>
+              </button>
+
+              {aberta && (
+                <div className="mt-2.5" aria-live="polite">
+                  <dl className="grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2">
+                    <div className="flex gap-2">
+                      <dt className="text-ink-muted">Data prevista:</dt>
+                      <dd className="text-navy">{p.prevista ?? "não definida"}</dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="text-ink-muted">Concluída em:</dt>
+                      <dd className="text-navy">{p.concluida ?? "—"}</dd>
+                    </div>
+                  </dl>
+                  {podeConduzir ? (
+                    <div className="mt-3 flex flex-col gap-3">
+                      <div className="flex flex-wrap gap-2">
+                        {p.estado !== "DONE" && (
+                          <button type="button" disabled={pendente} onClick={() => mudar("DONE")} className={`${BOTAO} border-navy bg-navy text-white hover:bg-navy/90`}>
+                            Concluir etapa
+                          </button>
+                        )}
+                        {p.estado !== "IN_PROGRESS" && (
+                          <button type="button" disabled={pendente} onClick={() => mudar("IN_PROGRESS")} className={`${BOTAO} border-navy bg-surface text-navy hover:bg-bg`}>
+                            {p.estado === "DONE" ? "Reabrir" : "Marcar em andamento"}
+                          </button>
+                        )}
+                        {p.estado !== "SKIPPED" && (
+                          <button type="button" disabled={pendente} onClick={() => mudar("SKIPPED")} className={`${BOTAO} border-line bg-surface text-ink-secondary hover:bg-bg`}>
+                            Não se aplica
+                          </button>
+                        )}
+                        {p.estado === "SKIPPED" && (
+                          <button type="button" disabled={pendente} onClick={() => mudar("PENDING")} className={`${BOTAO} border-line bg-surface text-ink-secondary hover:bg-bg`}>
+                            Voltar a pendente
+                          </button>
+                        )}
+                      </div>
+                      <DataDaEtapa key={`${p.etapa}-${p.previstaIso ?? ""}`} inicial={p.previstaIso ?? ""} pendente={pendente} aoSalvar={salvarData} />
+                      <p className="text-xs text-ink-muted">
+                        Etapa com data vencida e não concluída aparece como atrasada no Início de todos os participantes e da coordenação.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-ink-muted">
+                      A coordenação e o orientador concluem as etapas e definem os prazos. Combine com eles o avanço do trabalho.
+                    </p>
+                  )}
+                  <p role="status" className="mt-2 min-h-5 text-sm">
+                    {mensagem?.erro && <span className="text-danger">{mensagem.erro}</span>}
+                    {mensagem?.ok && <span className="text-success">{mensagem.ok}</span>}
+                  </p>
+                </div>
+              )}
+            </div>
           </li>
-        ))}
-      </ol>
-
-      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-4 text-xs text-ink-muted" aria-label="Legenda">
-        <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full border-2 border-navy bg-navy" />Concluída</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full border-2 border-petrol shadow-[0_0_0_2px_rgb(72_166_166/0.3)]" />Em andamento</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full border-2 border-danger" />Atrasada</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full border-2 border-dashed border-ink-muted" />Não se aplica</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full border-2 border-line" />Pendente</span>
-      </div>
-
-      <div className="mt-4 rounded-xl border border-line bg-bg/60 p-4" aria-live="polite">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold text-navy">{ROTULO_ETAPA[passo.etapa]}</h3>
-          <span className={`text-xs font-semibold ${passo.atrasada ? "text-danger" : "text-ink-secondary"}`}>
-            {passo.atrasada ? "Atrasada" : ROTULO_ESTADO[passo.estado]}
-          </span>
-        </div>
-        <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-          <div className="flex gap-2"><dt className="text-ink-muted">Data prevista:</dt><dd className="text-navy">{passo.prevista ?? "não definida"}</dd></div>
-          <div className="flex gap-2"><dt className="text-ink-muted">Concluída em:</dt><dd className="text-navy">{passo.concluida ?? "—"}</dd></div>
-        </dl>
-
-        {podeConduzir ? (
-          <div className="mt-3 flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              {passo.estado !== "DONE" && (
-                <button type="button" disabled={pendente} onClick={() => mudar("DONE")} className={`${BOTAO} border-navy bg-navy text-white hover:bg-navy/90`}>
-                  Concluir etapa
-                </button>
-              )}
-              {passo.estado !== "IN_PROGRESS" && (
-                <button type="button" disabled={pendente} onClick={() => mudar("IN_PROGRESS")} className={`${BOTAO} border-navy text-navy hover:bg-surface`}>
-                  {passo.estado === "DONE" ? "Reabrir" : "Marcar em andamento"}
-                </button>
-              )}
-              {passo.estado !== "SKIPPED" && (
-                <button type="button" disabled={pendente} onClick={() => mudar("SKIPPED")} className={`${BOTAO} border-line text-ink-secondary hover:bg-surface`}>
-                  Não se aplica
-                </button>
-              )}
-              {passo.estado === "SKIPPED" && (
-                <button type="button" disabled={pendente} onClick={() => mudar("PENDING")} className={`${BOTAO} border-line text-ink-secondary hover:bg-surface`}>
-                  Voltar a pendente
-                </button>
-              )}
-            </div>
-            <div className="flex flex-col gap-1">
-                <DataDaEtapa
-                  key={`${passo.etapa}-${passo.previstaIso ?? ""}`}
-                  inicial={passo.previstaIso ?? ""}
-                  pendente={pendente}
-                  aoSalvar={salvarData}
-                />
-                <p className="text-xs text-ink-muted">
-                  Etapa com data vencida e não concluída aparece como atrasada no Início de todos os participantes e da coordenação.
-                </p>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-3 text-xs text-ink-muted">
-            A coordenação e o orientador concluem as etapas e definem os prazos. Combine com eles o avanço do trabalho.
-          </p>
-        )}
-        <p role="status" className="mt-2 min-h-5 text-sm">
-          {mensagem?.erro && <span className="text-danger">{mensagem.erro}</span>}
-          {mensagem?.ok && <span className="text-success">{mensagem.ok}</span>}
-        </p>
-      </div>
-    </div>
+        );
+      })}
+    </ol>
   );
 }

@@ -390,3 +390,48 @@ export function nomeDePastaValido(nome: string): boolean {
   const n = nome.trim();
   return n.length >= 1 && n.length <= 80 && !/[\\/\u0000-\u001f]/.test(n);
 }
+
+// ---------------------------------------------------------------------------
+// Apresentação da lista: fase do trabalho e prazo em linguagem simples
+// ---------------------------------------------------------------------------
+
+export type Fase = "PROJETO" | "EXECUCAO" | "PUBLICACAO" | "ENCERRADO";
+export const ROTULO_FASE: Record<Fase, string> = {
+  PROJETO: "Projeto",
+  EXECUCAO: "Execução",
+  PUBLICACAO: "Publicação",
+  ENCERRADO: "Encerrados",
+};
+export const DESCRICAO_FASE: Record<Fase, string> = {
+  PROJETO: "Do planejamento à aprovação do CEP",
+  EXECUCAO: "Coleta, análise e redação",
+  PUBLICACAO: "Submetido, em revisão ou publicado",
+  ENCERRADO: "Encerrados, suspensos ou cancelados",
+};
+
+/** Em que fase o trabalho está, para o modo Quadro. Suspenso ou cancelado conta como encerrado. */
+export function faseDoProjeto(etapa: Etapa, situacao: SituacaoProjeto): Fase {
+  if (situacao !== "ACTIVE" || etapa === "CLOSED") return "ENCERRADO";
+  const i = ETAPAS.indexOf(etapa);
+  if (i <= ETAPAS.indexOf("AWAITING_APPROVAL")) return "PROJETO";
+  if (i <= ETAPAS.indexOf("WRITING")) return "EXECUCAO";
+  return "PUBLICACAO";
+}
+
+/** Dias de calendário entre duas datas (meia-noite UTC). Negativo se `data` já passou. */
+function diasAte(data: Date, hoje: Date): number {
+  return Math.round((data.getTime() - hoje.getTime()) / 86_400_000);
+}
+
+/**
+ * Prazo em linguagem simples: "vence hoje", "vence em 12 dias" (30 dias ou menos: tom "perto"),
+ * "em 4 meses", "venceu há 3 dias" (tom "vencido").
+ */
+export function prazoRelativo(data: Date, hoje: Date): { texto: string; tom: "normal" | "perto" | "vencido" } {
+  const d = diasAte(data, hoje);
+  if (d < 0) return { texto: `venceu há ${-d} dia${d === -1 ? "" : "s"}`, tom: "vencido" };
+  if (d === 0) return { texto: "vence hoje", tom: "perto" };
+  if (d <= 30) return { texto: `vence em ${d} dia${d === 1 ? "" : "s"}`, tom: "perto" };
+  const meses = Math.round(d / 30.4);
+  return { texto: meses >= 12 ? `em ${Math.round(d / 365)} ano${d >= 548 ? "s" : ""}` : `em ${meses} meses`, tom: "normal" };
+}
