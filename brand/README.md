@@ -3,7 +3,7 @@
 Fonte de verdade para telas, ícones e documentos. O desenho completo (pranchas do logotipo, variações e aplicações) foi feito em um canvas no Claude; este pacote traz o que o código precisa.
 
 ## Marca
-- **Nome:** ATLAS. **Subtítulo:** Plataforma Integrada de Ensino Médico.
+- **Nome:** ATLAS. **Subtítulo:** Plataforma de Ensino Médico.
 - **Símbolo:** bússola em rosa dos ventos (ponta Norte dourada, estrela em azul-petróleo e turquesa, anel azul-marinho). É uma imagem PNG com fundo transparente.
 - **Logotipo:** símbolo + "ATLAS" em Inter Bold, caixa alta, espaçamento de letras aberto (cerca de 0,16em), filete dourado e subtítulo em Inter SemiBold, caixa alta, cor petróleo. Montar em HTML/CSS (texto real), não como imagem.
 

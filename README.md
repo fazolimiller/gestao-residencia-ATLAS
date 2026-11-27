@@ -1,4 +1,4 @@
-# Atlas — Plataforma Integrada de Ensino Médico
+# Atlas — Plataforma de Ensino Médico
 
 Sistema web interno da residência médica de anestesiologia: escalas (com folgas e escalas diárias), avisos e, nas próximas fases, pesquisa e avaliações. Veja `docs/PLANO.md` e `CLAUDE.md`.
 

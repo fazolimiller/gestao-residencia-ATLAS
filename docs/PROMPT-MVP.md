@@ -8,7 +8,7 @@ Como usar: abra o Claude Code na raiz desta pasta (onde está o `CLAUDE.md`), at
 
 ## Prompt
 
-Você vai construir o MVP do **Atlas — Plataforma Integrada de Ensino Médico**, um sistema web interno para uma residência de anestesiologia. Antes de escrever qualquer código, leia `CLAUDE.md`, `docs/PLANO.md` e `brand/README.md`, e siga o que está lá (stack, regras de ouro, identidade visual, definição de pronto).
+Você vai construir o MVP do **Atlas — Plataforma de Ensino Médico**, um sistema web interno para uma residência de anestesiologia. Antes de escrever qualquer código, leia `CLAUDE.md`, `docs/PLANO.md` e `brand/README.md`, e siga o que está lá (stack, regras de ouro, identidade visual, definição de pronto).
 
 **Comece em modo de planejamento:** me devolva um plano de implementação curto (estrutura de pastas, esquema do banco, rotas, ordem dos passos) e as perguntas que ainda bloqueiam o trabalho. Não crie código até eu aprovar.
 

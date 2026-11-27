@@ -39,7 +39,7 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
   const titulo = `Relatório da COREME — Científico ${r.ano}`;
   pdf.setTitle(limpar(titulo));
   pdf.setAuthor("Atlas");
-  pdf.setCreator("Atlas — Plataforma Integrada de Ensino Médico");
+  pdf.setCreator("Atlas — Plataforma de Ensino Médico");
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const negrito = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -60,7 +60,7 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
       const x = MARGEM + (logo ? 44 : 0);
       pagina.drawText("ATLAS", { x, y: y - 14, size: 15, font: negrito, color: NAVY });
       pagina.drawLine({ start: { x, y: y - 19 }, end: { x: x + 120, y: y - 19 }, thickness: 0.8, color: OURO });
-      pagina.drawText("Plataforma Integrada de Ensino Médico", { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
+      pagina.drawText("Plataforma de Ensino Médico", { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
       const g = limpar(`Gerado em ${geradoEm}`);
       pagina.drawText(g, { x: largura - MARGEM - regular.widthOfTextAtSize(g, 7.5), y: y - 14, size: 7.5, font: regular, color: MUDO });
       y -= 52;

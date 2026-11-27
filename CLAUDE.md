@@ -1,4 +1,4 @@
-# Atlas — Plataforma Integrada de Ensino Médico
+# Atlas — Plataforma de Ensino Médico
 
 Sistema web interno para gerenciar uma residência médica de anestesiologia (a princípio): escalas (estágios internos e externos, plantões, feriados, pedidos de folga), trabalhos científicos, avisos internos e avaliações/pesquisas. Cada pessoa tem o seu login. O dono do projeto é anestesiologista e coordenador da residência; o público é a coordenação, os preceptores (staff) e os residentes.
 
