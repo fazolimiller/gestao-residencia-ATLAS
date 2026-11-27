@@ -8,6 +8,7 @@ import { ListaAlertas } from "@/components/escala/lista-alertas";
 import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
 import { diaIso, paraDate, periodoParaRegra } from "@/lib/escala/servico";
 import { estagiosSobrepostos } from "@/lib/escala/regras";
+import { hojeBrasil } from "@/lib/datas";
 import { QuadroRodizio } from "./quadro-rodizio";
 
 export const metadata: Metadata = { title: "Quadro de rodízio" };
@@ -49,42 +50,57 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
     <>
       <CabecalhoPagina
         titulo="Quadro de rodízio"
-        descricao={
-          coordenacao
-            ? "Estágios de 30 dias e férias. Clique em um período para editar ou excluir, e em + para adicionar."
-            : "Estágios de 30 dias e férias de cada residente ao longo do ano."
+        descricao="Estágios e férias de cada residente ao longo do ano."
+        acoes={
+          <nav aria-label="Escolher o ano" className="inline-flex rounded-xl bg-line/70 p-1 text-sm">
+            {[ano - 1, ano, ano + 1].map((a) => (
+              <Link
+                key={a}
+                href={`/escalas/rodizio?ano=${a}`}
+                aria-current={a === ano ? "page" : undefined}
+                className={`rounded-lg px-3.5 py-1.5 font-medium ${
+                  a === ano ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"
+                }`}
+              >
+                {a}
+              </Link>
+            ))}
+          </nav>
         }
       />
 
-      <nav aria-label="Escolher o ano" className="mb-4 flex gap-2 text-sm">
-        {[ano - 1, ano, ano + 1].map((a) => (
-          <Link
-            key={a}
-            href={`/escalas/rodizio?ano=${a}`}
-            aria-current={a === ano ? "page" : undefined}
-            className={`rounded-lg px-3 py-1.5 ${a === ano ? "bg-active font-medium text-petrol-text" : "text-ink-secondary hover:bg-surface"}`}
-          >
-            {a}
-          </Link>
-        ))}
-      </nav>
-
-      {coordenacao && (
-        <div className="mb-4">
-          <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />
-        </div>
-      )}
-
-      <div className="mb-3 flex flex-wrap gap-3 text-xs text-ink-secondary" aria-label="Legenda">
-        <span className="rounded bg-active px-2 py-1 text-petrol-text">Estágio interno</span>
-        <span className="rounded bg-navy/10 px-2 py-1 text-navy">Estágio externo</span>
-        <span className="rounded bg-success/10 px-2 py-1 text-success">Férias</span>
-        {coordenacao && <span className="rounded px-2 py-1 ring-1 ring-warning">Contorno amarelo: períodos sobrepostos</span>}
+      <div className="mb-4 flex flex-col gap-3">
+        {coordenacao && <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />}
+        <ul aria-label="Legenda" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-secondary">
+          <li className="inline-flex items-center gap-2">
+            <span className="h-3 w-6 rounded bg-active shadow-[inset_3px_0_0_var(--atlas-petrol)]" aria-hidden="true" />
+            Estágio interno
+          </li>
+          <li className="inline-flex items-center gap-2">
+            <span className="h-3 w-6 rounded bg-navy" aria-hidden="true" />
+            Estágio externo
+          </li>
+          <li className="inline-flex items-center gap-2">
+            <span className="h-3 w-6 rounded bg-gold/20 shadow-[inset_3px_0_0_var(--atlas-gold)]" aria-hidden="true" />
+            Férias
+          </li>
+          {coordenacao && (
+            <li className="inline-flex items-center gap-2">
+              <span className="h-3 w-6 rounded ring-2 ring-inset ring-danger" aria-hidden="true" />
+              Períodos sobrepostos
+            </li>
+          )}
+          <li className="inline-flex items-center gap-2">
+            <span className="h-3 w-0.5 bg-danger" aria-hidden="true" />
+            Hoje
+          </li>
+        </ul>
       </div>
 
       <QuadroRodizio
         ano={ano}
         editavel={coordenacao}
+        hoje={hojeBrasil()}
         residentes={residentes}
         servicos={servicos.map((s) => ({ id: s.id, nome: s.name, tipo: s.kind }))}
         conflitos={conflitos}

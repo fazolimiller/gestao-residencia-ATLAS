@@ -7,6 +7,7 @@ import { excluirPeriodo, salvarPeriodo } from "@/server/escala-acoes";
 import { dataCurta } from "@/lib/escala/descricao";
 import { fimPadrao, proximaDataLivre } from "@/lib/escala/regras";
 import { CampoData } from "@/components/ui/campo-data";
+import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 
 export type ResidenteQuadro = { id: string; nome: string; ano: "R1" | "R2" | "R3" };
 export type ServicoQuadro = { id: string; nome: string; tipo: "INTERNAL" | "EXTERNAL" };
@@ -30,9 +31,26 @@ function limitesMes(ano: number, mes: number) {
   return { ini: `${ano}-${mm}-01`, fim: `${ano}-${mm}-${String(ultimo).padStart(2, "0")}` };
 }
 
-function estiloChip(p: PeriodoQuadro) {
-  if (p.tipo === "VACATION") return "bg-success/10 text-success";
-  return p.servicoTipo === "EXTERNAL" ? "bg-navy/10 text-navy" : "bg-active text-petrol-text";
+const DIA_MS = 86_400_000;
+
+function estiloBarra(p: PeriodoQuadro) {
+  if (p.tipo === "VACATION") return "bg-gold/20 text-navy shadow-[inset_3px_0_0_var(--atlas-gold)]";
+  return p.servicoTipo === "EXTERNAL"
+    ? "bg-navy text-white"
+    : "bg-active text-petrol-text shadow-[inset_3px_0_0_var(--atlas-petrol)]";
+}
+
+/** Põe períodos que se sobrepõem em faixas diferentes da mesma linha, para nenhum esconder o outro. */
+function distribuirEmFaixas(lista: PeriodoQuadro[]) {
+  const fimDaFaixa: string[] = [];
+  return [...lista]
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))
+    .map((periodo) => {
+      let faixa = fimDaFaixa.findIndex((fim) => fim < periodo.inicio);
+      if (faixa === -1) faixa = fimDaFaixa.length;
+      fimDaFaixa[faixa] = periodo.fim;
+      return { periodo, faixa };
+    });
 }
 
 type Edicao = {
@@ -52,6 +70,7 @@ export function QuadroRodizio({
   servicos,
   conflitos,
   editavel,
+  hoje,
 }: {
   ano: number;
   residentes: ResidenteQuadro[];
@@ -59,6 +78,8 @@ export function QuadroRodizio({
   servicos: ServicoQuadro[];
   conflitos: string[];
   editavel: boolean;
+  /** Hoje (aaaa-mm-dd) no fuso da residência, para a linha vertical do dia. */
+  hoje: string;
 }) {
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const [erro, setErro] = useState<string | undefined>();
@@ -152,6 +173,21 @@ export function QuadroRodizio({
     residentes: residentes.filter((r) => r.ano === a),
   }));
 
+  // Escala horizontal: cada dia do ano é uma fração da largura da trilha.
+  const inicioAno = Date.UTC(ano, 0, 1);
+  const diasNoAno = (Date.UTC(ano + 1, 0, 1) - inicioAno) / DIA_MS;
+  const posicao = (iso: string) => {
+    const d = (Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - inicioAno) / DIA_MS;
+    return Math.min(Math.max(d, 0), diasNoAno);
+  };
+  const pct = (dias: number) => `${(dias / diasNoAno) * 100}%`;
+  const hojeNoAno = hoje.startsWith(`${ano}-`) ? posicao(hoje) : null;
+  const mesAtual = hojeNoAno !== null ? Number(hoje.slice(5, 7)) - 1 : -1;
+  const gradeMeses = {
+    backgroundImage: "linear-gradient(to right, var(--atlas-border) 1px, transparent 1px)",
+    backgroundSize: `${100 / 12}% 100%`,
+  };
+
   // Resumo: quantos residentes em cada serviço por mês.
   const resumo = servicos.map((s) => ({
     servico: s,
@@ -166,140 +202,216 @@ export function QuadroRodizio({
     const { ini, fim } = limitesMes(ano, mes);
     return new Set(periodos.filter((p) => p.tipo === "VACATION" && p.inicio <= fim && p.fim >= ini).map((p) => p.residenteId)).size;
   });
+  const maiorResumo = Math.max(1, ...resumo.flatMap((r) => r.porMes));
 
   return (
     <>
-      <div aria-live="polite" className="mb-3 min-h-5">
-        {mensagem?.ok && <p className="text-sm text-success">{mensagem.ok}</p>}
+      <div aria-live="polite">
+        {mensagem?.ok && <p className="mb-3 text-sm text-success">{mensagem.ok}</p>}
         {mensagem?.aviso && (
-          <p role="alert" className="mt-1 text-sm font-medium text-warning">
+          <p role="alert" className="mb-3 text-sm font-medium text-warning">
             {mensagem.aviso}
           </p>
         )}
       </div>
 
       <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
-        <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
+        <table className="w-full min-w-[1100px] table-fixed border-collapse text-left text-xs">
           <caption className="sr-only">Quadro de rodízio de {ano}</caption>
-          <thead className="border-b border-line text-ink-secondary">
-            <tr>
-              <th scope="col" className="sticky left-0 z-10 w-48 bg-surface px-3 py-2.5 font-medium">Residente</th>
-              {MESES.map((m) => (
-                <th key={m} scope="col" className="px-2 py-2.5 text-center font-medium capitalize">{m}</th>
-              ))}
+          <colgroup>
+            <col className="w-48" />
+            <col />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-line">
+              <th scope="col" className="sticky left-0 z-20 bg-surface px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Residente
+              </th>
+              <th scope="col" className="p-0">
+                <div className="grid grid-cols-12">
+                  {MESES.map((m, i) => (
+                    <span
+                      key={m}
+                      className={`border-l border-line px-2 py-2.5 text-[11px] font-semibold uppercase tracking-wider ${
+                        i === mesAtual ? "text-petrol-text" : "text-ink-muted"
+                      }`}
+                    >
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              </th>
             </tr>
           </thead>
           {grupos.map((g) => (
             <tbody key={g.ano}>
-              <tr className="bg-bg">
-                <th colSpan={13} scope="colgroup" className="sticky left-0 px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-secondary">
-                  {g.ano} · {g.residentes.length} residente{g.residentes.length === 1 ? "" : "s"}
+              <tr className="border-b border-line bg-bg">
+                <th colSpan={2} scope="colgroup" className="sticky left-0 px-4 py-1.5 text-left">
+                  <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                    <EtiquetaAno ano={g.ano} />
+                    {g.residentes.length} residente{g.residentes.length === 1 ? "" : "s"}
+                  </span>
                 </th>
               </tr>
-              {g.residentes.map((r) => (
-                <tr key={r.id} className="group/linha border-b border-line last:border-0">
-                  <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-medium text-navy">
-                    <span className="flex items-center justify-between gap-1">
-                      <span className="truncate">{r.nome}</span>
+              {g.residentes.map((r) => {
+                const faixas = distribuirEmFaixas(periodosDe(r.id));
+                const nFaixas = Math.max(1, ...faixas.map((f) => f.faixa + 1));
+                const alturaFaixa = nFaixas === 1 ? 30 : 20;
+                return (
+                  <tr key={r.id} className="border-b border-line last:border-0">
+                    <th scope="row" className="sticky left-0 z-10 border-r border-line bg-surface px-4 py-0 text-left text-[13px] font-medium text-navy">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate">{r.nome}</span>
+                        {editavel && (
+                          <button
+                            type="button"
+                            onClick={() => proximo(r.id)}
+                            aria-label={`Adicionar estágio ou férias para ${r.nome}`}
+                            title="Adicionar o próximo estágio (começa logo depois do último)"
+                            className="shrink-0 rounded-lg border border-line p-1 text-ink-muted hover:border-petrol hover:text-petrol-text"
+                          >
+                            <Plus size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </span>
+                    </th>
+                    <td className="relative p-0" style={{ ...gradeMeses, height: nFaixas * (alturaFaixa + 4) + 10 }}>
                       {editavel && (
-                        <button
-                          type="button"
-                          onClick={() => proximo(r.id)}
-                          aria-label={`Adicionar estágio ou férias para ${r.nome}`}
-                          title="Adicionar o próximo estágio (começa logo depois do último)"
-                          className="shrink-0 rounded-lg border border-line p-1 text-ink-muted hover:border-petrol hover:text-petrol-text"
-                        >
-                          <Plus size={14} aria-hidden="true" />
-                        </button>
-                      )}
-                    </span>
-                  </th>
-                  {MESES.map((_, mes) => {
-                    const { ini, fim } = limitesMes(ano, mes);
-                    const doMes = periodosDe(r.id).filter((p) => p.inicio <= fim && p.fim >= ini);
-                    return (
-                      <td key={mes} className="group/celula px-1 py-1.5 align-top">
-                        <div className="flex flex-col gap-1">
-                          {doMes.map((p) => {
-                            const rotulo = p.tipo === "VACATION" ? "Férias" : (p.servicoNome ?? "Estágio");
-                            const emConflito = conflitosSet.has(p.id);
-                            const classes = `flex w-full items-center gap-1 truncate rounded px-1.5 py-1 text-left ${estiloChip(p)} ${
-                              emConflito ? "ring-1 ring-warning" : ""
-                            }`;
-                            const titulo = `${rotulo}: ${dataCurta(p.inicio)} a ${dataCurta(p.fim)}${emConflito ? " (sobreposto)" : ""}`;
-                            return editavel ? (
-                              <button
-                                key={p.id}
-                                type="button"
-                                title={titulo}
-                                onClick={() => editar(p)}
-                                aria-label={`Editar ${titulo} de ${r.nome}`}
-                                className={`${classes} hover:brightness-95`}
-                              >
-                                {emConflito && <TriangleAlert size={11} className="shrink-0 text-warning" aria-hidden="true" />}
-                                <span className="truncate">{rotulo}</span>
-                              </button>
-                            ) : (
-                              <span key={p.id} title={titulo} className={classes}>
-                                {emConflito && <TriangleAlert size={11} className="shrink-0 text-warning" aria-hidden="true" />}
-                                <span className="truncate">{rotulo}</span>
-                              </span>
-                            );
-                          })}
-                          {editavel && (
+                        <div className="absolute inset-0 grid grid-cols-12">
+                          {MESES.map((m, mes) => (
                             <button
+                              key={m}
                               type="button"
-                              onClick={() => novo(r.id, ini)}
-                              aria-label={`Adicionar estágio ou férias para ${r.nome} em ${MESES[mes]} de ${ano}`}
-                              className="flex w-full items-center justify-center rounded border border-dashed border-transparent py-0.5 text-ink-muted opacity-0 hover:border-petrol hover:text-petrol-text focus-visible:opacity-100 group-hover/celula:opacity-100"
+                              onClick={() => novo(r.id, limitesMes(ano, mes).ini)}
+                              aria-label={`Adicionar estágio ou férias para ${r.nome} em ${m} de ${ano}`}
+                              className="group/mes flex items-end justify-center pb-0.5 focus-visible:outline-offset-[-2px]"
                             >
-                              <Plus size={12} aria-hidden="true" />
+                              <Plus
+                                size={11}
+                                aria-hidden="true"
+                                className="text-ink-muted opacity-0 group-hover/mes:opacity-100 group-focus-visible/mes:opacity-100"
+                              />
                             </button>
-                          )}
+                          ))}
                         </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                      )}
+                      {faixas.map(({ periodo: p, faixa }) => {
+                        const rotulo = p.tipo === "VACATION" ? "Férias" : (p.servicoNome ?? "Estágio");
+                        const emConflito = conflitosSet.has(p.id);
+                        const ini = posicao(p.inicio);
+                        const largura = posicao(p.fim) + 1 - ini;
+                        const titulo = `${rotulo}: ${dataCurta(p.inicio)} a ${dataCurta(p.fim)}${
+                          p.servicoTipo === "EXTERNAL" ? " (externo)" : ""
+                        }${emConflito ? " (sobreposto)" : ""}`;
+                        const estilo = {
+                          left: `calc(${pct(ini)} + 1px)`,
+                          width: `calc(${pct(largura)} - 2px)`,
+                          top: 5 + faixa * (alturaFaixa + 4),
+                          height: alturaFaixa,
+                        };
+                        const classes = `absolute z-[1] flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-2 text-left font-medium ${
+                          nFaixas > 1 ? "text-[10.5px]" : "text-xs"
+                        } ${estiloBarra(p)} ${emConflito ? "ring-2 ring-inset ring-danger" : ""}`;
+                        const conteudo = (
+                          <>
+                            {emConflito && <TriangleAlert size={11} className="shrink-0 text-danger" aria-hidden="true" />}
+                            <span className="truncate">{rotulo}</span>
+                          </>
+                        );
+                        return editavel ? (
+                          <button
+                            key={p.id}
+                            type="button"
+                            title={titulo}
+                            onClick={() => editar(p)}
+                            aria-label={`Editar ${titulo} de ${r.nome}`}
+                            className={`${classes} hover:brightness-95`}
+                            style={estilo}
+                          >
+                            {conteudo}
+                          </button>
+                        ) : (
+                          <span key={p.id} title={titulo} className={classes} style={estilo}>
+                            {conteudo}
+                          </span>
+                        );
+                      })}
+                      {hojeNoAno !== null && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 z-[2] w-0.5 bg-danger"
+                          style={{ left: pct(hojeNoAno) }}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           ))}
         </table>
       </div>
+      {editavel && (
+        <p className="mt-2 text-xs text-ink-muted">
+          Passe o mouse numa barra para ver as datas e clique para editar. Para adicionar, clique num espaço vazio do mês ou
+          no + ao lado do nome.
+        </p>
+      )}
 
-      <details className="mt-4 rounded-lg border border-line bg-surface">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-navy">
-          Resumo: quantos residentes em cada serviço por mês
-        </summary>
-        <div className="relative overflow-x-auto px-4 pb-4">
-          <table className="w-full min-w-[720px] text-left text-xs">
-            <thead className="text-ink-secondary">
+      <section className="mt-6 rounded-2xl border border-line bg-surface shadow-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
+          <h2 className="text-sm font-semibold text-navy">Cobertura por serviço</h2>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Residentes por mês</span>
+        </div>
+        <div className="relative overflow-x-auto px-3 pb-4 pt-2">
+          <table className="w-full min-w-[900px] table-fixed border-separate border-spacing-[3px] text-left text-xs">
+            <caption className="sr-only">Quantos residentes em cada serviço por mês em {ano}</caption>
+            <colgroup>
+              <col className="w-44" />
+            </colgroup>
+            <thead className="text-ink-muted">
               <tr>
-                <th scope="col" className="py-2 pr-3 font-medium">Serviço</th>
+                <th scope="col" className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider">Serviço</th>
                 {MESES.map((m) => (
-                  <th key={m} scope="col" className="px-2 py-2 text-center font-medium capitalize">{m}</th>
+                  <th key={m} scope="col" className="py-1.5 text-center text-[11px] font-semibold uppercase tracking-wider">{m}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {resumo.map(({ servico, porMes }) => (
-                <tr key={servico.id} className="border-t border-line">
-                  <th scope="row" className="py-1.5 pr-3 text-left font-medium text-navy">{servico.nome}</th>
+                <tr key={servico.id}>
+                  <th scope="row" className="truncate px-2 py-1.5 text-left text-[13px] font-medium text-navy">
+                    {servico.nome}
+                    {servico.tipo === "EXTERNAL" && <span className="ml-1.5 text-[10px] font-normal text-ink-muted">externo</span>}
+                  </th>
                   {porMes.map((n, i) => (
-                    <td key={i} className={`px-2 py-1.5 text-center ${n === 0 ? "text-ink-muted" : "font-medium text-ink"}`}>{n}</td>
+                    <td
+                      key={i}
+                      className={`rounded-md py-1.5 text-center font-semibold tabular-nums ${
+                        n === 0 ? "bg-danger/5 text-danger" : "text-navy"
+                      }`}
+                      style={n === 0 ? undefined : { backgroundColor: `rgb(40 124 137 / ${0.1 + (n / maiorResumo) * 0.45})` }}
+                    >
+                      {n}
+                    </td>
                   ))}
                 </tr>
               ))}
-              <tr className="border-t border-line">
-                <th scope="row" className="py-1.5 pr-3 text-left font-medium text-success">Férias</th>
+              <tr>
+                <th scope="row" className="px-2 py-1.5 text-left text-[13px] font-medium text-navy">Férias</th>
                 {feriasPorMes.map((n, i) => (
-                  <td key={i} className={`px-2 py-1.5 text-center ${n === 0 ? "text-ink-muted" : "font-medium text-ink"}`}>{n}</td>
+                  <td
+                    key={i}
+                    className={`rounded-md py-1.5 text-center font-semibold tabular-nums ${n === 0 ? "text-ink-muted" : "bg-gold/25 text-navy"}`}
+                  >
+                    {n}
+                  </td>
                 ))}
               </tr>
             </tbody>
           </table>
         </div>
-      </details>
+      </section>
 
       {/* Editor de período (novo ou existente) */}
       <dialog
