@@ -7,6 +7,8 @@ type LogoProps = {
   grande?: boolean;
   /** "escuro" é para usar sobre fundo azul-marinho (símbolo negativo e texto branco). */
   tema?: "claro" | "escuro";
+  /** Mostra o símbolo ao lado do nome (padrão: sim). */
+  comSimbolo?: boolean;
 };
 
 export function LogoSimbolo() {
@@ -15,18 +17,20 @@ export function LogoSimbolo() {
   );
 }
 
-export function Logo({ comSubtitulo = false, grande = false, tema = "claro" }: LogoProps) {
+export function Logo({ comSubtitulo = false, grande = false, tema = "claro", comSimbolo = true }: LogoProps) {
   const lado = grande ? 96 : 40;
   const escuro = tema === "escuro";
   return (
     <div className={`flex items-center ${grande ? "gap-5" : "gap-3"}`}>
-      <Image
-        src={escuro ? "/marca/atlas-simbolo-negativo-512.png" : "/marca/atlas-simbolo-colorido-512.png"}
-        alt=""
-        width={lado}
-        height={lado}
-        priority
-      />
+      {comSimbolo && (
+        <Image
+          src={escuro ? "/marca/atlas-simbolo-negativo-512.png" : "/marca/atlas-simbolo-colorido-512.png"}
+          alt=""
+          width={lado}
+          height={lado}
+          priority
+        />
+      )}
       <div className="leading-none">
         <div
           className={`font-bold uppercase tracking-[0.16em] ${escuro ? "text-white" : "text-navy"} ${
