@@ -24,17 +24,17 @@ export function SeletorAnoResultados({
   const href = (a: number, arq: boolean) => `${base}?ano=${a}${arq ? "&arquivados=1" : ""}`;
   return (
     <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <nav aria-label="Ano da residência" className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Ano da residência</span>
+      <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted" aria-hidden="true">
+        Ano da residência
+      </span>
+      <nav aria-label="Ano da residência" className="inline-flex flex-wrap rounded-xl bg-line/70 p-1 text-[13px]">
         {anos.map((a) => (
           <Link
             key={a}
             href={href(a, arquivados)}
             aria-current={a === ano ? "page" : undefined}
-            className={`rounded-lg px-3 py-1.5 text-sm ${
-              a === ano
-                ? "bg-navy font-semibold text-white"
-                : "border border-line bg-surface text-ink-secondary hover:border-petrol/40 hover:text-navy"
+            className={`rounded-lg px-3 py-1.5 font-medium ${
+              a === ano ? "bg-surface text-navy shadow-sm" : "text-ink-secondary hover:text-navy"
             }`}
           >
             {rotuloAnoResidencia(a)}

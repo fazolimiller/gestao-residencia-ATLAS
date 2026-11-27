@@ -10,6 +10,7 @@ import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloResposta, SeloSituacaoFormulario, type SituacaoResposta } from "@/components/desempenho/selos";
+import { ProgressoResponder, pendentesPrimeiro } from "@/components/desempenho/progresso-responder";
 
 export const metadata: Metadata = { title: "Dar feedback" };
 
@@ -34,6 +35,7 @@ export default async function FeedbackRodada({ params }: PageProps<"/desempenho/
     return { ...s, situacao };
   });
   const pendentes = lista.filter((l) => l.situacao === "pendente").length;
+  const proximo = lista.find((l) => l.situacao === "pendente");
 
   return (
     <>
@@ -53,8 +55,16 @@ export default async function FeedbackRodada({ params }: PageProps<"/desempenho/
       <div className="mb-4">
         <SeloSituacaoFormulario situacao={rodada.situacao} />
       </div>
+      <ProgressoResponder
+        feitas={lista.length - pendentes}
+        total={lista.length}
+        alvo="pessoas do staff"
+        prazo={rodada.prazo}
+        hoje={hoje}
+        proximo={proximo ? { nome: proximo.nome, href: `/desempenho/feedback/${rodada.id}/${proximo.id}` } : null}
+      />
       <ul className="max-w-3xl divide-y divide-line rounded-2xl border border-line bg-surface shadow-card">
-        {lista.map((s) => (
+        {pendentesPrimeiro(lista).map((s) => (
           <li key={s.id}>
             <Link
               href={`/desempenho/feedback/${rodada.id}/${s.id}`}

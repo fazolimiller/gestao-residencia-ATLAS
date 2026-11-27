@@ -41,10 +41,15 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
   const anoAtual = quadrimestreDaData(hoje).anoInicio;
   const anos = anosOferecidos(hoje);
   const ano = escolherAno(filtros.ano, anos, anoAtual);
-  const cartoes: RodadaComProgresso[] = comParticipantes.map(({ rodada, progresso }) => ({
+  // Na Avaliação, a coordenação vê quem ainda não terminou (no Feedback, anônimo, nunca).
+  const cartoes: RodadaComProgresso[] = comParticipantes.map(({ rodada, progresso, avaliadores }) => ({
     ...rodada,
     feitas: progresso.feitas,
     esperadas: progresso.esperadas,
+    pendentes: avaliadores
+      .map((a) => ({ nome: a.nome, faltam: progresso.faltamPorRespondente.get(a.id) ?? 0, voce: a.id === usuario.id }))
+      .filter((a) => a.faltam > 0)
+      .sort((a, b) => b.faltam - a.faltam || a.nome.localeCompare(b.nome, "pt-BR")),
   }));
 
   return (
@@ -55,7 +60,7 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
       />
 
       <div className="flex flex-col gap-8">
-        <ParaVoceResponder itens={paraResponder} alvo="residentes" />
+        <ParaVoceResponder itens={paraResponder} alvo="residentes" hoje={hoje} />
 
         {coordenacao && (
           <div className="flex flex-col gap-4">
@@ -67,7 +72,7 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
               quantidadeArquivadas={0}
             />
             <AbertasEmOutrosAnos tipo="EVALUATION" rodadas={rodadas} ano={ano} base="/desempenho/avaliacao" />
-            <CartoesQuadrimestres tipo="EVALUATION" ano={ano} rodadas={cartoes} base="/desempenho/avaliacao" />
+            <CartoesQuadrimestres tipo="EVALUATION" ano={ano} rodadas={cartoes} base="/desempenho/avaliacao" hoje={hoje} />
           </div>
         )}
       </div>

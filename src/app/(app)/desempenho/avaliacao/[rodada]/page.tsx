@@ -10,6 +10,8 @@ import { carregarRodada, participantesDaAvaliacao } from "@/lib/desempenho/rodad
 import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloResposta, SeloSituacaoFormulario, type SituacaoResposta } from "@/components/desempenho/selos";
+import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
+import { ProgressoResponder, pendentesPrimeiro } from "@/components/desempenho/progresso-responder";
 
 export const metadata: Metadata = { title: "Avaliar residentes" };
 
@@ -35,6 +37,8 @@ export default async function AvaliarRodada({ params }: PageProps<"/desempenho/a
       return { ...r, situacao };
     });
   const pendentes = lista.filter((l) => l.situacao === "pendente").length;
+  // Próximo pendente: na ordem da tela (por ano, R1 a R3).
+  const proximo = ANOS_RESIDENTE.flatMap((ano) => lista.filter((l) => l.anoResidente === ano)).find((l) => l.situacao === "pendente");
 
   return (
     <>
@@ -54,14 +58,22 @@ export default async function AvaliarRodada({ params }: PageProps<"/desempenho/a
       <div className="mb-4">
         <SeloSituacaoFormulario situacao={rodada.situacao} />
       </div>
+      <ProgressoResponder
+        feitas={lista.length - pendentes}
+        total={lista.length}
+        alvo="residentes avaliados"
+        prazo={rodada.prazo}
+        hoje={hoje}
+        proximo={proximo ? { nome: proximo.nome, href: `/desempenho/avaliacao/${rodada.id}/${proximo.id}` } : null}
+      />
       <div className="flex max-w-3xl flex-col gap-5">
         {ANOS_RESIDENTE.map((ano) => {
-          const doAno = lista.filter((l) => l.anoResidente === ano);
+          const doAno = pendentesPrimeiro(lista.filter((l) => l.anoResidente === ano));
           if (doAno.length === 0) return null;
           return (
             <section key={ano} aria-labelledby={`grupo-${ano}`}>
               <h2 id={`grupo-${ano}`} className="pb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                {ano}
+                {ano} · {doAno.length} residente{doAno.length === 1 ? "" : "s"}
               </h2>
               <ul className="divide-y divide-line rounded-2xl border border-line bg-surface shadow-card">
                 {doAno.map((r) => (
@@ -70,7 +82,10 @@ export default async function AvaliarRodada({ params }: PageProps<"/desempenho/a
                       href={`/desempenho/avaliacao/${rodada.id}/${r.id}`}
                       className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-bg"
                     >
-                      <span className="font-medium text-navy">{r.nome}</span>
+                      <span className="flex items-center gap-2 font-medium text-navy">
+                        <EtiquetaAno ano={r.anoResidente} />
+                        {r.nome}
+                      </span>
                       <span className="flex items-center gap-2">
                         <SeloResposta situacao={r.situacao} />
                         <ChevronRight size={16} className="text-ink-muted" aria-hidden="true" />

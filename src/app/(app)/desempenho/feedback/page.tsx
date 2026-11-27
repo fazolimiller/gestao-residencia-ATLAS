@@ -92,7 +92,7 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
       />
 
       <div className="flex flex-col gap-8">
-        {responde && <ParaVoceResponder itens={paraResponder} alvo="pessoas do staff" />}
+        {responde && <ParaVoceResponder itens={paraResponder} alvo="pessoas do staff" hoje={hoje} />}
 
         {recebe && (
           <div className="flex flex-col gap-4">
@@ -107,7 +107,7 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
             {coordenacao && !arquivados && (
               <>
                 <AbertasEmOutrosAnos tipo="FEEDBACK" rodadas={rodadas} ano={ano} base="/desempenho/feedback" />
-                <CartoesQuadrimestres tipo="FEEDBACK" ano={ano} rodadas={cartoes} base="/desempenho/feedback" />
+                <CartoesQuadrimestres tipo="FEEDBACK" ano={ano} rodadas={cartoes} base="/desempenho/feedback" hoje={hoje} />
               </>
             )}
 

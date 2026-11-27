@@ -72,6 +72,7 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 ## Desempenho (o que cada tela faz)
 
 - **Histórico:** a coordenação abre na **visão da turma** do ano da residência atual: todos os residentes por ano, com a média do ano em Teórica, Prática e Ético-profissional, uma minilinha dos quadrimestres e a coluna **Atenção** (abaixo do mínimo, nota faltando num quadrimestre que já terminou, ou em dia), com busca e o filtro "Precisa de atenção". O histórico de um residente mostra três cartões (média do ano e variação em relação ao quadrimestre anterior), o gráfico da residência inteira (R1 a R3, com a linha do mínimo) e a tabela por quadrimestre. O residente vê a mesma tela com as próprias notas.
+- **Avaliação e Feedback:** "Para você responder" mostra o progresso ("3 de 12"), o prazo em dias e o botão Continuar. A coordenação vê a faixa do ano da residência (os três quadrimestres e hoje) e um cartão por quadrimestre; o quadrimestre atual fica destacado e, só na Avaliação, a rodada aberta lista quem ainda não terminou e quanto falta (no Feedback, anônimo, nunca há nomes). Na tela de responder, o progresso fica no topo com o atalho "Próximo pendente", e os pendentes aparecem primeiro.
 
 ## Comandos
 | Comando | O que faz |
