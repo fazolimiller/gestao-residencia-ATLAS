@@ -69,6 +69,10 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 - **Arquivos:** `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`, `.png` e `.jpg` até 20 MB (formatos com macro são recusados). Acima disso, use um **link externo** (https). Substituir um arquivo mantém só a versão mais nova. A tela de envio lembra de anonimizar dados de pacientes.
 - **Relatórios** (coordenação): números do topo (ativos, com pendência, residentes sem trabalho, encerrados, produções do ano), trabalhos por fase e por tipo de estudo, carga por orientador (com a parte atrasada em vermelho), tabela de todos os residentes por ano com a situação (em dia, prazo perto, atrasado, concluído, sem trabalho) e a produção do ano mês a mês, com exportação em PDF.
 
+## Desempenho (o que cada tela faz)
+
+- **Histórico:** a coordenação abre na **visão da turma** do ano da residência atual: todos os residentes por ano, com a média do ano em Teórica, Prática e Ético-profissional, uma minilinha dos quadrimestres e a coluna **Atenção** (abaixo do mínimo, nota faltando num quadrimestre que já terminou, ou em dia), com busca e o filtro "Precisa de atenção". O histórico de um residente mostra três cartões (média do ano e variação em relação ao quadrimestre anterior), o gráfico da residência inteira (R1 a R3, com a linha do mínimo) e a tabela por quadrimestre. O residente vê a mesma tela com as próprias notas.
+
 ## Comandos
 | Comando | O que faz |
 |---|---|

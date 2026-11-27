@@ -172,3 +172,36 @@ export function montarHistorico(lancamentos: LancamentoHistorico[]): AbaHistoric
     return { anoResidente, anoResidencia, linhas, medias };
   });
 }
+
+// ---------------------------------------------------------------------------
+// Visão da turma e evolução do residente
+// ---------------------------------------------------------------------------
+
+export type Atencao = "ABAIXO_DO_MINIMO" | "NOTA_FALTANDO" | "EM_DIA";
+export const ROTULO_ATENCAO: Record<Atencao, string> = {
+  ABAIXO_DO_MINIMO: "Abaixo do mínimo",
+  NOTA_FALTANDO: "Nota faltando",
+  EM_DIA: "Em dia",
+};
+
+/**
+ * Situação de um residente no ano: abaixo do mínimo se alguma dimensão (de um quadrimestre ou da
+ * média) ficou abaixo; nota faltando se um quadrimestre que já terminou (anterior ao atual) tem alguma
+ * dimensão sem nota; senão, em dia.
+ */
+export function atencaoDoResidente(aba: AbaHistorico, quadrimestreAtual: NumeroQuadrimestre, minima: number): Atencao {
+  const abaixo = (v: number | null) => v !== null && Math.round(v * 100) < Math.round(minima * 100);
+  const valores = [...aba.linhas.flatMap((l) => DIMENSOES.map((d) => l.dimensoes[d])), ...DIMENSOES.map((d) => aba.medias[d].media)];
+  if (valores.some(abaixo)) return "ABAIXO_DO_MINIMO";
+  const terminados = aba.linhas.filter((l) => l.quadrimestre < quadrimestreAtual);
+  if (terminados.some((l) => DIMENSOES.some((d) => l.dimensoes[d] === null))) return "NOTA_FALTANDO";
+  return "EM_DIA";
+}
+
+/** Variação da dimensão entre os dois últimos quadrimestres com nota no ano (null se houver menos de dois). */
+export function variacao(aba: AbaHistorico, d: Dimensao): { valor: number; desde: NumeroQuadrimestre } | null {
+  const com = aba.linhas.filter((l) => l.dimensoes[d] !== null);
+  if (com.length < 2) return null;
+  const [a, b] = com.slice(-2);
+  return { valor: arredondar(b.dimensoes[d]! - a.dimensoes[d]!), desde: a.quadrimestre };
+}

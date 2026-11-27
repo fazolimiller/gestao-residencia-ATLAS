@@ -110,10 +110,13 @@ test("coordenação lança notas; residente vê só as próprias, com destaque a
   await admin.getByRole("button", { name: "Salvar notas" }).click();
   await expect(admin.getByText("Notas de 1 residente salvas.")).toBeVisible();
 
-  // A coordenação vê o histórico do residente escolhido.
+  // A coordenação vê a turma (com a nota abaixo do mínimo sinalizada) e abre o histórico do residente.
   await irPara(admin, "/desempenho/historico");
-  await admin.getByRole("navigation", { name: "Residentes" }).getByRole("link", { name: "Residente R1 4" }).click();
+  const naTurma = admin.getByRole("row").filter({ hasText: "Residente R1 4" });
+  await expect(naTurma).toContainText("Abaixo do mínimo");
+  await naTurma.getByRole("link", { name: "Residente R1 4" }).click();
   await expect(admin.getByRole("heading", { name: /Residente R1 4/ })).toBeVisible();
+  await expect(admin.getByRole("img", { name: /Notas por quadrimestre/ })).toBeVisible();
 
   // O quadrimestre com notas não pode ser excluído.
   const atual = quadrimestreDaData(dataEm(0));

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   anoDoResidenteEm,
+  atencaoDoResidente,
+  variacao,
   chaveQuadrimestre,
   lerChaveQuadrimestre,
   quadrimestresLancaveis,
@@ -123,5 +125,25 @@ describe("quadrimestres em que se lançam notas", () => {
     expect(lerChaveQuadrimestre("2026-3")).toEqual({ anoResidencia: 2026, numero: 3 });
     expect(lerChaveQuadrimestre("2026-4")).toBeNull();
     expect(lerChaveQuadrimestre("abc")).toBeNull();
+  });
+});
+
+describe("visão da turma: atenção e variação", () => {
+  const n = (c: number | null, s: number | null, p: number | null, e: number | null) => ({ provaCoordenador: c, provaSba: s, pratica: p, etica: e });
+  const aba = (q: ReturnType<typeof n>[]) =>
+    montarHistorico(q.map((notas, i) => ({ anoResidente: "R2" as const, anoResidencia: 2026, quadrimestre: (i + 1) as 1 | 2 | 3, notas })))[1];
+
+  it("abaixo do mínimo, nota faltando ou em dia", () => {
+    expect(atencaoDoResidente(aba([n(6, 7, 8, 8)]), 2, 7)).toBe("ABAIXO_DO_MINIMO"); // Teórica 6,50
+    expect(atencaoDoResidente(aba([n(8, 8, 8, null)]), 2, 7)).toBe("NOTA_FALTANDO"); // 1º terminou sem Ético
+    expect(atencaoDoResidente(aba([n(8, 8, 8, null)]), 1, 7)).toBe("EM_DIA"); // 1º ainda em andamento
+    expect(atencaoDoResidente(aba([n(8, 8, 8, 8), n(9, 9, 9, 9)]), 3, 7)).toBe("EM_DIA");
+  });
+
+  it("variação entre os dois últimos quadrimestres com nota", () => {
+    const a = aba([n(8, 8.5, 8.25, 8.25), n(8.75, 9, 9, null)]);
+    expect(variacao(a, "teorica")).toEqual({ valor: 0.63, desde: 1 }); // 8,25 -> 8,88
+    expect(variacao(a, "pratica")).toEqual({ valor: 0.75, desde: 1 });
+    expect(variacao(a, "etica")).toBeNull();
   });
 });

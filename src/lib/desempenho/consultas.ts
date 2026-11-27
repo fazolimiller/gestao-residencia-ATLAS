@@ -160,3 +160,24 @@ export async function versoesDoFormulario(
     rascunho: todas.find((v) => v.publicadaEm === null) ?? null,
   };
 }
+
+/** Lançamentos de todos os residentes num ano da residência (para a visão da turma), por residente. */
+export async function lancamentosDaTurma(anoResidencia: number): Promise<Map<string, LancamentoHistorico[]>> {
+  const registros = await db.termGrade.findMany({
+    where: { term: { academicYear: anoResidencia } },
+    include: { term: { select: { academicYear: true, number: true } } },
+  });
+  const porResidente = new Map<string, LancamentoHistorico[]>();
+  for (const r of registros) {
+    if (!ehNumeroQuadrimestre(r.term.number)) continue;
+    const lista = porResidente.get(r.residentId) ?? [];
+    lista.push({
+      anoResidente: r.residentYear,
+      anoResidencia: r.term.academicYear,
+      quadrimestre: r.term.number as NumeroQuadrimestre,
+      notas: notasDoRegistro(r),
+    });
+    porResidente.set(r.residentId, lista);
+  }
+  return porResidente;
+}
