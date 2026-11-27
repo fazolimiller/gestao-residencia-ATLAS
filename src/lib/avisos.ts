@@ -3,7 +3,7 @@ import type { Perfil } from "@/lib/rbac/permissoes";
 /** Categorias de aviso (ex.: provas e obrigações da residência). */
 export const CATEGORIAS_AVISO = ["Geral", "Prova", "Obrigação", "Evento"] as const;
 
-export type AnoResidencia = "ME1" | "ME2" | "ME3";
+export type AnoResidencia = "R1" | "R2" | "R3";
 
 export type PublicoAviso = {
   audience: "ALL" | "YEAR" | "ROLE";

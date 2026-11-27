@@ -8,7 +8,7 @@ import { dataCurta } from "@/lib/escala/descricao";
 import { fimPadrao, proximaDataLivre } from "@/lib/escala/regras";
 import { CampoData } from "@/components/ui/campo-data";
 
-export type ResidenteQuadro = { id: string; nome: string; ano: "ME1" | "ME2" | "ME3" };
+export type ResidenteQuadro = { id: string; nome: string; ano: "R1" | "R2" | "R3" };
 export type ServicoQuadro = { id: string; nome: string; tipo: "INTERNAL" | "EXTERNAL" };
 export type PeriodoQuadro = {
   id: string;
@@ -147,7 +147,7 @@ export function QuadroRodizio({
   }
 
   const nomeResidente = residentes.find((r) => r.id === edicao?.residenteId)?.nome ?? "";
-  const grupos = (["ME1", "ME2", "ME3"] as const).map((a) => ({
+  const grupos = (["R1", "R2", "R3"] as const).map((a) => ({
     ano: a,
     residentes: residentes.filter((r) => r.ano === a),
   }));

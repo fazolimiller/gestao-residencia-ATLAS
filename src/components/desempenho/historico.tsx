@@ -29,7 +29,7 @@ export function Nota({ valor, minima, forte = false }: { valor: number | null; m
 }
 
 /**
- * Histórico de notas de um residente em três abas (ME1, ME2 e ME3). As abas são links, para
+ * Histórico de notas de um residente em três abas (R1, R2 e R3). As abas são links, para
  * funcionar sem JavaScript; `hrefAba` monta o endereço de cada uma.
  */
 export function HistoricoNotas({

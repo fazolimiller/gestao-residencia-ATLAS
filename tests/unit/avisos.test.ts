@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { avisoDestinadoA, avisoExpirado, rotuloPublico } from "@/lib/avisos";
 
 const todos = { audience: "ALL", targetYear: null, targetRole: null } as const;
-const me1 = { audience: "YEAR", targetYear: "ME1", targetRole: null } as const;
+const me1 = { audience: "YEAR", targetYear: "R1", targetRole: null } as const;
 const preceptores = { audience: "ROLE", targetYear: null, targetRole: "PRECEPTOR" } as const;
 
 describe("avisoDestinadoA", () => {
@@ -13,15 +13,15 @@ describe("avisoDestinadoA", () => {
   });
 
   it("aviso por ano chega só aos residentes daquele ano", () => {
-    expect(avisoDestinadoA(me1, { perfil: "RESIDENT", ano: "ME1" })).toBe(true);
-    expect(avisoDestinadoA(me1, { perfil: "RESIDENT", ano: "ME2" })).toBe(false);
+    expect(avisoDestinadoA(me1, { perfil: "RESIDENT", ano: "R1" })).toBe(true);
+    expect(avisoDestinadoA(me1, { perfil: "RESIDENT", ano: "R2" })).toBe(false);
     expect(avisoDestinadoA(me1, { perfil: "PRECEPTOR", ano: null })).toBe(false);
     expect(avisoDestinadoA(me1, { perfil: "RESIDENT", ano: null })).toBe(false);
   });
 
   it("aviso por perfil chega só àquele perfil", () => {
     expect(avisoDestinadoA(preceptores, { perfil: "PRECEPTOR", ano: null })).toBe(true);
-    expect(avisoDestinadoA(preceptores, { perfil: "RESIDENT", ano: "ME1" })).toBe(false);
+    expect(avisoDestinadoA(preceptores, { perfil: "RESIDENT", ano: "R1" })).toBe(false);
   });
 });
 
@@ -39,7 +39,7 @@ describe("avisoExpirado", () => {
 describe("rotuloPublico", () => {
   it("descreve o público em português", () => {
     expect(rotuloPublico(todos)).toBe("Todos");
-    expect(rotuloPublico(me1)).toBe("Residentes ME1");
+    expect(rotuloPublico(me1)).toBe("Residentes R1");
     expect(rotuloPublico(preceptores)).toBe("Preceptores");
   });
 });

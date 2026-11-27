@@ -31,7 +31,7 @@ export async function obterParametros(): Promise<ParametrosDesempenho> {
 // Histórico de notas
 // ---------------------------------------------------------------------------
 
-/** Quantos anos para trás a coordenação pode lançar notas (as notas antigas dos atuais ME2 e ME3). */
+/** Quantos anos para trás a coordenação pode lançar notas (as notas antigas dos atuais R2 e R3). */
 export const ANOS_ANTERIORES_LANCAMENTO = 2;
 
 const paraNumero = (d: { toString(): string } | null) => (d === null ? null : Number(d.toString()));

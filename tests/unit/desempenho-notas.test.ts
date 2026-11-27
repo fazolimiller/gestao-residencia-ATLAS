@@ -43,17 +43,17 @@ describe("média anual", () => {
 
 describe("ano do residente em outro ano da residência", () => {
   it("volta um ME por ano para trás", () => {
-    expect(anoDoResidenteEm("ME3", 2026, 2026)).toBe("ME3");
-    expect(anoDoResidenteEm("ME3", 2026, 2025)).toBe("ME2");
-    expect(anoDoResidenteEm("ME3", 2026, 2024)).toBe("ME1");
-    expect(anoDoResidenteEm("ME2", 2026, 2025)).toBe("ME1");
+    expect(anoDoResidenteEm("R3", 2026, 2026)).toBe("R3");
+    expect(anoDoResidenteEm("R3", 2026, 2025)).toBe("R2");
+    expect(anoDoResidenteEm("R3", 2026, 2024)).toBe("R1");
+    expect(anoDoResidenteEm("R2", 2026, 2025)).toBe("R1");
   });
 
   it("devolve null antes de entrar na residência ou depois de terminá-la", () => {
-    expect(anoDoResidenteEm("ME1", 2026, 2025)).toBeNull();
-    expect(anoDoResidenteEm("ME3", 2026, 2023)).toBeNull();
-    expect(anoDoResidenteEm("ME3", 2026, 2027)).toBeNull();
-    expect(anoDoResidenteEm("ME1", 2026, 2027)).toBe("ME2");
+    expect(anoDoResidenteEm("R1", 2026, 2025)).toBeNull();
+    expect(anoDoResidenteEm("R3", 2026, 2023)).toBeNull();
+    expect(anoDoResidenteEm("R3", 2026, 2027)).toBeNull();
+    expect(anoDoResidenteEm("R1", 2026, 2027)).toBe("R2");
   });
 });
 
@@ -80,14 +80,14 @@ describe("notas digitadas", () => {
 
 describe("montagem do Histórico em três abas", () => {
   const historico = montarHistorico([
-    { anoResidente: "ME1", anoResidencia: 2025, quadrimestre: 1, notas: notas({ provaCoordenador: 8, provaSba: 6, pratica: 9, etica: 10 }) },
-    { anoResidente: "ME1", anoResidencia: 2025, quadrimestre: 2, notas: notas({ provaCoordenador: 6, provaSba: 6, pratica: 8, etica: 9 }) },
-    { anoResidente: "ME1", anoResidencia: 2025, quadrimestre: 3, notas: notas({ provaCoordenador: 7, provaSba: null, pratica: 7, etica: 8 }) },
-    { anoResidente: "ME2", anoResidencia: 2026, quadrimestre: 1, notas: notas({ pratica: 6.5 }) },
+    { anoResidente: "R1", anoResidencia: 2025, quadrimestre: 1, notas: notas({ provaCoordenador: 8, provaSba: 6, pratica: 9, etica: 10 }) },
+    { anoResidente: "R1", anoResidencia: 2025, quadrimestre: 2, notas: notas({ provaCoordenador: 6, provaSba: 6, pratica: 8, etica: 9 }) },
+    { anoResidente: "R1", anoResidencia: 2025, quadrimestre: 3, notas: notas({ provaCoordenador: 7, provaSba: null, pratica: 7, etica: 8 }) },
+    { anoResidente: "R2", anoResidencia: 2026, quadrimestre: 1, notas: notas({ pratica: 6.5 }) },
   ]);
 
   it("tem sempre as três abas, na ordem", () => {
-    expect(historico.map((a) => a.anoResidente)).toEqual(["ME1", "ME2", "ME3"]);
+    expect(historico.map((a) => a.anoResidente)).toEqual(["R1", "R2", "R3"]);
     expect(historico[2]).toMatchObject({ anoResidencia: null });
     expect(historico[2].linhas.every((l) => l.notas === null)).toBe(true);
   });

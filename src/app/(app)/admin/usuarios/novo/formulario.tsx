@@ -34,10 +34,10 @@ export function FormularioNovoUsuario() {
         <>
           <div>
             <label htmlFor="ano" className="block text-sm font-medium text-navy">Ano da residência</label>
-            <select id="ano" name="ano" defaultValue="ME1" className={SELECT}>
-              <option value="ME1">ME1</option>
-              <option value="ME2">ME2</option>
-              <option value="ME3">ME3</option>
+            <select id="ano" name="ano" defaultValue="R1" className={SELECT}>
+              <option value="R1">R1</option>
+              <option value="R2">R2</option>
+              <option value="R3">R3</option>
             </select>
           </div>
           <Campo rotulo="Data de início da residência" id="inicio" type="date" required />

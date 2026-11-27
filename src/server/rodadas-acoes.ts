@@ -205,7 +205,7 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
   if (!rodada.finalizada) return { erro: "Finalize a avaliação antes de publicar as notas." };
 
   const calculadas = await calcularNotasEticas(rodada, hojeBrasil());
-  const gravar: { residenteId: string; anoResidente: "ME1" | "ME2" | "ME3"; nota: number }[] = [];
+  const gravar: { residenteId: string; anoResidente: "R1" | "R2" | "R3"; nota: number }[] = [];
   const ajustes: { residente: string; calculada: number | null; final: number; justificativa: string }[] = [];
 
   for (const c of calculadas) {

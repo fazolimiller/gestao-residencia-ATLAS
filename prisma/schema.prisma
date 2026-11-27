@@ -14,9 +14,9 @@ enum Role {
 }
 
 enum ResidentYear {
-  ME1
-  ME2
-  ME3
+  R1
+  R2
+  R3
 }
 
 // Tabela de usuários (formato exigido pelo Better Auth) com campos do Atlas.
@@ -722,7 +722,7 @@ model TermGrade {
   term            AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Restrict)
   residentId      String
   resident        ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
-  // Ano do residente naquele quadrimestre (as abas ME1, ME2 e ME3 do Histórico usam este valor).
+  // Ano do residente naquele quadrimestre (as abas R1, R2 e R3 do Histórico usam este valor).
   residentYear    ResidentYear
   coordinatorExam Decimal?        @db.Decimal(4, 2)
   sbaExam         Decimal?        @db.Decimal(4, 2)

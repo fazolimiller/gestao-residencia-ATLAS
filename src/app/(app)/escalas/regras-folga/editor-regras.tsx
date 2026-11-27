@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { salvarRegraFolga } from "@/server/escala-acoes";
 
-type Ano = "ME1" | "ME2" | "ME3";
+type Ano = "R1" | "R2" | "R3";
 type TipoDia = "SATURDAY" | "SUNDAY" | "HOLIDAY" | "NIGHT_SHIFT";
 
 export type CelulaRegra = { ano: Ano; tipoDia: TipoDia; dias: number; ativa: boolean; exemplo: boolean };
 
-const ANOS: Ano[] = ["ME1", "ME2", "ME3"];
+const ANOS: Ano[] = ["R1", "R2", "R3"];
 const LINHAS: { tipo: TipoDia; rotulo: string; ajuda: string }[] = [
   { tipo: "SATURDAY", rotulo: "Plantão no sábado", ajuda: "Folga N dias depois (2 = segunda-feira)" },
   { tipo: "SUNDAY", rotulo: "Plantão no domingo", ajuda: "Folga N dias depois" },

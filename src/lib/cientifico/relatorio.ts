@@ -127,7 +127,7 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
     responsavel: p.project.members[0]?.user.name ?? "—",
   }));
 
-  const ordemAno = ["ME1", "ME2", "ME3", "—"];
+  const ordemAno = ["R1", "R2", "R3", "—"];
   return {
     ano,
     resumo: { ativos: ativosLista.length, atrasados, encerrados, producoes: linhasProducao.length },

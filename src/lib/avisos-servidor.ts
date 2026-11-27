@@ -83,7 +83,7 @@ export async function carregarAvisos(usuario: UsuarioSessao): Promise<ItemAviso[
           categoria: a.category,
           dataEvento: a.eventDate ? diaIso(a.eventDate) : "",
           publico: a.audience,
-          ano: a.targetYear ?? "ME1",
+          ano: a.targetYear ?? "R1",
           perfil: a.targetRole ?? "RESIDENT",
           fixado: a.pinned,
           expiraEm: expiraEm ?? "",

@@ -27,7 +27,7 @@ export const AVISO_VAZIO: ValoresAviso = {
   categoria: "Geral",
   dataEvento: "",
   publico: "ALL",
-  ano: "ME1",
+  ano: "R1",
   perfil: "RESIDENT",
   fixado: false,
   expiraEm: "",
@@ -101,9 +101,9 @@ export function FormularioAviso({
           <div>
             <label htmlFor={`ano-${sufixo}`} className="block text-sm font-medium text-navy">Ano da residência</label>
             <select id={`ano-${sufixo}`} name="ano" defaultValue={inicial.ano} className={SELECT}>
-              <option value="ME1">ME1</option>
-              <option value="ME2">ME2</option>
-              <option value="ME3">ME3</option>
+              <option value="R1">R1</option>
+              <option value="R2">R2</option>
+              <option value="R3">R3</option>
             </select>
           </div>
         )}

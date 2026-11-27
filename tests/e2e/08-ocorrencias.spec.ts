@@ -16,7 +16,7 @@ test("ocorrência: residente envia com anexo; sigilo para a pessoa envolvida e p
   const admin = await ctxAdmin.newPage();
   const relato = "Comentários depreciativos sobre a equipe durante a indução anestésica.";
 
-  await entrarComoResidente(autor, "me1.5@atlas.test");
+  await entrarComoResidente(autor, "r1.5@atlas.test");
   await irPara(autor, "/desempenho/ocorrencias");
   await expect(autor.getByText("Sigiloso: visível só para quem enviou e para a coordenação.")).toBeVisible();
   await autor.getByRole("link", { name: "Nova ocorrência" }).click();
@@ -49,7 +49,7 @@ test("ocorrência: residente envia com anexo; sigilo para a pessoa envolvida e p
   expect((await envolvido.request.get(linkAnexo!)).status()).toBe(404);
   await irPara(envolvido, "/desempenho/ocorrencias?situacao=todas");
   await expect(envolvido.getByText(protocolo)).toHaveCount(0);
-  await entrarComoResidente(outro, "me1.6@atlas.test");
+  await entrarComoResidente(outro, "r1.6@atlas.test");
   await outro.goto(url);
   await expect(outro.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
 
@@ -60,7 +60,7 @@ test("ocorrência: residente envia com anexo; sigilo para a pessoa envolvida e p
   await expect(admin.getByText(`Nova ocorrência ${protocolo} aguardando resposta.`)).toBeVisible();
   await irPara(admin, "/desempenho/ocorrencias");
   await admin.getByRole("link", { name: new RegExp(protocolo) }).click();
-  await expect(admin.getByText("Residente ME1 5 (Residente)")).toBeVisible();
+  await expect(admin.getByText("Residente R1 5 (Residente)")).toBeVisible();
   await expect(admin.getByText(relato)).toBeVisible();
   expect((await admin.request.get(linkAnexo!)).headers()["content-type"]).toContain("application/pdf");
   await admin.getByLabel("Resposta a quem enviou").fill("Recebemos o relato e vamos conversar com o preceptor.");
@@ -90,7 +90,7 @@ test("ocorrência: quem enviou pode cancelar antes da resposta; a coordenação 
 
   await entrarComoResidente(autor, "preceptor1@atlas.test");
   await irPara(autor, "/desempenho/ocorrencias/nova");
-  await autor.getByLabel("Pessoa envolvida").selectOption({ label: "Residente ME2 3 (ME2)" });
+  await autor.getByLabel("Pessoa envolvida").selectOption({ label: "Residente R2 3 (R2)" });
   await autor.getByLabel("Data do ocorrido").fill(isoParaBr(dataEm(0)));
   await autor.getByLabel("Local").fill("Ambulatório de avaliação pré-anestésica");
   await autor.getByLabel("Relato breve do ocorrido").fill("Prontuário preenchido de forma incompleta repetidas vezes.");

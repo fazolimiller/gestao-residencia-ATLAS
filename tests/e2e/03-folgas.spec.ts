@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { dataEm, entrarComoAdmin, entrarComoResidente, formatoBr, irPara } from "./ajudantes";
 
 test("o residente pede folga, a coordenação aprova e o residente é avisado", async ({ browser }) => {
-  const nome = "Residente ME1 1";
+  const nome = "Residente R1 1";
   const dataPedida = dataEm(40);
   const [, mm, dd] = dataPedida.split("-");
 
@@ -12,7 +12,7 @@ test("o residente pede folga, a coordenação aprova e o residente é avisado", 
   const residente = await ctxResidente.newPage();
 
   // 1) Residente faz o pedido.
-  await entrarComoResidente(residente, "me1.1@atlas.test");
+  await entrarComoResidente(residente, "r1.1@atlas.test");
   await irPara(residente, "/escalas/folgas");
   // O botão do calendário existe e a data escolhida nele aparece em dd/mm/aaaa.
   await expect(residente.getByRole("button", { name: "Abrir calendário" }).first()).toBeVisible();

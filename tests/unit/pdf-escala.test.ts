@@ -13,8 +13,8 @@ function dados(qtdDias: number, extra: Partial<DadosEscalaPdf> = {}): DadosEscal
       semana: ["ter", "qua", "qui", "sex", "sáb", "dom", "seg"][i % 7],
       feriado: i === 24 ? "Natal" : undefined,
       naoUtil: i % 7 >= 4,
-      folga: i % 3 === 0 ? ["Residente ME1 1", "Residente ME2 3"] : [],
-      celulas: [["Residente ME3 4"], ["Residente ME1 2", "Residente ME2 5"], i % 7 >= 4 ? ["Residente ME1 6"] : [], ["Residente ME2 1"]],
+      folga: i % 3 === 0 ? ["Residente R1 1", "Residente R2 3"] : [],
+      celulas: [["Residente R3 4"], ["Residente R1 2", "Residente R2 5"], i % 7 >= 4 ? ["Residente R1 6"] : [], ["Residente R2 1"]],
     })),
     ...extra,
   };

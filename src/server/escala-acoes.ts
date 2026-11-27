@@ -463,7 +463,7 @@ export async function publicarMes(mes: string): Promise<EstadoEscala> {
 // ---------------------------------------------------------------------------
 
 const esquemaRegra = z.object({
-  ano: z.enum(["ME1", "ME2", "ME3"]),
+  ano: z.enum(["R1", "R2", "R3"]),
   tipoDia: z.enum(["SATURDAY", "SUNDAY", "HOLIDAY", "NIGHT_SHIFT"]),
   dias: z.coerce.number({ error: "Informe os dias." }).int().min(0, "Use de 0 a 7 dias.").max(7, "Use de 0 a 7 dias."),
   ativa: z.boolean(),

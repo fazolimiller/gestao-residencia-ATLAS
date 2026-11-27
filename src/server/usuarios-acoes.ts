@@ -21,7 +21,7 @@ const esquemaNovo = z
     nome: z.string().trim().min(3, "Informe o nome completo.").max(120),
     email: z.string().trim().toLowerCase().email("Informe um e-mail válido."),
     perfil: z.enum(["COORDINATOR", "PRECEPTOR", "RESIDENT"], { error: "Escolha o perfil." }),
-    ano: z.enum(["ME1", "ME2", "ME3"]).optional(),
+    ano: z.enum(["R1", "R2", "R3"]).optional(),
     inicio: z.string().optional(),
   })
   .superRefine((v, ctx) => {

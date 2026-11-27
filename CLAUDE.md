@@ -20,13 +20,13 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Nomes de código (variáveis, tabelas) em inglês.
 
 ## Domínio (glossário)
-- **Residente (ME1, ME2, ME3):** médico em formação; anestesiologia tem 3 anos.
+- **Residente (R1, R2, R3):** médico em formação; anestesiologia tem 3 anos.
 - **Preceptor:** médico supervisor.
 - **Coordenação / COREME:** quem gerencia a residência.
 - **Estágio (rodízio):** período em que o residente fica em um serviço. Pode ser **interno** (no hospital da residência) ou **externo** (em outra instituição conveniada).
 - **Rotina:** todos trabalham 7h às 19h em dia útil (exceto estágios e folgas). A rotina NÃO é plantão e não entra no calendário de plantões.
 - **Plantão:** turno com data, horário e local. Tipos: **noturno (19h às 22h)**, **diurno (7h às 19h), somente em sábado, domingo e feriado**. Diurno cadastrado em dia útil gera alerta. O transplante é um **estágio** (não há sobreaviso na escala).
-- **Folga / pedido de folga:** existem folgas já planejadas, ligadas aos plantões (noturno, fim de semana, feriado) por regras editáveis pela coordenação (ex.: ME1 que trabalha no sábado folga na segunda) - elas podem ser trocadas, mediante a aprovação solicitação de ausência, com fluxo de aprovação.
+- **Folga / pedido de folga:** existem folgas já planejadas, ligadas aos plantões (noturno, fim de semana, feriado) por regras editáveis pela coordenação (ex.: R1 que trabalha no sábado folga na segunda) - elas podem ser trocadas, mediante a aprovação solicitação de ausência, com fluxo de aprovação.
 - **Escala de feriado:** distribuição dos plantões em feriados.
 
 ## Regras de ouro
@@ -51,4 +51,4 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Testes de unidade: `npm test`; ponta a ponta (Playwright, Edge instalado, banco `atlas_e2e`): `npm run e2e`
 - Migrar banco: `npx prisma migrate dev`; popular seeds fictícios: `npm run db:seed`
 - Menu lateral por módulos: tudo de escala (quadro de rodízio, escala do mês, minha escala, folgas, regras de folga, serviços e feriados) fica como subitem de "Escalas"; Científico tem os subitens Trabalhos, Biblioteca (com a pasta Modelos) e Relatórios (coordenação); Desempenho (antigo "Avaliações") é o Passo 3, com os subitens Histórico, Avaliação, Avaliação Prática (só coordenação), Feedback, Ocorrências, Formulários e Quadrimestres (os dois últimos só da coordenação); subitem ainda não construído fica com `emBreve`, e `acoes` filtra o item por permissão. Regras do Desempenho em `src/lib/desempenho/regras.ts`. Itens em `src/components/layout/menu-itens.ts`. Regras do Científico (funções puras e testadas) em `src/lib/cientifico/regras.ts`.
-- Perfis: `COORDINATOR` (inclui as funções de administração), `PRECEPTOR`, `RESIDENT`; matriz em `src/lib/rbac/permissoes.ts`. Anos: ME1, ME2, ME3.
+- Perfis: `COORDINATOR` (inclui as funções de administração), `PRECEPTOR`, `RESIDENT`; matriz em `src/lib/rbac/permissoes.ts`. Anos: R1, R2, R3.

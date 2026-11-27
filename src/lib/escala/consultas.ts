@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 
-export type ResidenteResumo = { id: string; nome: string; ano: "ME1" | "ME2" | "ME3" };
+export type ResidenteResumo = { id: string; nome: string; ano: "R1" | "R2" | "R3" };
 
 export async function listarResidentes(): Promise<ResidenteResumo[]> {
   const perfis = await db.residentProfile.findMany({

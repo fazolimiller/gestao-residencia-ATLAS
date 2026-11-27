@@ -8,8 +8,8 @@
  */
 import { lerNota, quadrimestreDaData, situacaoDoQuadrimestre, type NumeroQuadrimestre } from "./regras";
 
-export type AnoResidente = "ME1" | "ME2" | "ME3";
-export const ANOS_RESIDENTE: readonly AnoResidente[] = ["ME1", "ME2", "ME3"];
+export type AnoResidente = "R1" | "R2" | "R3";
+export const ANOS_RESIDENTE: readonly AnoResidente[] = ["R1", "R2", "R3"];
 
 export type Dimensao = "teorica" | "pratica" | "etica";
 export const DIMENSOES: readonly Dimensao[] = ["teorica", "pratica", "etica"];
@@ -55,8 +55,8 @@ export function media(valores: (number | null)[]): { media: number | null; quant
 }
 
 /**
- * Ano do residente (ME1, ME2 ou ME3) em um ano da residência, a partir do ano dele hoje.
- * Ex.: quem é ME3 em 2026/2027 era ME2 em 2025/2026 e ME1 em 2024/2025. Devolve null se,
+ * Ano do residente (R1, R2 ou R3) em um ano da residência, a partir do ano dele hoje.
+ * Ex.: quem é R3 em 2026/2027 era R2 em 2025/2026 e R1 em 2024/2025. Devolve null se,
  * naquele ano, a pessoa ainda não estava (ou já não estaria) na residência.
  */
 export function anoDoResidenteEm(
@@ -99,7 +99,7 @@ export function mesmasNotas(a: NotasDoQuadrimestre, b: NotasDoQuadrimestre): boo
 
 /**
  * Quadrimestres em que a coordenação pode lançar notas: do atual para trás, até `anosAnteriores`
- * anos da residência antes do atual (para as notas antigas dos atuais ME2 e ME3). Quadrimestres
+ * anos da residência antes do atual (para as notas antigas dos atuais R2 e R3). Quadrimestres
  * futuros ficam de fora. Ordem: o mais recente primeiro.
  */
 export function quadrimestresLancaveis(
@@ -127,7 +127,7 @@ export function lerChaveQuadrimestre(chave: string): { anoResidencia: number; nu
 }
 
 // ---------------------------------------------------------------------------
-// Montagem do Histórico (abas ME1, ME2 e ME3)
+// Montagem do Histórico (abas R1, R2 e R3)
 // ---------------------------------------------------------------------------
 
 export type LancamentoHistorico = {

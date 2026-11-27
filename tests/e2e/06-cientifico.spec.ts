@@ -14,7 +14,7 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   const admin = await ctxAdmin.newPage();
 
   // 1) O residente cria o trabalho e vira o autor e responsável; orientador e participantes ficam com a coordenação.
-  await entrarComoResidente(autor, "me2.2@atlas.test");
+  await entrarComoResidente(autor, "r2.2@atlas.test");
   await irPara(autor, "/cientifico/trabalhos/novo");
   await autor.getByLabel("Título").fill(titulo);
   await autor.getByLabel("Tipo de estudo").selectOption("CASE_SERIES");
@@ -23,7 +23,7 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   await autor.getByRole("button", { name: "Criar trabalho" }).click();
   await expect(autor).toHaveURL(/\/cientifico\/trabalhos\/[a-z0-9]+$/);
   await expect(autor.getByRole("heading", { name: titulo, level: 1 })).toBeVisible();
-  await expect(autor.getByText("Responsável", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("Residente ME2 2 (ME2)");
+  await expect(autor.getByText("Responsável", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("Residente R2 2 (R2)");
   await expect(autor.getByText("Orientador", { exact: true }).locator("xpath=following-sibling::dd")).toHaveText("—");
   await expect(autor.getByText("Editar equipe", { exact: false })).toHaveCount(0);
   const urlTrabalho = autor.url();
@@ -65,7 +65,7 @@ test("trabalho científico: residente cria e atualiza, colega só baixa, coorden
   await expect(autor.getByText("Arquivos com macros não são aceitos.", { exact: false })).toBeVisible();
 
   // 7) Colega que não participa vê tudo e baixa o arquivo, mas não edita.
-  await entrarComoResidente(colega, "me1.4@atlas.test");
+  await entrarComoResidente(colega, "r1.4@atlas.test");
   await irPara(colega, urlTrabalho);
   await expect(colega.getByRole("heading", { name: titulo, level: 1 })).toBeVisible();
   await expect(colega.getByText("Editar dados do trabalho")).toHaveCount(0);
@@ -148,7 +148,7 @@ test("Biblioteca: preceptor envia e só apaga o que ele mesmo enviou; residente 
   await expect(preceptor.getByText("O link precisa começar com https://")).toBeVisible();
 
   // Residente vê e abre, mas não envia nem apaga.
-  await entrarComoResidente(residente, "me1.5@atlas.test");
+  await entrarComoResidente(residente, "r1.5@atlas.test");
   await irPara(residente, "/cientifico/biblioteca");
   const proprio = residente.getByRole("listitem").filter({ hasText: "Checklist de revisão (teste automático)" });
   await expect(proprio.getByRole("link", { name: /Abrir link/ })).toBeVisible();
@@ -194,7 +194,7 @@ test("Modelos é uma pasta da Biblioteca com setinha; coordenação cria subpast
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
   expect((await pdf.body()).subarray(0, 4).toString()).toBe("%PDF");
 
-  await entrarComoResidente(residente, "me1.6@atlas.test");
+  await entrarComoResidente(residente, "r1.6@atlas.test");
   await residente.goto("/cientifico/relatorios");
   await expect(residente).toHaveURL(/acesso=negado/);
   expect((await residente.request.get("/cientifico/relatorios/pdf")).status()).toBe(403);
@@ -215,17 +215,17 @@ test("prazo vencido aparece no Início e no sino de todos os participantes; só 
   const orientador = await ctxOrientador.newPage();
 
   // Trabalho de exemplo do seed: etapa "Aguardando aprovação" com data prevista vencida
-  // (responsável me2.1, orientador preceptor1, colaborador me1.1).
-  await entrarComoResidente(colab, "me1.1@atlas.test");
+  // (responsável r2.1, orientador preceptor1, colaborador r1.1).
+  await entrarComoResidente(colab, "r1.1@atlas.test");
   await expect(colab.getByText("Prazos vencidos (1)")).toBeVisible();
   await expect(colab.getByRole("link", { name: /Etapa "Aguardando aprovação" atrasada/ })).toBeVisible();
 
   // Quem não participa do trabalho não vê o prazo.
-  await entrarComoResidente(fora, "me1.6@atlas.test");
+  await entrarComoResidente(fora, "r1.6@atlas.test");
   await expect(fora.getByText(/Prazos vencidos/)).toHaveCount(0);
 
   // O responsável vê no Início e no sino.
-  await entrarComoResidente(resp, "me2.1@atlas.test");
+  await entrarComoResidente(resp, "r2.1@atlas.test");
   await expect(resp.getByText("Prazos vencidos (1)")).toBeVisible();
   await resp.getByRole("button", { name: /Notificações/ }).click();
   const painel = resp.getByRole("region", { name: "Lista de notificações" });
@@ -287,7 +287,7 @@ test("prazo nos próximos 30 dias aparece nos avisos do Início só para os resi
   await expect(admin.getByText("Data salva.")).toBeVisible();
 
   // O residente colaborador vê o aviso no Início, com a data e quantos dias faltam.
-  await entrarComoResidente(colab, "me1.1@atlas.test");
+  await entrarComoResidente(colab, "r1.1@atlas.test");
   await expect(colab.getByText("Prazos próximos (1)")).toBeVisible();
   await expect(
     colab.getByRole("link", { name: `Etapa "Redação" prevista para ${formatoBr(dataEm(10))} (faltam 10 dias): Bloqueio do plano eretor da espinha e dor crônica pós-toracotomia` }),

@@ -95,7 +95,7 @@ export default async function LancarNotas({ searchParams }: PageProps<"/desempen
         {anterior && (
           <p className="mt-3 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-ink-secondary">
             Ano anterior: aparecem os residentes de hoje com o ano que tinham naquele ano da residência
-            (ex.: quem hoje é ME3 aparece como ME2 em {rotuloAnoResidencia(atual.anoInicio - 1)}).
+            (ex.: quem hoje é R3 aparece como R2 em {rotuloAnoResidencia(atual.anoInicio - 1)}).
           </p>
         )}
         <FormularioNotas

@@ -38,7 +38,7 @@ const pessoas: Pessoa[] = [
 ];
 
 // 6 residentes por ano.
-for (const ano of ["ME1", "ME2", "ME3"] as const) {
+for (const ano of ["R1", "R2", "R3"] as const) {
   for (let i = 1; i <= 6; i++) {
     pessoas.push({
       nome: `Residente ${ano} ${i}`,
@@ -50,9 +50,9 @@ for (const ano of ["ME1", "ME2", "ME3"] as const) {
 }
 
 const INICIO_POR_ANO: Record<ResidentYear, string> = {
-  ME1: "2026-03-01",
-  ME2: "2025-03-01",
-  ME3: "2024-03-01",
+  R1: "2026-03-01",
+  R2: "2025-03-01",
+  R3: "2024-03-01",
 };
 
 const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -61,8 +61,8 @@ const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
 async function semearEscalas() {
   // Regra de exemplo, marcada como exemplo até a coordenação confirmar.
   await db.leaveRule.upsert({
-    where: { year_dayType: { year: "ME1", dayType: "SATURDAY" } },
-    create: { year: "ME1", dayType: "SATURDAY", offsetDays: 2, active: true, isExample: true },
+    where: { year_dayType: { year: "R1", dayType: "SATURDAY" } },
+    create: { year: "R1", dayType: "SATURDAY", offsetDays: 2, active: true, isExample: true },
     update: {},
   });
 
@@ -175,8 +175,8 @@ async function semearPedidos() {
   const alvo = async (nome: string) =>
     (await db.user.findFirst({ where: { name: nome, residentProfile: { isNot: null } }, select: { id: true } }))?.id;
   const pedidos = [
-    { nome: "Residente ME1 1", ini: "2026-12-10", fim: "2026-12-11", tipo: "Congresso ou curso", motivo: "Congresso de anestesiologia." },
-    { nome: "Residente ME2 3", ini: "2026-12-18", fim: "2026-12-18", tipo: "Folga", motivo: null },
+    { nome: "Residente R1 1", ini: "2026-12-10", fim: "2026-12-11", tipo: "Congresso ou curso", motivo: "Congresso de anestesiologia." },
+    { nome: "Residente R2 3", ini: "2026-12-18", fim: "2026-12-18", tipo: "Folga", motivo: null },
   ];
   for (const p of pedidos) {
     const residentId = await alvo(p.nome);
@@ -218,7 +218,7 @@ async function semearAvisos() {
         eventDate: dia("2026-12-12"),
         authorId: autor.id,
         audience: "YEAR",
-        targetYear: "ME1",
+        targetYear: "R1",
       },
       {
         title: "Entrega do relatório de estágio",
@@ -243,10 +243,10 @@ async function semearCientifico() {
     por("preceptor1@atlas.test"),
     por("preceptor2@atlas.test"),
     por("preceptor3@atlas.test"),
-    por("me1.1@atlas.test"),
-    por("me1.2@atlas.test"),
-    por("me2.1@atlas.test"),
-    por("me3.1@atlas.test"),
+    por("r1.1@atlas.test"),
+    por("r1.2@atlas.test"),
+    por("r2.1@atlas.test"),
+    por("r3.1@atlas.test"),
   ]);
 
   const hoje = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) + "T00:00:00Z");
@@ -391,7 +391,7 @@ async function semearCientifico() {
 }
 
 /**
- * Desempenho: quadrimestres de 2026/2027 e notas fictícias dos residentes ME2 e ME3 nos anos
+ * Desempenho: quadrimestres de 2026/2027 e notas fictícias dos residentes R2 e R3 nos anos
  * anteriores e nos quadrimestres já encerrados deste ano. Algumas notas ficam abaixo de 7 de propósito.
  * Só roda se ainda não houver notas.
  */
@@ -402,7 +402,7 @@ async function semearDesempenho() {
   });
   if ((await db.termGrade.count()) > 0) return;
 
-  const ANOS = ["ME1", "ME2", "ME3"] as const;
+  const ANOS = ["R1", "R2", "R3"] as const;
   const residentes = await db.residentProfile.findMany({
     where: { user: { email: { endsWith: "@atlas.test" } } },
     select: { userId: true, year: true, user: { select: { email: true } } },
@@ -445,7 +445,7 @@ async function semearDesempenho() {
 /**
  * Avaliação fictícia do 2º quadrimestre de 2026/2027, já finalizada e com as notas publicadas (as notas
  * Ético-profissional fictícias desse quadrimestre já estão no Histórico): a coordenação e os preceptores
- * avaliaram os residentes ME1 (um preceptor optou por não avaliar um deles).
+ * avaliaram os residentes R1 (um preceptor optou por não avaliar um deles).
  */
 async function semearAvaliacao() {
   const termo = await db.academicTerm.findUnique({
@@ -465,7 +465,7 @@ async function semearAvaliacao() {
     select: { id: true, role: true, email: true },
   });
   const residentes = await db.user.findMany({
-    where: { email: { startsWith: "me1." }, residentProfile: { isNot: null } },
+    where: { email: { startsWith: "r1." }, residentProfile: { isNot: null } },
     select: { id: true, email: true },
     orderBy: { email: "asc" },
   });
@@ -506,7 +506,7 @@ async function semearAvaliacao() {
 }
 
 /**
- * Feedback fictício do 2º quadrimestre de 2026/2027, já finalizado: os residentes ME2 avaliaram o
+ * Feedback fictício do 2º quadrimestre de 2026/2027, já finalizado: os residentes R2 avaliaram o
  * Preceptor Um e o Coordenador Teste, alguns com comentário (textos inventados).
  */
 async function semearFeedback() {
@@ -527,7 +527,7 @@ async function semearFeedback() {
     select: { id: true, email: true },
   });
   const residentes = await db.user.findMany({
-    where: { email: { startsWith: "me2." }, residentProfile: { isNot: null } },
+    where: { email: { startsWith: "r2." }, residentProfile: { isNot: null } },
     select: { id: true },
     orderBy: { email: "asc" },
   });
@@ -573,8 +573,8 @@ async function semearOcorrencias() {
   const pessoa = async (email: string) =>
     (await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } })).id;
   const [me2, me3, preceptor1, preceptor2, coordenacao] = await Promise.all([
-    pessoa("me2.4@atlas.test"),
-    pessoa("me3.3@atlas.test"),
+    pessoa("r2.4@atlas.test"),
+    pessoa("r3.3@atlas.test"),
     pessoa("preceptor1@atlas.test"),
     pessoa("preceptor2@atlas.test"),
     pessoa("coordenacao@atlas.test"),

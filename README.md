@@ -39,15 +39,15 @@ Criados por `npm run db:seed`, todos fictícios (domínio `.test`). A senha temp
 |---|---|
 | Coordenador | `coordenacao@atlas.test` |
 | Preceptores | `preceptor1@atlas.test` a `preceptor3@atlas.test` |
-| Residentes | `me1.1@atlas.test` a `me1.6@atlas.test`, `me2.1@...`, `me3.1@...` (6 por ano) |
+| Residentes | `r1.1@atlas.test` a `r1.6@atlas.test`, `r2.1@...`, `r3.1@...` (6 por ano) |
 
 Para voltar ao estado inicial do banco de desenvolvimento: `npx prisma migrate reset` (apaga os dados locais e roda o seed).
 
 ## Dados de demonstração das escalas
-O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio de 2026 dos 18 residentes (estágios de 30 dias e férias), escala de 24/11 a 30/11 **publicada** e de dezembro de 2026 em **rascunho** (Endoscopia, Ambulatório, diurno e noturno), com dois dias sem cobertura no ambulatório para exibir o alerta, e uma regra de folga de exemplo (ME1, plantão no sábado, folga 2 dias depois), marcada como exemplo até a coordenação confirmar.
+O seed também cria (fictícios): serviços, feriados de 2026 e 2027, rodízio de 2026 dos 18 residentes (estágios de 30 dias e férias), escala de 24/11 a 30/11 **publicada** e de dezembro de 2026 em **rascunho** (Endoscopia, Ambulatório, diurno e noturno), com dois dias sem cobertura no ambulatório para exibir o alerta, e uma regra de folga de exemplo (R1, plantão no sábado, folga 2 dias depois), marcada como exemplo até a coordenação confirmar.
 
 ## Dados de demonstração do Científico
-O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa "Aguardando aprovação" **atrasada** (gera pendência no sino do responsável `me2.1` e do orientador `preceptor1`), um observacional retrospectivo com prazo vencido e uma metanálise já publicada, além de duas produções e dois documentos de exemplo (em forma de link) na Biblioteca. As pastas padrão (a pasta "Geral", a pasta "Modelos" e suas 10 categorias) vêm das migrações.
+O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa "Aguardando aprovação" **atrasada** (gera pendência no sino do responsável `r2.1` e do orientador `preceptor1`), um observacional retrospectivo com prazo vencido e uma metanálise já publicada, além de duas produções e dois documentos de exemplo (em forma de link) na Biblioteca. As pastas padrão (a pasta "Geral", a pasta "Modelos" e suas 10 categorias) vêm das migrações.
 
 ## Escalas (o que cada tela faz)
 - **Quadro de rodízio:** estágios e férias por residente e mês, agrupados por ano (todos veem). A coordenação adiciona com o + (a linha sugere o início logo depois do último período, com 30 dias), clica em um período para editar ou excluir (com confirmação), e vê o resumo de residentes por serviço por mês. Períodos sobrepostos ficam com contorno amarelo.

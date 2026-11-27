@@ -37,7 +37,7 @@ test.describe("Exportar a escala do mês em PDF", () => {
     expect(docAdmin.getPageCount()).toBeGreaterThanOrEqual(1);
     expect(docAdmin.getTitle()).toBe("Escala de dezembro de 2026");
 
-    await entrarComoResidente(residente, "me1.1@atlas.test");
+    await entrarComoResidente(residente, "r1.1@atlas.test");
     const pdfResidente = await baixar(residente, "escala-residente.pdf");
     expect(pdfResidente.subarray(0, 5).toString()).toBe("%PDF-");
 

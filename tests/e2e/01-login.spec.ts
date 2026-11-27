@@ -38,7 +38,7 @@ test.describe("Login e permissões por perfil", () => {
   });
 
   test("residente faz o primeiro acesso (senha + termo) e não vê a administração", async ({ page }) => {
-    await entrarComoResidente(page, "me1.1@atlas.test");
+    await entrarComoResidente(page, "r1.1@atlas.test");
     const menu = page.getByRole("navigation", { name: "Principal" });
     await expect(menu.getByRole("button", { name: "Escalas" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Usuários" })).toHaveCount(0);
@@ -46,7 +46,7 @@ test.describe("Login e permissões por perfil", () => {
   });
 
   test("residente que digita a URL da administração é barrado no servidor", async ({ page }) => {
-    await entrarComoResidente(page, "me1.1@atlas.test");
+    await entrarComoResidente(page, "r1.1@atlas.test");
     await page.goto("/admin/usuarios");
     await expect(page).toHaveURL(/acesso=negado/);
     await expect(page.getByRole("alert").filter({ hasText: "não tem acesso" })).toBeVisible();

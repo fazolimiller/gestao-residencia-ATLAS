@@ -11,7 +11,7 @@ test("os avisos ficam no painel do Início: a coordenação publica por ano, só
   const me1 = await ctxMe1.newPage();
   const me2 = await ctxMe2.newPage();
 
-  // 1) Coordenação publica para o ME1 pelo botão "Novo aviso" do painel.
+  // 1) Coordenação publica para o R1 pelo botão "Novo aviso" do painel.
   await entrarComoAdmin(admin);
   await admin.getByRole("button", { name: "Novo aviso" }).click();
   const janela = admin.getByRole("dialog", { name: "Novo aviso" });
@@ -19,14 +19,14 @@ test("os avisos ficam no painel do Início: a coordenação publica por ano, só
   await janela.getByLabel("Texto").fill("Simulado na próxima semana. Chegar 15 minutos antes.");
   await janela.getByLabel("Categoria").selectOption("Prova");
   await janela.getByLabel("Quem recebe").selectOption("YEAR");
-  await janela.getByLabel("Ano da residência").selectOption("ME1");
+  await janela.getByLabel("Ano da residência").selectOption("R1");
   await janela.getByRole("button", { name: "Publicar aviso" }).click();
   await expect(janela).toBeHidden();
   const painelAdmin = admin.getByRole("complementary", { name: "Avisos" });
   await expect(painelAdmin.getByText(titulo)).toBeVisible();
 
-  // 2) Residente do ME1 é notificado, vê o aviso como não lido e, ao abrir, ele passa a lido.
-  await entrarComoResidente(me1, "me1.1@atlas.test");
+  // 2) Residente do R1 é notificado, vê o aviso como não lido e, ao abrir, ele passa a lido.
+  await entrarComoResidente(me1, "r1.1@atlas.test");
   await expect(me1.getByRole("button", { name: /Notificações: \d+ não lida/ })).toBeVisible();
   const painelMe1 = me1.getByRole("complementary", { name: "Avisos" });
   const aviso = painelMe1.getByRole("listitem").filter({ hasText: titulo });
@@ -37,7 +37,7 @@ test("os avisos ficam no painel do Início: a coordenação publica por ano, só
   await expect(painelMe1.getByRole("button", { name: "Novo aviso" })).toHaveCount(0);
 
   // 3) Residente de outro ano não vê o aviso.
-  await entrarComoResidente(me2, "me2.1@atlas.test");
+  await entrarComoResidente(me2, "r2.1@atlas.test");
   await expect(me2.getByRole("complementary", { name: "Avisos" })).toBeVisible();
   await expect(me2.getByText(titulo)).toHaveCount(0);
 
