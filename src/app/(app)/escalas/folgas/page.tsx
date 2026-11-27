@@ -4,7 +4,7 @@ import { CircleCheck, TriangleAlert } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
-import { formatarDiaCalendario, hojeBrasil, hojeDia } from "@/lib/datas";
+import { formatarDiaCalendario, hojeBrasil, hojeDia, SEMANA_CURTA } from "@/lib/datas";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
@@ -19,7 +19,7 @@ import { DecidirPedido } from "./decidir-pedido";
 
 export const metadata: Metadata = { title: "Folgas" };
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEMANA = SEMANA_CURTA;
 const POR_PAGINA = 20;
 
 function periodo(ini: Date, fim: Date) {

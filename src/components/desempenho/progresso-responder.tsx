@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { isoParaBr } from "@/lib/datas";
+import { diasAte, isoParaBr, textoPrazo } from "@/lib/datas";
 import type { SituacaoResposta } from "./selos";
 
 const ORDEM: Record<SituacaoResposta, number> = { pendente: 0, respondida: 1, nao_avaliado: 2 };
@@ -33,8 +33,7 @@ export function ProgressoResponder({
   hoje: string;
   proximo: { nome: string; href: string } | null;
 }) {
-  const dias = Math.round((Date.parse(`${prazo}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000);
-  const quando = dias < 0 ? `venceu há ${-dias} dia${dias === -1 ? "" : "s"}` : dias === 0 ? "vence hoje" : `falta${dias === 1 ? "" : "m"} ${dias} dia${dias === 1 ? "" : "s"}`;
+  const quando = textoPrazo(diasAte(hoje, prazo)).texto;
   return (
     <section
       aria-label="Seu progresso"

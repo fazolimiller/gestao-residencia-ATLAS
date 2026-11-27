@@ -1,3 +1,4 @@
+import { ddmm, diasAte } from "@/lib/datas";
 /**
  * O que acontece na escala se a coordenação aprovar um pedido de folga. Função pura (sem banco):
  * recebe o que o residente já tem escalado no período e devolve avisos em português.
@@ -17,7 +18,6 @@ export type DiariaNoPeriodo = {
 
 export type PlantaoNoPeriodo = { dia: string; tipo: "DAY" | "NIGHT" };
 
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const NOME_PLANTAO = { DAY: "diurno", NIGHT: "noturno" } as const;
 
 export function avisosAoAprovar(diarias: DiariaNoPeriodo[], plantoes: PlantaoNoPeriodo[]): string[] {
@@ -42,5 +42,5 @@ export function avisosAoAprovar(diarias: DiariaNoPeriodo[], plantoes: PlantaoNoP
 
 /** Quantos dias tem o período (inclusive). */
 export function diasDoPeriodo(inicio: string, fim: string): number {
-  return Math.round((Date.parse(`${fim}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86_400_000) + 1;
+  return diasAte(inicio, fim) + 1;
 }

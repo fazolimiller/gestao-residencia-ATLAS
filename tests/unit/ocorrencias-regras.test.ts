@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  diasEntre,
+  diasDecorridos,
   formatarProtocolo,
   podeVerOcorrencia,
   tempoMedioResposta,
@@ -85,8 +85,8 @@ describe("sigilo", () => {
 describe("tempo aguardando resposta", () => {
   const d = (iso: string) => new Date(iso);
   it("conta dias inteiros e escolhe o tom pelos limites de exemplo", () => {
-    expect(diasEntre(d("2026-11-09T10:00:00Z"), d("2026-11-27T09:00:00Z"))).toBe(17);
-    expect(diasEntre(d("2026-11-27T10:00:00Z"), d("2026-11-27T09:00:00Z"))).toBe(0);
+    expect(diasDecorridos(d("2026-11-09T10:00:00Z"), d("2026-11-27T09:00:00Z"))).toBe(17);
+    expect(diasDecorridos(d("2026-11-27T10:00:00Z"), d("2026-11-27T09:00:00Z"))).toBe(0);
     expect(tomAguardando(6)).toBe("normal");
     expect(tomAguardando(7)).toBe("atencao");
     expect(tomAguardando(15)).toBe("atraso");

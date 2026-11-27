@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarPlus, FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
-import { hojeBrasil } from "@/lib/datas";
+import { ddmm, hojeBrasil, SEMANA_CURTA } from "@/lib/datas";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
@@ -21,8 +21,7 @@ import { carregarMinhaEscala, carregarPeriodos, proximasFolgas, type FolgaLista 
 
 export const metadata: Metadata = { title: "Minha escala" };
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const ddmm = (iso: string) => dataCurta(iso).slice(0, 5);
+const SEMANA = SEMANA_CURTA;
 
 const COR_EVENTO: Record<EventoMinha["tipo"], string> = {
   diaria: "bg-active text-petrol-text",

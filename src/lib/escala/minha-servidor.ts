@@ -4,8 +4,9 @@ import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
 import { diaIso, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf } from "@/lib/escala/pdf";
 import { intervaloCalendario, montarCalendario, type EntradaMinha, type PeriodoMinha } from "@/lib/escala/minha";
+import { SEMANA_CURTA } from "@/lib/datas";
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEMANA = SEMANA_CURTA;
 
 /**
  * Carrega a escala de UM residente para o calendário do mês. Só o que já foi publicado:

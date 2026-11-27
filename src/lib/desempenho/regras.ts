@@ -5,6 +5,7 @@
  * 1º (março a junho), 2º (julho a outubro) e 3º (novembro a fevereiro do ano seguinte).
  * Um ano da residência é identificado pelo ano em que começa (2026 = março/2026 a fevereiro/2027).
  */
+import { diasAte } from "@/lib/datas";
 
 export type NumeroQuadrimestre = 1 | 2 | 3;
 
@@ -76,9 +77,7 @@ export const ROTULO_SITUACAO: Record<SituacaoQuadrimestre, string> = {
   futuro: "Futuro",
 };
 
-function diasEntre(inicio: string, fim: string): number {
-  return Math.round((Date.parse(`${fim}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86_400_000);
-}
+const diasEntre = diasAte;
 
 /**
  * Situação do quadrimestre em relação a hoje e, quando em andamento, quantos dias já passaram

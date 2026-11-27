@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { iniciais } from "@/lib/nome-curto";
 import Link from "next/link";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
@@ -26,14 +27,6 @@ const COR_AREA: Record<AreaAuditoria, string> = {
 
 const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
 const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter((x) => !/^\d+$/.test(x) && !/^R\d$/.test(x))
-    .slice(0, 2)
-    .map((x) => x[0])
-    .join("")
-    .toUpperCase();
 
 export default async function Auditoria({ searchParams }: PageProps<"/admin/auditoria">) {
   await exigirPermissao("auditoria.ver");

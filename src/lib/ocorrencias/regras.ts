@@ -127,7 +127,7 @@ export const DIAS_AGUARDANDO = { atencao: 7, atraso: 15 } as const;
 const UM_DIA = 86_400_000;
 
 /** Dias inteiros entre dois instantes (no calendário de São Paulo não importa: conta 24h por dia). */
-export function diasEntre(de: Date, ate: Date): number {
+export function diasDecorridos(de: Date, ate: Date): number {
   return Math.max(0, Math.floor((ate.getTime() - de.getTime()) / UM_DIA));
 }
 

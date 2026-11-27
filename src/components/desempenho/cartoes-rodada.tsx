@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2 } from "lucide-react";
-import { formatarData, isoParaBr } from "@/lib/datas";
+import { diasAte, formatarData, isoParaBr, textoPrazo } from "@/lib/datas";
 import { ROTULO_TIPO, type TipoFormulario } from "@/lib/desempenho/formularios";
 import { chaveQuadrimestre } from "@/lib/desempenho/notas";
 import {
@@ -20,18 +20,6 @@ export type RodadaComProgresso = RodadaResumo & {
   /** Só na Avaliação (no Feedback, anônimo, nunca há nomes): quem ainda não terminou e quanto falta. */
   pendentes?: { nome: string; faltam: number; voce: boolean }[];
 };
-
-/** Dias de calendário de `hoje` até `data` (aaaa-mm-dd); negativo se já passou. */
-function diasAte(data: string, hoje: string): number {
-  return Math.round((Date.parse(`${data}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000);
-}
-
-function textoPrazo(prazo: string, hoje: string): string {
-  const d = diasAte(prazo, hoje);
-  if (d < 0) return `venceu há ${-d} dia${d === -1 ? "" : "s"}`;
-  if (d === 0) return "vence hoje";
-  return `falta${d === 1 ? "" : "m"} ${d} dia${d === 1 ? "" : "s"}`;
-}
 
 /**
  * Faixa do ano da residência (março a fevereiro) com os três quadrimestres e a marca de hoje, quando hoje
@@ -369,7 +357,7 @@ export function ParaVoceResponder({ itens, alvo, hoje }: { itens: ItemParaRespon
                       </>
                     )}{" "}
                     Prazo {isoParaBr(rodada.prazo)} ·{" "}
-                    <span className={`font-semibold ${vencido ? "text-danger" : "text-warning"}`}>{textoPrazo(rodada.prazo, hoje)}</span>
+                    <span className={`font-semibold ${vencido ? "text-danger" : "text-warning"}`}>{textoPrazo(diasAte(hoje, rodada.prazo)).texto}</span>
                   </p>
                   <div
                     role="progressbar"

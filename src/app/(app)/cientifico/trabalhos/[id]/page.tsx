@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { iniciais } from "@/lib/nome-curto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
@@ -117,14 +118,6 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
   const feitas = passos.filter((x) => x.estado === "DONE" || x.estado === "SKIPPED").length;
   const puladas = passos.filter((x) => x.estado === "SKIPPED").length;
   const prazo = projeto.situation === "ACTIVE" && projeto.dueDate ? prazoRelativo(projeto.dueDate, hoje) : null;
-  const iniciais = (nome: string) =>
-    nome
-      .split(/\s+/)
-      .filter((x) => !/^\d+$/.test(x) && !/^R\d$/.test(x))
-      .slice(0, 2)
-      .map((x) => x[0])
-      .join("")
-      .toUpperCase();
   const equipe = [
     ...(lead ? [{ m: lead, papel: "Responsável" }] : []),
     ...(advisor ? [{ m: advisor, papel: "Orientador" }] : []),

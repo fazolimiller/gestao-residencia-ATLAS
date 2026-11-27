@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { formatarData, formatarDiaCalendario } from "@/lib/datas";
 import { podeFazer, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import {
-  diasEntre,
+  diasDecorridos,
   tempoMedioResposta,
   textoAguardando,
   tomAguardando,
@@ -146,7 +146,7 @@ export default async function Ocorrencias({ searchParams }: PageProps<"/desempen
               </thead>
               <tbody>
                 {ocorrencias.map((o) => {
-                  const dias = diasEntre(o.createdAt, o.respondedAt ?? agora);
+                  const dias = diasDecorridos(o.createdAt, o.respondedAt ?? agora);
                   const tom = o.status === "OPEN" ? tomAguardando(dias) : "normal";
                   return (
                     <tr key={o.id} className="align-middle hover:bg-bg/40 [&>td]:border-b [&>td]:border-line [&:last-child>td]:border-0">

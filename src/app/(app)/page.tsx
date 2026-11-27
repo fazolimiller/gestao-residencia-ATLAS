@@ -5,7 +5,7 @@ import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { carregarAvisos } from "@/lib/avisos-servidor";
 import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
-import { hojeBrasil } from "@/lib/datas";
+import { ddmm, hojeBrasil, isoParaBr, nomeDoDiaCompleto, SEMANA_CURTA } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, mesVizinho, paraDate } from "@/lib/escala/servico";
 import { diaDaSemanaNumero } from "@/lib/escala/regras";
@@ -24,11 +24,10 @@ import { PainelAvisos } from "@/components/avisos/painel-avisos";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { nomeCurto } from "@/lib/nome-curto";
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const SEMANA_LONGA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+const SEMANA = SEMANA_CURTA;
 
-const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const dataBr = isoParaBr;
+const diaMes = ddmm;
 
 type Pendencia = { href: string; titulo: string; texto: string; numero: string; legenda: string; nivel: "critico" | "atencao" | "neutro" };
 
@@ -67,7 +66,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const proximos = [...desempenho.abertas, ...proximosCientifico];
 
   const primeiroNome = usuario.nome.split(" ")[0];
-  const dataHoje = `${SEMANA_LONGA[diaDaSemanaNumero(hoje)]}, ${dataBr(hoje)}`;
+  const dataHoje = `${nomeDoDiaCompleto(diaDaSemanaNumero(hoje)).replace(/^./, (c) => c.toUpperCase())}, ${dataBr(hoje)}`;
 
   // Pendências: só o que pede ação de quem está vendo.
   const pendencias: Pendencia[] = [];

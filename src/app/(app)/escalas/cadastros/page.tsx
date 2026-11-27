@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
-import { hojeBrasil } from "@/lib/datas";
+import { hojeBrasil, SEMANA_CURTA } from "@/lib/datas";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { origemFeriado } from "@/lib/escala/feriados";
 import { diaIso } from "@/lib/escala/servico";
@@ -14,7 +14,7 @@ import { BotaoExcluirFeriado, ImportarNacionais, NovoFeriado } from "./feriados-
 export const metadata: Metadata = { title: "Serviços e feriados" };
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEMANA = SEMANA_CURTA;
 const INICIAIS = ["D", "S", "T", "Q", "Q", "S", "S"];
 
 export default async function Cadastros({ searchParams }: PageProps<"/escalas/cadastros">) {

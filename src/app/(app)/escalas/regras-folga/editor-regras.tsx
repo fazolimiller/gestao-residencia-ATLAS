@@ -5,6 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import { salvarRegrasFolga } from "@/server/escala-acoes";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { descreverRegra, diaDaSemanaNumero, folgasPlanejadas, somarDias, type RegraFolga } from "@/lib/escala/regras";
+import { SEMANA_CURTA, SEMANA_NOME } from "@/lib/datas";
 
 type Ano = "R1" | "R2" | "R3";
 type TipoDia = RegraFolga["tipoDia"];
@@ -18,8 +19,8 @@ const LINHAS: { tipo: TipoDia; rotulo: string; ajuda: string }[] = [
   { tipo: "HOLIDAY", rotulo: "Plantão em feriado", ajuda: "Conta a partir do feriado" },
   { tipo: "NIGHT_SHIFT", rotulo: "Plantão noturno", ajuda: "19h às 22h, qualquer dia" },
 ];
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const SEMANA_LONGA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const SEMANA = SEMANA_CURTA;
+const SEMANA_LONGA = SEMANA_NOME;
 
 /** Plantões de exemplo do simulador, a partir do próximo sábado (o feriado é fictício, numa quinta). */
 const CENARIOS = [

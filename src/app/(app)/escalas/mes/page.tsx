@@ -9,7 +9,7 @@ import { BotaoAcao } from "@/components/ui/botao-acao";
 import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
 import { LegendaAnos } from "@/components/escala/etiqueta-ano";
-import { hojeBrasil } from "@/lib/datas";
+import { hojeBrasil, SEMANA_CURTA } from "@/lib/datas";
 import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
 import { dataCurta } from "@/lib/escala/descricao";
 import { colunaAplicavel, diaDaSemanaNumero, diasEntre, ehDiaUtil, type TipoColuna } from "@/lib/escala/regras";
@@ -20,7 +20,7 @@ import { FormularioPeriodoEscala } from "./formulario-periodo";
 
 export const metadata: Metadata = { title: "Escala do mês" };
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEMANA = SEMANA_CURTA;
 
 type Coluna = {
   id: string;

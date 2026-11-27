@@ -6,8 +6,9 @@ import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil } from "@/lib/escala/regras";
 import { diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf, LinhaEscalaPdf } from "@/lib/escala/pdf";
+import { SEMANA_CURTA } from "@/lib/datas";
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const SEMANA = SEMANA_CURTA;
 
 /**
  * Monta a escala do mês para exportação, com a mesma visibilidade da tela:

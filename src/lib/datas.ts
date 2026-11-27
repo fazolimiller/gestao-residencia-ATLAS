@@ -23,10 +23,6 @@ export function formatarDiaCalendario(dia: Date): string {
   }).format(dia);
 }
 
-export function diaDaSemana(dia: Date): string {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long" }).format(dia);
-}
-
 /** Converte "aaaa-mm-dd" em Date UTC; devolve null se a data não existir. */
 export function paraDiaCalendario(texto: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
@@ -64,4 +60,34 @@ export function mascararDataBr(digitado: string): string {
   if (n.length <= 2) return n;
   if (n.length <= 4) return `${n.slice(0, 2)}/${n.slice(2)}`;
   return `${n.slice(0, 2)}/${n.slice(2, 4)}/${n.slice(4)}`;
+}
+
+/** Dias da semana (índice 0 = domingo), abreviados e por extenso. */
+export const SEMANA_CURTA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"] as const;
+export const SEMANA_NOME = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
+
+/** Nome completo do dia da semana: "segunda-feira", "sábado". */
+export function nomeDoDiaCompleto(indice: number): string {
+  return indice >= 1 && indice <= 5 ? `${SEMANA_NOME[indice]}-feira` : SEMANA_NOME[indice];
+}
+
+/** Dias de calendário de `de` até `ate` ("aaaa-mm-dd"); negativo se `ate` vem antes. */
+export function diasAte(de: string, ate: string): number {
+  return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "aaaa-mm-dd" para "dd/mm". */
+export function ddmm(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+/**
+ * Prazo em linguagem simples a partir de quantos dias faltam: "vence hoje", "vence em 12 dias",
+ * "venceu há 3 dias". O tom é "vencido" quando já passou e "perto" até 30 dias.
+ */
+export function textoPrazo(diasRestantes: number): { texto: string; tom: "normal" | "perto" | "vencido" } {
+  const d = diasRestantes;
+  if (d < 0) return { texto: `venceu há ${-d} dia${d === -1 ? "" : "s"}`, tom: "vencido" };
+  if (d === 0) return { texto: "vence hoje", tom: "perto" };
+  return { texto: `vence em ${d} dia${d === 1 ? "" : "s"}`, tom: d <= 30 ? "perto" : "normal" };
 }

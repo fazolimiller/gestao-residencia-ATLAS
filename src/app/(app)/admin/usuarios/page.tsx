@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { iniciais } from "@/lib/nome-curto";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
@@ -30,14 +31,6 @@ const COR_AVATAR: Record<string, string> = {
   RESIDENT: "bg-active text-petrol-text",
 };
 
-const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter((x) => !/^\d+$/.test(x) && !/^R\d$/.test(x))
-    .slice(0, 2)
-    .map((x) => x[0])
-    .join("")
-    .toUpperCase();
 
 export default async function Usuarios({ searchParams }: PageProps<"/admin/usuarios">) {
   const ator = await exigirPermissao("usuarios.gerenciar");

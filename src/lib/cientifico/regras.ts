@@ -2,6 +2,7 @@
  * Regras do módulo Científico. Funções puras (sem banco nem sessão), para testar e reaproveitar
  * no servidor e na interface. O controle real de acesso é sempre refeito no servidor.
  */
+import { textoPrazo } from "@/lib/datas";
 import type { Perfil } from "@/lib/rbac/permissoes";
 
 // ---------------------------------------------------------------------------
@@ -429,9 +430,7 @@ function diasAte(data: Date, hoje: Date): number {
  */
 export function prazoRelativo(data: Date, hoje: Date): { texto: string; tom: "normal" | "perto" | "vencido" } {
   const d = diasAte(data, hoje);
-  if (d < 0) return { texto: `venceu há ${-d} dia${d === -1 ? "" : "s"}`, tom: "vencido" };
-  if (d === 0) return { texto: "vence hoje", tom: "perto" };
-  if (d <= 30) return { texto: `vence em ${d} dia${d === 1 ? "" : "s"}`, tom: "perto" };
+  if (d <= 30) return textoPrazo(d);
   const meses = Math.round(d / 30.4);
   return { texto: meses >= 12 ? `em ${Math.round(d / 365)} ano${d >= 548 ? "s" : ""}` : `em ${meses} meses`, tom: "normal" };
 }

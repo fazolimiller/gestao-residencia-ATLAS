@@ -1,5 +1,6 @@
 import { diaDaSemanaNumero, somarDias } from "./datas";
 import type { AnoResidencia, Dia, RegraFolga, TipoPlantao } from "./tipos";
+import { SEMANA_NOME } from "@/lib/datas";
 
 /**
  * Folga planejada: dado um plantão presencial, devolve os dias de folga que as regras
@@ -29,7 +30,7 @@ export function folgasPlanejadas(args: {
   return [...dias].sort();
 }
 
-const NOMES_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const NOMES_SEMANA = SEMANA_NOME;
 
 /**
  * Traduz uma regra para a tela: "sábado + 2 → segunda", "Folga no dia seguinte", "Sem folga".

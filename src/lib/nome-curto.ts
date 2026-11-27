@@ -9,3 +9,14 @@ export function nomeCurto(nome: string): string {
   if (/^\d+$/.test(ultimo)) return `${partes[0]} ${ultimo}`;
   return `${partes[0]} ${ultimo[0]}.`;
 }
+
+/** Iniciais para o avatar: "Ana Ribeiro" vira "AR" (ignora números e o ano, como "R1"). */
+export function iniciais(nome: string): string {
+  return nome
+    .split(/\s+/)
+    .filter((x) => x && !/^\d+$/.test(x) && !/^R\d$/.test(x))
+    .slice(0, 2)
+    .map((x) => x[0])
+    .join("")
+    .toUpperCase();
+}

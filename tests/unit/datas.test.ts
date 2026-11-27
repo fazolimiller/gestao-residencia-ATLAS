@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brParaIso, formatarData, isoParaBr, mascararDataBr } from "@/lib/datas";
+import { brParaIso, ddmm, diasAte, formatarData, isoParaBr, mascararDataBr, nomeDoDiaCompleto, textoPrazo } from "@/lib/datas";
 
 describe("formatarData", () => {
   it("formata em dd/mm/aaaa no fuso de São Paulo", () => {
@@ -46,5 +46,22 @@ describe("datas em dd/mm/aaaa nos campos", () => {
     expect(mascararDataBr("25112026")).toBe("25/11/2026");
     expect(mascararDataBr("25/11/2026999")).toBe("25/11/2026");
     expect(mascararDataBr("ab25-11")).toBe("25/11");
+  });
+});
+
+describe("utilitários de dias", () => {
+  it("diferença em dias de calendário e dd/mm", () => {
+    expect(diasAte("2026-11-27", "2026-12-15")).toBe(18);
+    expect(diasAte("2026-11-27", "2026-11-24")).toBe(-3);
+    expect(diasAte("2026-12-30", "2027-01-02")).toBe(3);
+    expect(ddmm("2026-11-05")).toBe("05/11");
+  });
+  it("nome do dia e texto de prazo", () => {
+    expect(nomeDoDiaCompleto(1)).toBe("segunda-feira");
+    expect(nomeDoDiaCompleto(6)).toBe("sábado");
+    expect(textoPrazo(0)).toEqual({ texto: "vence hoje", tom: "perto" });
+    expect(textoPrazo(1)).toEqual({ texto: "vence em 1 dia", tom: "perto" });
+    expect(textoPrazo(45)).toEqual({ texto: "vence em 45 dias", tom: "normal" });
+    expect(textoPrazo(-3)).toEqual({ texto: "venceu há 3 dias", tom: "vencido" });
   });
 });

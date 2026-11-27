@@ -6,7 +6,7 @@ import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { formatarData, formatarDiaCalendario } from "@/lib/datas";
 import { formatarTamanho } from "@/lib/cientifico/arquivos";
-import { diasEntre, podeVerOcorrencia, textoAguardando } from "@/lib/ocorrencias/regras";
+import { diasDecorridos, podeVerOcorrencia, textoAguardando } from "@/lib/ocorrencias/regras";
 import { podeFazer, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { cancelarOcorrencia } from "@/server/ocorrencias-acoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
@@ -34,7 +34,7 @@ export default async function DetalheOcorrencia({ params, searchParams }: PagePr
   // Quem não pode ver recebe "não encontrado" (não revela que a ocorrência existe).
   if (!oc || !podeVerOcorrencia({ id: usuario.id, coordenacao }, oc)) notFound();
   const ehAutor = oc.reporterId === usuario.id;
-  const diasAguardando = diasEntre(oc.createdAt, new Date());
+  const diasAguardando = diasDecorridos(oc.createdAt, new Date());
 
   const campo = (rotulo: string, valor: React.ReactNode) => (
     <div>
