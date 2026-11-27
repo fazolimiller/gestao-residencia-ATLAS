@@ -116,34 +116,41 @@ export function proximaDataDo(p: {
   return { proximaData: p.dueDate, proximaDataEtapa: null };
 }
 
-/** Números do topo da lista: em andamento, com atraso, prazos nos próximos 30 dias, concluídos no ano. */
-export async function resumoDosTrabalhos(hoje: Date) {
+/**
+ * Números da lista de trabalhos, numa leitura só: os do topo (em andamento, com atraso, prazos nos
+ * próximos 30 dias, concluídos no ano) e as contagens dos filtros (todos, meus, atrasados, concluídos).
+ */
+export async function numerosDosTrabalhos(usuarioId: string, hoje: Date) {
   const projetos = await db.project.findMany({
     select: {
       situation: true,
       dueDate: true,
       currentStage: true,
       steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
+      members: { where: { userId: usuarioId }, select: { userId: true } },
     },
   });
   const ano = hoje.getUTCFullYear();
-  let andamento = 0;
-  let atrasados = 0;
-  let proximos = 0;
-  let concluidosAno = 0;
+  const resumo = { andamento: 0, atrasados: 0, proximos: 0, concluidosAno: 0 };
+  const contagens = { todos: projetos.length, meus: 0, atrasados: 0, concluidos: 0 };
   for (const p of projetos) {
     const ativo = p.situation === "ACTIVE" && p.currentStage !== "CLOSED";
-    if (ativo) andamento++;
-    if (ativo && (projetoAtrasado(p, p.steps, hoje) || p.steps.some((s) => etapaAtrasada(s, hoje)))) atrasados++;
+    const comEtapaAtrasada = p.steps.some((s) => etapaAtrasada(s, hoje));
+    const atrasado = projetoAtrasado(p, p.steps, hoje);
+    if (p.members.length > 0) contagens.meus++;
+    if (atrasado || (p.situation === "ACTIVE" && comEtapaAtrasada)) contagens.atrasados++;
+    if (p.currentStage === "CLOSED" && p.situation === "ACTIVE") contagens.concluidos++;
+    if (ativo) resumo.andamento++;
+    if (ativo && (atrasado || comEtapaAtrasada)) resumo.atrasados++;
     const { proximaData } = proximaDataDo(p, hoje);
     if (ativo && proximaData) {
       const dias = Math.round((proximaData.getTime() - hoje.getTime()) / 86_400_000);
-      if (dias >= 0 && dias <= 30) proximos++;
+      if (dias >= 0 && dias <= 30) resumo.proximos++;
     }
     const fim = p.steps.find((s) => s.stage === "CLOSED")?.doneDate;
-    if (p.currentStage === "CLOSED" && fim && fim.getUTCFullYear() === ano) concluidosAno++;
+    if (p.currentStage === "CLOSED" && fim && fim.getUTCFullYear() === ano) resumo.concluidosAno++;
   }
-  return { andamento, atrasados, proximos, concluidosAno };
+  return { resumo, contagens };
 }
 
 /** Orientadores que aparecem em algum trabalho, para o filtro da lista. */
@@ -155,23 +162,6 @@ export async function orientadoresDosTrabalhos() {
     orderBy: { user: { name: "asc" } },
   });
   return membros.map((m) => ({ id: m.userId, nome: m.user.name }));
-}
-
-export async function contagensDeTrabalhos(usuarioId: string, hoje: Date) {
-  const [todos, meus, projetos] = await Promise.all([
-    db.project.count(),
-    db.project.count({ where: { members: { some: { userId: usuarioId } } } }),
-    db.project.findMany({
-      select: { situation: true, dueDate: true, currentStage: true, steps: { select: { state: true, plannedDate: true, doneDate: true } } },
-    }),
-  ]);
-  let atrasados = 0;
-  let concluidos = 0;
-  for (const p of projetos) {
-    if (projetoAtrasado(p, p.steps, hoje) || (p.situation === "ACTIVE" && p.steps.some((s) => etapaAtrasada(s, hoje)))) atrasados++;
-    if (p.currentStage === "CLOSED" && p.situation === "ACTIVE") concluidos++;
-  }
-  return { todos, meus, atrasados, concluidos };
 }
 
 export async function carregarProjeto(id: string) {
@@ -207,45 +197,33 @@ export async function pessoasParaEscolha(): Promise<PessoaEscolha[]> {
   return usuarios.map((u) => ({ id: u.id, nome: u.name, perfil: u.role, ano: u.residentProfile?.year ?? null }));
 }
 
-/** Pasta com o caminho até a raiz e o conteúdo, para a Biblioteca. */
-export async function carregarPasta(pastaId: string | undefined) {
-  const raizes = await db.folder.findMany({
-    where: { parentId: null },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true },
-  });
-  const atualId = pastaId ?? raizes[0]?.id;
-  if (!atualId) return { raizes, atual: null as null, caminho: [] as { id: string; name: string }[], subpastas: [], documentos: [] };
+type NoPasta = { id: string; name: string; parentId: string | null };
 
-  const atual = await db.folder.findFirst({ where: { id: atualId }, select: { id: true, name: true, parentId: true } });
-  if (!atual) return { raizes, atual: null as null, caminho: [], subpastas: [], documentos: [] };
+/** Pasta aberta, com o caminho até a raiz (a partir da árvore já lida), as subpastas e os documentos. */
+async function carregarPasta(nos: NoPasta[], pastaId: string | undefined) {
+  const so = (n: NoPasta) => ({ id: n.id, name: n.name });
+  const raizes = nos.filter((n) => n.parentId === null).map(so);
+  const atual = nos.find((n) => n.id === (pastaId ?? raizes[0]?.id));
+  if (!atual) return { raizes, atual: null as null, caminho: [] as { id: string; name: string }[], subpastas: [], documentos: [] };
 
   const caminho: { id: string; name: string }[] = [];
-  let cursor: { id: string; name: string; parentId: string | null } | null = atual;
+  let cursor: NoPasta | undefined = atual;
   for (let i = 0; cursor && i < 8; i++) {
-    caminho.unshift({ id: cursor.id, name: cursor.name });
-    cursor = cursor.parentId
-      ? await db.folder.findUnique({ where: { id: cursor.parentId }, select: { id: true, name: true, parentId: true } })
-      : null;
+    caminho.unshift(so(cursor));
+    const pai: string | null = cursor.parentId;
+    cursor = pai ? nos.find((n) => n.id === pai) : undefined;
   }
 
-  const [subpastas, documentos] = await Promise.all([
-    db.folder.findMany({
-      where: { parentId: atual.id },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true },
-    }),
-    db.document.findMany({
-      where: { folderId: atual.id },
-      orderBy: { updatedAt: "desc" },
-      include: { owner: { select: { name: true } } },
-    }),
-  ]);
-  return { raizes, atual, caminho, subpastas, documentos };
+  const documentos = await db.document.findMany({
+    where: { folderId: atual.id },
+    orderBy: { updatedAt: "desc" },
+    include: { owner: { select: { name: true } } },
+  });
+  return { raizes, atual, caminho, subpastas: nos.filter((n) => n.parentId === atual.id).map(so), documentos };
 }
 
 /** Árvore completa de pastas da área (para o menu lateral da Biblioteca). */
-export async function arvoreDePastas() {
+function arvoreDePastas() {
   return db.folder.findMany({
     where: {},
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -259,11 +237,11 @@ export async function arvoreDePastas() {
  * dessas subpastas. Com `busca`, procura pelo título ou nome do arquivo em toda a Biblioteca.
  */
 export async function dadosDaBiblioteca(pastaId: string | undefined, busca: string) {
-  const [nos, porPasta, pasta] = await Promise.all([
+  const [nos, porPasta] = await Promise.all([
     arvoreDePastas(),
     db.document.groupBy({ by: ["folderId"], where: { folderId: { not: null } }, _count: { _all: true }, _max: { updatedAt: true } }),
-    carregarPasta(pastaId),
   ]);
+  const pasta = await carregarPasta(nos, pastaId);
   const diretos = new Map(porPasta.map((p) => [p.folderId!, p._count._all]));
   const contagens = contarComSubpastas(nos, diretos);
   const caminhoDe = (id: string | null) => {

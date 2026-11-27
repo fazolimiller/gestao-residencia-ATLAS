@@ -6,10 +6,9 @@ import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { nomeCurto } from "@/lib/nome-curto";
 import {
-  contagensDeTrabalhos,
   listarProjetos,
+  numerosDosTrabalhos,
   orientadoresDosTrabalhos,
-  resumoDosTrabalhos,
   type FiltroTrabalhos,
   type ResumoProjeto,
 } from "@/lib/cientifico/consultas";
@@ -116,10 +115,9 @@ export default async function Trabalhos({ searchParams }: PageProps<"/cientifico
   const quadro = p.ver === "quadro";
   const hoje = hojeDia();
 
-  const [projetos, contagens, resumo, orientadores] = await Promise.all([
+  const [projetos, { contagens, resumo }, orientadores] = await Promise.all([
     listarProjetos({ usuarioId: usuario.id, filtro, busca, hoje, tipo: tipo || undefined, orientadorId: orientadorId || undefined }),
-    contagensDeTrabalhos(usuario.id, hoje),
-    resumoDosTrabalhos(hoje),
+    numerosDosTrabalhos(usuario.id, hoje),
     orientadoresDosTrabalhos(),
   ]);
 

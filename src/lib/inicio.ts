@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { listarLocais, listarResidentes } from "@/lib/escala/consultas";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil, somarDias, type AnoResidencia } from "@/lib/escala/regras";
@@ -29,10 +30,11 @@ export type DiaDaSemana = {
   noturno: PessoaEscala[];
 };
 
-async function anos() {
+/** Ano de cada residente; lido uma vez por carregamento da página (cache do React). */
+const anos = cache(async () => {
   const residentes = await listarResidentes();
   return new Map(residentes.map((r) => [r.id, r.ano]));
-}
+});
 
 /** Quem está em cada lugar num dia: escala diária, plantões e folgas. */
 export async function hojeNoServico(hoje: string, publicados: boolean): Promise<HojeNoServico> {

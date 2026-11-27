@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import type { FormKind } from "@/generated/prisma/client";
 import { obterParametros, residentesDoQuadrimestre, type ResidenteLancamento } from "./consultas";
@@ -8,15 +9,15 @@ import { ehNumeroQuadrimestre, type NumeroQuadrimestre, type SituacaoFormulario 
 
 export type Avaliador = { id: string; nome: string; papel: PapelAvaliador };
 
-/** Quem avalia os residentes: preceptores e coordenadores ativos. */
-async function avaliadoresAtivos(): Promise<Avaliador[]> {
+/** Quem avalia os residentes: preceptores e coordenadores ativos (lido uma vez por carregamento). */
+const avaliadoresAtivos = cache(async (): Promise<Avaliador[]> => {
   const usuarios = await db.user.findMany({
     where: { active: true, role: { in: ["COORDINATOR", "PRECEPTOR"] } },
     select: { id: true, name: true, role: true },
     orderBy: { name: "asc" },
   });
   return usuarios.map((u) => ({ id: u.id, nome: u.name, papel: u.role as PapelAvaliador }));
-}
+});
 
 export type RodadaResumo = {
   id: string;

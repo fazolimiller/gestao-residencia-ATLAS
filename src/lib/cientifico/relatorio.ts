@@ -63,19 +63,20 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
   const inicio = new Date(`${ano}-01-01T00:00:00Z`);
   const fim = new Date(`${ano}-12-31T23:59:59Z`);
 
-  const [projetos, producoes, todos, residentesDb] = await Promise.all([
+  const [todos, producoes, residentesDb] = await Promise.all([
+    // Todos os trabalhos (qualquer situação), numa leitura só: fases, tipos, a situação de cada
+    // residente e, dos ativos, as pendências e os orientadores.
     db.project.findMany({
-      where: { situation: "ACTIVE" },
       select: {
         title: true,
         studyType: true,
+        studyTypeOther: true,
         dueDate: true,
         currentStage: true,
         situation: true,
         steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
         members: {
-          where: { role: { in: ["LEAD", "ADVISOR"] } },
-          select: { role: true, user: { select: { name: true, residentProfile: { select: { year: true } } } } },
+          select: { userId: true, role: true, user: { select: { name: true, residentProfile: { select: { year: true } } } } },
         },
       },
     }),
@@ -94,24 +95,13 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
         },
       },
     }),
-    // Todos os trabalhos (qualquer situação), para fases, tipos e a situação de cada residente.
-    db.project.findMany({
-      select: {
-        studyType: true,
-        studyTypeOther: true,
-        dueDate: true,
-        currentStage: true,
-        situation: true,
-        steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
-        members: { select: { userId: true, role: true } },
-      },
-    }),
     db.residentProfile.findMany({
       where: { user: { active: true } },
       select: { userId: true, year: true, user: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
     }),
   ]);
+  const projetos = todos.filter((p) => p.situation === "ACTIVE");
 
   const ativosLista = projetos.filter((p) => p.currentStage !== "CLOSED");
   const encerrados = projetos.length - ativosLista.length;

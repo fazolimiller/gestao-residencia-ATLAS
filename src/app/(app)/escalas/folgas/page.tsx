@@ -4,11 +4,11 @@ import { CircleCheck, TriangleAlert } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
-import { formatarDiaCalendario, hojeBrasil, hojeDia, SEMANA_CURTA } from "@/lib/datas";
+import { formatarDiaCalendario, hojeBrasil, hojeDia, SEMANA_CURTA, ddmm } from "@/lib/datas";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
-import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
+import { nomeDoMes } from "@/lib/escala/descricao";
 import { diaIso, limitesDoMes, mesVizinho, paraDate } from "@/lib/escala/servico";
 import { diaDaSemanaNumero } from "@/lib/escala/regras";
 import { ROTULO_STATUS } from "@/lib/folgas";
@@ -20,7 +20,6 @@ import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Folgas" };
 
-const SEMANA = SEMANA_CURTA;
 const POR_PAGINA = 20;
 
 function periodo(ini: Date, fim: Date) {
@@ -32,8 +31,8 @@ function periodo(ini: Date, fim: Date) {
 /** "Sex 04/12" ou "10/12 a 11/12". */
 function periodoCurto(ini: string, fim: string) {
   return ini === fim
-    ? `${SEMANA[diaDaSemanaNumero(ini)]} ${dataCurta(ini).slice(0, 5)}`
-    : `${dataCurta(ini).slice(0, 5)} a ${dataCurta(fim).slice(0, 5)}`;
+    ? `${SEMANA_CURTA[diaDaSemanaNumero(ini)]} ${ddmm(ini)}`
+    : `${ddmm(ini)} a ${ddmm(fim)}`;
 }
 
 const COR_STATUS = {
@@ -469,14 +468,14 @@ async function VisaoCoordenacao({
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
-                        {ini === fim ? dataCurta(ini).slice(0, 5) : `${dataCurta(ini).slice(0, 5)} a ${dataCurta(fim).slice(0, 5)}`}
+                        {ini === fim ? ddmm(ini) : `${ddmm(ini)} a ${ddmm(fim)}`}
                         <span className="block text-xs text-ink-muted">
                           {dias} dia{dias > 1 ? "s" : ""}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-ink">
                         {r.leaveType}
-                        {trocada && <span className="block text-xs text-ink-muted">de {dataCurta(trocada).slice(0, 5)} para {dataCurta(ini).slice(0, 5)}</span>}
+                        {trocada && <span className="block text-xs text-ink-muted">de {ddmm(trocada)} para {ddmm(ini)}</span>}
                         {r.justification && <span className="block text-xs text-ink-muted">{r.justification}</span>}
                       </td>
                       <td className="px-4 py-3">
@@ -536,16 +535,21 @@ async function contextoDoPedido(residenteId: string, inicio: Date, fim: Date) {
     }),
   ]);
   // Quantos estão escalados em cada local e dia (para saber se fica abaixo do mínimo).
-  const contagens = await Promise.all(
-    diarias.map((d) => db.dailyAssignment.count({ where: { siteId: d.siteId, date: d.date } })),
-  );
+  const grupos = diarias.length
+    ? await db.dailyAssignment.groupBy({
+        by: ["siteId", "date"],
+        where: { siteId: { in: [...new Set(diarias.map((d) => d.siteId))] }, date: { gte: inicio, lte: fim } },
+        _count: { _all: true },
+      })
+    : [];
+  const escaladosEm = new Map(grupos.map((g) => [`${g.siteId}|${g.date.getTime()}`, g._count._all]));
 
-  const dia = (d: Date) => `${SEMANA[d.getUTCDay()]} ${dataCurta(diaIso(d)).slice(0, 5)}`;
+  const dia = (d: Date) => `${SEMANA_CURTA[d.getUTCDay()]} ${ddmm(diaIso(d))}`;
   const itens: ItemContexto[] = [
     ...periodos.map((x) => ({
       chave: x.id,
       rotulo: x.type === "VACATION" ? "Férias" : "Estágio",
-      texto: `${x.type === "VACATION" ? "Férias" : (x.site?.name ?? "Estágio")}${x.site?.kind === "EXTERNAL" ? " (externo)" : ""}, até ${dataCurta(diaIso(x.endDate)).slice(0, 5)}`,
+      texto: `${x.type === "VACATION" ? "Férias" : (x.site?.name ?? "Estágio")}${x.site?.kind === "EXTERNAL" ? " (externo)" : ""}, até ${ddmm(diaIso(x.endDate))}`,
       cor: x.type === "VACATION" ? "bg-gold/25 text-navy" : "bg-bg text-ink-secondary ring-1 ring-inset ring-line",
     })),
     ...diarias.map((x) => ({
@@ -562,7 +566,7 @@ async function contextoDoPedido(residenteId: string, inicio: Date, fim: Date) {
     })),
   ];
   const avisos = avisosAoAprovar(
-    diarias.map((d, i) => ({ dia: diaIso(d.date), local: d.site.name, cobertura: d.site.dailyCoverage, escalados: contagens[i] })),
+    diarias.map((d) => ({ dia: diaIso(d.date), local: d.site.name, cobertura: d.site.dailyCoverage, escalados: escaladosEm.get(`${d.siteId}|${d.date.getTime()}`) ?? 0 })),
     plantoes.map((x) => ({ dia: diaIso(x.shift.date), tipo: x.shift.kind })),
   );
   // Plantões e escalas diárias geram avisos; estágio sozinho é só contexto.

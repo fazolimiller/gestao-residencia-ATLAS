@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import type { ConteudoFormulario, TipoFormulario } from "./formularios";
 import {
@@ -17,7 +18,8 @@ import {
 /** Valores usados se a linha de parâmetros não existir (a migração já a cria com estes valores). */
 const PADRAO: ParametrosDesempenho = { notaMinima: 7, pesoCoordenador: 10, pesoPreceptor: 1 };
 
-export async function obterParametros(): Promise<ParametrosDesempenho> {
+/** Parâmetros do Desempenho (lidos uma vez por carregamento da página). */
+export const obterParametros = cache(async (): Promise<ParametrosDesempenho> => {
   const linha = await db.performanceSettings.findUnique({ where: { id: "default" } });
   if (!linha) return PADRAO;
   return {
@@ -25,7 +27,15 @@ export async function obterParametros(): Promise<ParametrosDesempenho> {
     pesoCoordenador: linha.coordinatorWeight,
     pesoPreceptor: linha.preceptorWeight,
   };
-}
+});
+
+/** Residentes ativos com o ano de cadastro (lidos uma vez por carregamento da página). */
+const perfisDeResidentesAtivos = cache(() =>
+  db.residentProfile.findMany({
+    where: { user: { active: true } },
+    select: { userId: true, year: true, user: { select: { name: true } } },
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // Histórico de notas
@@ -85,10 +95,7 @@ export async function residentesDoQuadrimestre(
 ): Promise<ResidenteLancamento[]> {
   const anoAtual = quadrimestreDaData(hoje).anoInicio;
   const [perfis, termo] = await Promise.all([
-    db.residentProfile.findMany({
-      where: { user: { active: true } },
-      select: { userId: true, year: true, user: { select: { name: true } } },
-    }),
+    perfisDeResidentesAtivos(),
     db.academicTerm.findUnique({
       where: { academicYear_number: { academicYear: anoResidencia, number: numero } },
       select: { grades: true },

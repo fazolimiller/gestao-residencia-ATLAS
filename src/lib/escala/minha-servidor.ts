@@ -1,10 +1,10 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
+import { nomeDoMes } from "@/lib/escala/descricao";
 import { diaIso, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf } from "@/lib/escala/pdf";
 import { intervaloCalendario, montarCalendario, type EntradaMinha, type PeriodoMinha } from "@/lib/escala/minha";
-import { SEMANA_CURTA } from "@/lib/datas";
+import { SEMANA_CURTA, ddmm } from "@/lib/datas";
 
 const SEMANA = SEMANA_CURTA;
 
@@ -112,7 +112,7 @@ export async function proximasFolgas(residenteId: string, hoje: string, limite =
     ...aprovadas.map((f) => {
       const turno = f.shiftAssignment?.shift;
       const origem = turno
-        ? `Pelo ${turno.kind === "DAY" ? "diurno" : "noturno"} de ${SEMANA[turno.date.getUTCDay()]} ${dataCurta(diaIso(turno.date)).slice(0, 5)}`
+        ? `Pelo ${turno.kind === "DAY" ? "diurno" : "noturno"} de ${SEMANA[turno.date.getUTCDay()]} ${ddmm(diaIso(turno.date))}`
         : (f.leaveType ?? "Folga aprovada");
       return {
         id: f.id,
@@ -146,7 +146,7 @@ export function montarPdfIndividual(
     .flat()
     .filter((d) => !d.foraDoMes)
     .map((d) => ({
-      dia: dataCurta(d.dia).slice(0, 5),
+      dia: ddmm(d.dia),
       semana: SEMANA[new Date(`${d.dia}T00:00:00Z`).getUTCDay()],
       feriado: d.feriado,
       naoUtil: d.naoUtil,

@@ -2,11 +2,11 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { UsuarioSessao } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
-import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
+import { nomeDoMes } from "@/lib/escala/descricao";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil } from "@/lib/escala/regras";
 import { diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf, LinhaEscalaPdf } from "@/lib/escala/pdf";
-import { SEMANA_CURTA } from "@/lib/datas";
+import { SEMANA_CURTA, ddmm } from "@/lib/datas";
 
 const SEMANA = SEMANA_CURTA;
 
@@ -63,7 +63,7 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
   const feriadosSet = new Set(feriados.keys());
 
   const linhas: LinhaEscalaPdf[] = diasEntre(inicio, fim).map((d) => ({
-    dia: dataCurta(d).slice(0, 5),
+    dia: ddmm(d),
     semana: SEMANA[diaDaSemanaNumero(d)],
     feriado: feriados.get(d),
     naoUtil: !ehDiaUtil(d, feriadosSet),

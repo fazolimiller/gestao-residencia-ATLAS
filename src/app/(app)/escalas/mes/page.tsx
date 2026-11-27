@@ -9,7 +9,7 @@ import { BotaoAcao } from "@/components/ui/botao-acao";
 import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
 import { LegendaAnos } from "@/components/escala/etiqueta-ano";
-import { hojeBrasil, SEMANA_CURTA } from "@/lib/datas";
+import { hojeBrasil, SEMANA_CURTA, ddmm } from "@/lib/datas";
 import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
 import { dataCurta } from "@/lib/escala/descricao";
 import { colunaAplicavel, diaDaSemanaNumero, diasEntre, ehDiaUtil, type TipoColuna } from "@/lib/escala/regras";
@@ -149,7 +149,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           f.origin === "PLANNED"
             ? "planejada"
             : diaIso(f.endDate) !== diaIso(f.startDate)
-              ? `até ${dataCurta(diaIso(f.endDate)).slice(0, 5)}`
+              ? `até ${ddmm(diaIso(f.endDate))}`
               : undefined,
       }));
   }
@@ -177,7 +177,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     const dom = diaDaSemanaNumero(d);
     const inicioSemana = diasEntre(inicio, d).at(-1 - dom) ?? inicio;
     const fimSemana = diasEntre(d, fim)[6 - dom] ?? fim;
-    return `Semana de ${dataCurta(inicioSemana < inicio ? inicio : inicioSemana).slice(0, 5)} a ${dataCurta(fimSemana).slice(0, 5)}`;
+    return `Semana de ${ddmm(inicioSemana < inicio ? inicio : inicioSemana)} a ${ddmm(fimSemana)}`;
   }
 
   function celula(c: Coluna, d: string, aplicavel: boolean) {
