@@ -98,7 +98,7 @@ export async function listarProjetos(args: {
 }
 
 /** Próxima data a cumprir de um trabalho ativo: etapa aberta com data prevista mais próxima, ou o prazo final. */
-function proximaDataDo(p: {
+export function proximaDataDo(p: {
   situation: SituacaoProjeto;
   dueDate: Date | null;
   steps: { stage: Etapa; state: string; plannedDate: Date | null; doneDate: Date | null }[];

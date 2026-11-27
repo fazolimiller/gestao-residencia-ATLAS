@@ -4,9 +4,14 @@ import {
   ROTULO_ETAPA,
   ROTULO_TIPO_ESTUDO,
   etapaAtrasada,
+  faseDoProjeto,
   projetoAtrasado,
+  situacaoDoResidente,
+  type Fase,
+  type SituacaoResidente,
   type TipoEstudo,
 } from "@/lib/cientifico/regras";
+import { proximaDataDo } from "@/lib/cientifico/consultas";
 import { formatarDiaCalendario } from "@/lib/datas";
 
 export type LinhaOrientador = { nome: string; ativos: number; atrasados: number; trabalhos: string[] };
@@ -21,9 +26,24 @@ export type LinhaProducao = {
   responsavel: string;
 };
 
+export type LinhaResidente = {
+  nome: string;
+  ano: "R1" | "R2" | "R3";
+  ativos: number;
+  papeis: string[];
+  situacao: SituacaoResidente;
+  /** Dias até a próxima data a cumprir, quando a situação é "prazo perto". */
+  diasProximo: number | null;
+};
+
 export type Relatorio = {
   ano: number;
-  resumo: { ativos: number; atrasados: number; encerrados: number; producoes: number };
+  resumo: { ativos: number; atrasados: number; encerrados: number; producoes: number; semTrabalho: number };
+  porFase: Record<Fase, number>;
+  porTipo: { tipo: string; quantidade: number }[];
+  residentes: LinhaResidente[];
+  /** Produções por mês do ano (12 posições). */
+  producoesPorMes: number[];
   ativosPorAno: { ano: string; quantidade: number }[];
   porOrientador: LinhaOrientador[];
   pendencias: LinhaPendencia[];
@@ -43,7 +63,7 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
   const inicio = new Date(`${ano}-01-01T00:00:00Z`);
   const fim = new Date(`${ano}-12-31T23:59:59Z`);
 
-  const [projetos, producoes] = await Promise.all([
+  const [projetos, producoes, todos, residentesDb] = await Promise.all([
     db.project.findMany({
       where: { situation: "ACTIVE" },
       select: {
@@ -73,6 +93,23 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
           select: { title: true, members: { where: { role: "LEAD" }, select: { user: { select: { name: true } } } } },
         },
       },
+    }),
+    // Todos os trabalhos (qualquer situação), para fases, tipos e a situação de cada residente.
+    db.project.findMany({
+      select: {
+        studyType: true,
+        studyTypeOther: true,
+        dueDate: true,
+        currentStage: true,
+        situation: true,
+        steps: { select: { stage: true, state: true, plannedDate: true, doneDate: true } },
+        members: { select: { userId: true, role: true } },
+      },
+    }),
+    db.residentProfile.findMany({
+      where: { user: { active: true } },
+      select: { userId: true, year: true, user: { select: { name: true } } },
+      orderBy: { user: { name: "asc" } },
     }),
   ]);
 
@@ -127,10 +164,58 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
     responsavel: p.project.members[0]?.user.name ?? "—",
   }));
 
+  // Fases e tipos de estudo (todos os trabalhos).
+  const porFase: Record<Fase, number> = { PROJETO: 0, EXECUCAO: 0, PUBLICACAO: 0, ENCERRADO: 0 };
+  const porTipo = new Map<string, number>();
+  for (const p of todos) {
+    porFase[faseDoProjeto(p.currentStage, p.situation)]++;
+    const tipo = p.studyType === "OTHER" && p.studyTypeOther ? p.studyTypeOther : ROTULO_TIPO_ESTUDO[p.studyType as TipoEstudo];
+    porTipo.set(tipo, (porTipo.get(tipo) ?? 0) + 1);
+  }
+
+  // Situação de cada residente, pelos trabalhos em que participa (qualquer papel).
+  const PAPEL = { LEAD: "Responsável", COLLABORATOR: "Colaborador", ADVISOR: "Orientador" } as const;
+  const residentes: LinhaResidente[] = residentesDb.map((r) => {
+    const deles = todos
+      .filter((p) => p.situation !== "CANCELLED" && p.members.some((m) => m.userId === r.userId))
+      .map((p) => {
+        const encerrado = p.situation !== "ACTIVE" || p.currentStage === "CLOSED";
+        const atrasado = !encerrado && (projetoAtrasado(p, p.steps, hoje) || p.steps.some((s) => etapaAtrasada(s, hoje)));
+        const { proximaData } = proximaDataDo(p, hoje);
+        const dias = proximaData ? Math.round((proximaData.getTime() - hoje.getTime()) / 86_400_000) : null;
+        const papel = p.members.find((m) => m.userId === r.userId)!.role;
+        return { encerrado, atrasado, diasAteProximaData: dias, papel };
+      });
+    const situacao = situacaoDoResidente(deles);
+    const ativos = deles.filter((d) => !d.encerrado);
+    const proximos = ativos.map((d) => d.diasAteProximaData).filter((d): d is number => d !== null && d >= 0);
+    return {
+      nome: r.user.name,
+      ano: r.year,
+      ativos: ativos.length,
+      papeis: [...new Set(ativos.map((d) => PAPEL[d.papel]))],
+      situacao,
+      diasProximo: situacao === "PRAZO_PERTO" && proximos.length ? Math.min(...proximos) : null,
+    };
+  });
+
+  const producoesPorMes = Array.from({ length: 12 }, () => 0);
+  for (const p of producoes) producoesPorMes[(p.date ?? p.createdAt).getUTCMonth()]++;
+
   const ordemAno = ["R1", "R2", "R3", "—"];
   return {
     ano,
-    resumo: { ativos: ativosLista.length, atrasados, encerrados, producoes: linhasProducao.length },
+    resumo: {
+      ativos: ativosLista.length,
+      atrasados,
+      encerrados,
+      producoes: linhasProducao.length,
+      semTrabalho: residentes.filter((r) => r.situacao === "SEM_TRABALHO").length,
+    },
+    porFase,
+    porTipo: [...porTipo].map(([tipo, quantidade]) => ({ tipo, quantidade })).sort((a, b) => b.quantidade - a.quantidade),
+    residentes,
+    producoesPorMes,
     ativosPorAno: ordemAno.filter((a) => porAno.has(a)).map((a) => ({ ano: a, quantidade: porAno.get(a) ?? 0 })),
     porOrientador: [...orientadores.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     pendencias: [...pendencias.values()].sort((a, b) => a.residente.localeCompare(b.residente, "pt-BR")),

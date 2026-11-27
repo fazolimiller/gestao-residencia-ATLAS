@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ETAPAS,
   faseDoProjeto,
+  situacaoDoResidente,
   prazoRelativo,
   aplicarMudancaDeEtapa,
   etapaAtrasada,
@@ -344,5 +345,17 @@ describe("fase do trabalho e prazo em linguagem simples", () => {
     expect(prazoRelativo(dia("2026-11-24"), hoje)).toEqual({ texto: "venceu há 3 dias", tom: "vencido" });
     expect(prazoRelativo(dia("2027-03-25"), hoje)).toEqual({ texto: "em 4 meses", tom: "normal" });
     expect(prazoRelativo(dia("2028-11-27"), hoje).texto).toBe("em 2 anos");
+  });
+});
+
+describe("situação do residente no relatório", () => {
+  const t = (encerrado: boolean, atrasado: boolean, dias: number | null) => ({ encerrado, atrasado, diasAteProximaData: dias });
+  it("sem trabalho, concluído, atrasado, prazo perto e em dia", () => {
+    expect(situacaoDoResidente([])).toBe("SEM_TRABALHO");
+    expect(situacaoDoResidente([t(true, false, null)])).toBe("CONCLUIDO");
+    expect(situacaoDoResidente([t(false, false, 90), t(false, true, null)])).toBe("ATRASADO");
+    expect(situacaoDoResidente([t(false, false, 4), t(false, false, 200)])).toBe("PRAZO_PERTO");
+    expect(situacaoDoResidente([t(false, false, 45), t(true, false, null)])).toBe("EM_DIA");
+    expect(situacaoDoResidente([t(false, false, null)])).toBe("EM_DIA");
   });
 });

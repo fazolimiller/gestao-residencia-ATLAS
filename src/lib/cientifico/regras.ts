@@ -435,3 +435,27 @@ export function prazoRelativo(data: Date, hoje: Date): { texto: string; tom: "no
   const meses = Math.round(d / 30.4);
   return { texto: meses >= 12 ? `em ${Math.round(d / 365)} ano${d >= 548 ? "s" : ""}` : `em ${meses} meses`, tom: "normal" };
 }
+
+export type SituacaoResidente = "ATRASADO" | "PRAZO_PERTO" | "EM_DIA" | "CONCLUIDO" | "SEM_TRABALHO";
+export const ROTULO_SITUACAO_RESIDENTE: Record<SituacaoResidente, string> = {
+  ATRASADO: "Etapa atrasada",
+  PRAZO_PERTO: "Prazo perto",
+  EM_DIA: "Em dia",
+  CONCLUIDO: "Concluído",
+  SEM_TRABALHO: "Sem trabalho",
+};
+
+/**
+ * Situação de um residente no relatório, a partir dos trabalhos em que participa: o pior caso vence
+ * (atrasado > prazo em até 30 dias > em dia). Só trabalhos encerrados: concluído. Nenhum: sem trabalho.
+ */
+export function situacaoDoResidente(
+  trabalhos: readonly { encerrado: boolean; atrasado: boolean; diasAteProximaData: number | null }[],
+): SituacaoResidente {
+  if (trabalhos.length === 0) return "SEM_TRABALHO";
+  const ativos = trabalhos.filter((t) => !t.encerrado);
+  if (ativos.length === 0) return "CONCLUIDO";
+  if (ativos.some((t) => t.atrasado)) return "ATRASADO";
+  if (ativos.some((t) => t.diasAteProximaData !== null && t.diasAteProximaData >= 0 && t.diasAteProximaData <= 30)) return "PRAZO_PERTO";
+  return "EM_DIA";
+}
