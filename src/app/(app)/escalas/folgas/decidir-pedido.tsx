@@ -40,18 +40,18 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
 
   return (
     <>
-      <div className="flex gap-2">
+      <div className="flex gap-2 lg:flex-col">
         <button
           type="button"
           onClick={() => setDecisao("APPROVED")}
-          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90"
+          className="flex-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90"
         >
           Aprovar
         </button>
         <button
           type="button"
           onClick={() => setDecisao("REJECTED")}
-          className="rounded-lg border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5"
+          className="flex-1 rounded-lg border border-danger/40 bg-surface px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5"
         >
           Recusar
         </button>
@@ -67,7 +67,9 @@ export function DecidirPedido({ id, nome }: { id: string; nome: string }) {
           {aprovando ? "Aprovar pedido" : "Recusar pedido"}
         </h2>
         <p className="mt-1 text-sm text-ink-secondary">
-          {nome} será notificado(a) da decisão{aprovando ? "" : " e verá a observação"}.
+          {aprovando
+            ? `${nome} será avisado(a), e a folga entra na Escala do mês.`
+            : `${nome} será avisado(a) e verá o motivo.`}
         </p>
         <label htmlFor={`obs-${id}`} className="mt-4 block text-sm font-medium text-navy">
           {aprovando ? "Observação (opcional)" : "Motivo da recusa (obrigatório)"}

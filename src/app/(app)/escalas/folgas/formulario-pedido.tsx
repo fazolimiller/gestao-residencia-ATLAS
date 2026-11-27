@@ -62,7 +62,7 @@ export function FormularioPedido({
       </div>
 
       <div>
-        <label htmlFor="justificativa" className="block text-sm font-medium text-navy">Justificativa (opcional)</label>
+        <label htmlFor="justificativa" className="block text-sm font-medium text-navy">Motivo (opcional)</label>
         <textarea
           id="justificativa"
           name="justificativa"

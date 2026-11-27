@@ -19,7 +19,7 @@ test("o residente pede folga, a coordenação aprova e o residente é avisado", 
   await residente.locator('input[type="date"]').first().fill("2030-12-05");
   await expect(residente.getByLabel("Início")).toHaveValue("05/12/2030");
   await residente.getByLabel("Início").fill(formatoBr(dataPedida));
-  await residente.getByLabel("Justificativa (opcional)").fill("Consulta médica de rotina.");
+  await residente.getByLabel("Motivo (opcional)").fill("Consulta médica de rotina.");
   await residente.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(residente.getByRole("status").filter({ hasText: "Pedido enviado" })).toBeVisible();
   await expect(residente.getByText("Pendente").first()).toBeVisible();
@@ -48,7 +48,10 @@ test("o residente pede folga, a coordenação aprova e o residente é avisado", 
   const aprovacao = admin.getByRole("dialog", { name: "Aprovar pedido" });
   await aprovacao.getByLabel("Observação (opcional)").fill("Aprovado, bom descanso.");
   await aprovacao.getByRole("button", { name: "Aprovar" }).click();
-  await expect(admin.getByRole("listitem").filter({ hasText: nome }).filter({ hasText: "Aprovado" }).first()).toBeVisible();
+  // O pedido sai da fila e vai para o Registro, com a decisão e a observação.
+  const noRegistro = admin.getByRole("row").filter({ hasText: nome }).filter({ hasText: "Aprovado" }).first();
+  await expect(noRegistro).toBeVisible();
+  await expect(noRegistro).toContainText("Aprovado, bom descanso.");
 
   // 4) A folga aprovada aparece na coluna Folga da escala do mês.
   await irPara(admin, `/escalas/mes?mes=${dataPedida.slice(0, 7)}`);
