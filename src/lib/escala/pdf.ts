@@ -70,7 +70,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
   const pdf = await PDFDocument.create();
   pdf.setTitle(limpar(dados.titulo));
   pdf.setAuthor("Atlas");
-  pdf.setCreator("Atlas — Plataforma Integrada de Formação Médica");
+  pdf.setCreator("Atlas — Plataforma Integrada de Ensino Médico");
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const negrito = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -96,7 +96,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
       const x = MARGEM + (logo ? 44 : 0);
       pagina.drawText("ATLAS", { x, y: y - 14, size: 15, font: negrito, color: NAVY });
       pagina.drawLine({ start: { x, y: y - 19 }, end: { x: x + 120, y: y - 19 }, thickness: 0.8, color: OURO });
-      pagina.drawText("Plataforma Integrada de Formação Médica", { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
+      pagina.drawText("Plataforma Integrada de Ensino Médico", { x, y: y - 30, size: 7, font: regular, color: PETROLEO });
       const titulo = limpar(dados.titulo);
       const wt = negrito.widthOfTextAtSize(titulo, 14);
       pagina.drawText(titulo, { x: largura - MARGEM - wt, y: y - 14, size: 14, font: negrito, color: NAVY });

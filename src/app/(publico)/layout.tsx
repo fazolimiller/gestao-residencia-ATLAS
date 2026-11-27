@@ -30,7 +30,7 @@ export default function LayoutPublico({ children }: LayoutProps<"/">) {
 
         <div className="relative max-w-md">
           <p className="text-[1.65rem] font-semibold leading-tight tracking-tight sm:text-3xl lg:text-4xl">
-            Plataforma de Ensino Médico
+            Plataforma Integrada de Ensino Médico
           </p>
           <div className="mt-4 h-px w-14 bg-gold lg:mt-5 lg:w-16" />
           <p className="mt-4 hidden text-base leading-relaxed text-white/75 sm:block lg:mt-5">

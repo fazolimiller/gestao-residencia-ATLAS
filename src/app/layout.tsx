@@ -10,7 +10,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Atlas — Plataforma Integrada de Formação Médica",
+    default: "Atlas — Plataforma Integrada de Ensino Médico",
     template: "%s · Atlas",
   },
   description: "Escalas, folgas e avisos da residência médica de anestesiologia.",

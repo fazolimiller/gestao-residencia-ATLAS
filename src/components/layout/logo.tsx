@@ -46,7 +46,7 @@ export function Logo({ comSubtitulo = false, grande = false, tema = "claro", com
               grande ? "text-xs" : "text-[10px]"
             }`}
           >
-            Plataforma Integrada de Formação Médica
+            Plataforma Integrada de Ensino Médico
           </div>
         )}
       </div>
