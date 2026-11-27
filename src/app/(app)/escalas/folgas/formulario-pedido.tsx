@@ -8,9 +8,17 @@ import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 
 const SELECT = "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink";
 
-export function FormularioPedido({ planejadas }: { planejadas: { id: string; rotulo: string }[] }) {
+export function FormularioPedido({
+  planejadas,
+  trocaInicial,
+}: {
+  planejadas: { id: string; rotulo: string }[];
+  /** Id de uma folga planejada para já abrir o pedido de troca com ela escolhida (atalho da Minha escala). */
+  trocaInicial?: string;
+}) {
+  const trocaValida = trocaInicial && planejadas.some((p) => p.id === trocaInicial) ? trocaInicial : "";
   const [estado, aoEnviar, pendente] = useFormulario(pedirFolga);
-  const [modo, setModo] = useState<"FOLGA" | "TROCA">("FOLGA");
+  const [modo, setModo] = useState<"FOLGA" | "TROCA">(trocaValida ? "TROCA" : "FOLGA");
 
   return (
     <form onSubmit={aoEnviar} className="flex flex-col gap-4" key={estado.ok ?? "novo"}>
@@ -38,7 +46,7 @@ export function FormularioPedido({ planejadas }: { planejadas: { id: string; rot
       ) : (
         <div>
           <label htmlFor="troca" className="block text-sm font-medium text-navy">Folga planejada a trocar</label>
-          <select id="troca" name="troca" defaultValue="" required className={SELECT}>
+          <select id="troca" name="troca" defaultValue={trocaValida} required className={SELECT}>
             <option value="" disabled>Escolha...</option>
             {planejadas.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
           </select>

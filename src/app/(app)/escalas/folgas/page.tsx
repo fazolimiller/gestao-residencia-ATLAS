@@ -35,12 +35,13 @@ function Selo({ status }: { status: keyof typeof ROTULO_STATUS }) {
   );
 }
 
-export default async function Folgas() {
+export default async function Folgas({ searchParams }: PageProps<"/escalas/folgas">) {
   const usuario = await exigirUsuario();
   const hoje = hojeDia();
+  const { troca } = await searchParams;
 
   if (podeFazer(usuario.perfil, "folga.decidir")) return <VisaoCoordenacao hoje={hoje} />;
-  if (podeFazer(usuario.perfil, "folga.pedir")) return <VisaoResidente usuarioId={usuario.id} hoje={hoje} />;
+  if (podeFazer(usuario.perfil, "folga.pedir")) return <VisaoResidente usuarioId={usuario.id} hoje={hoje} troca={typeof troca === "string" ? troca : undefined} />;
 
   return (
     <>
@@ -52,7 +53,7 @@ export default async function Folgas() {
   );
 }
 
-async function VisaoResidente({ usuarioId, hoje }: { usuarioId: string; hoje: Date }) {
+async function VisaoResidente({ usuarioId, hoje, troca }: { usuarioId: string; hoje: Date; troca?: string }) {
   const [pedidos, previstas, planejadas] = await Promise.all([
     db.leaveRequest.findMany({
       where: { residentId: usuarioId, origin: "REQUESTED" },
@@ -105,6 +106,7 @@ async function VisaoResidente({ usuarioId, hoje }: { usuarioId: string; hoje: Da
       <div className="grid gap-6 xl:grid-cols-2">
         <Cartao titulo="Novo pedido">
           <FormularioPedido
+            trocaInicial={troca}
             planejadas={planejadas
               .filter((p) => !emTroca.has(p.id))
               .map((p) => ({ id: p.id, rotulo: formatarDiaCalendario(p.startDate) }))}
