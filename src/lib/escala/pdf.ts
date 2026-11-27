@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { NOME_SISTEMA, SUBTITULO, TITULAR } from "@/lib/marca";
+import { NOME_SISTEMA, SUBTITULO } from "@/lib/marca";
 
 /** Uma linha da escala do mês (um dia). Cada coluna lista os nomes escalados. */
 export type LinhaEscalaPdf = {
@@ -70,7 +70,7 @@ function limpar(texto: string): string {
 export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(limpar(dados.titulo));
-  pdf.setAuthor(TITULAR);
+  pdf.setAuthor(NOME_SISTEMA);
   pdf.setCreator(`${NOME_SISTEMA} — ${SUBTITULO}`);
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -164,7 +164,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
   // Rodapé com legenda e numeração.
   const total = paginas.length;
   paginas.forEach((p, i) => {
-    const numero = `© 2026 ${TITULAR} · Página ${i + 1} de ${total}`;
+    const numero = `Página ${i + 1} de ${total}`;
     p.drawText(numero, {
       x: largura - MARGEM - regular.widthOfTextAtSize(numero, 7.5),
       y: MARGEM - 10,

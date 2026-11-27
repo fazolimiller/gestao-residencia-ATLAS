@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { NOME_SISTEMA, SUBTITULO, TITULAR } from "@/lib/marca";
+import { NOME_SISTEMA, SUBTITULO } from "@/lib/marca";
 import type { Relatorio } from "@/lib/cientifico/relatorio";
 
 // Cores da marca (brand/tokens.css).
@@ -39,7 +39,7 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
   const pdf = await PDFDocument.create();
   const titulo = `Relatório da COREME — Científico ${r.ano}`;
   pdf.setTitle(limpar(titulo));
-  pdf.setAuthor(TITULAR);
+  pdf.setAuthor(NOME_SISTEMA);
   pdf.setCreator(`${NOME_SISTEMA} — ${SUBTITULO}`);
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -136,7 +136,7 @@ export async function gerarPdfRelatorio(r: Relatorio, geradoEm: string, logoPng?
 
   const total = paginas.length;
   paginas.forEach((p, i) => {
-    const numero = `© 2026 ${TITULAR} · Página ${i + 1} de ${total}`;
+    const numero = `Página ${i + 1} de ${total}`;
     p.drawText(numero, { x: largura - MARGEM - regular.widthOfTextAtSize(numero, 7.5), y: MARGEM - 14, size: 7.5, font: regular, color: MUDO });
   });
 
