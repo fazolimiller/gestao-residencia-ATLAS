@@ -12,6 +12,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - Vitest (unidade) e Playwright (fluxos principais)
 - Docker Compose para o PostgreSQL local
 - Arquivos do Científico: driver de armazenamento em `src/lib/armazenamento.ts` (`local` em desenvolvimento e testes, `s3` compatível com S3 em produção; escolher `STORAGE_DRIVER` explicitamente em produção). Bucket sempre privado; download só pelo servidor.
+- Hospedagem: Google Cloud Run (São Paulo; publica a cada push na `main` pelo `Dockerfile`, que aplica as migrações ao iniciar), Neon (PostgreSQL) e Cloudflare R2 (arquivos e backups); backup semanal em `.github/workflows/backup.yml`. Passo a passo em `docs/IMPLANTACAO.md`. IP do cliente: `src/lib/ip-cliente.ts` (conta o `x-forwarded-for` a partir do fim).
 - Andamento (ver `docs/PLANO.md`): os Passos 0 a 4 estão concluídos (Fundação, MVP de escalas, Científico, Desempenho e Dashboard no Início). Única pendência do Desempenho: a Avaliação Prática (`emBreve`), que aguarda o formulário da coordenação. Escala automática (OR-Tools) abandonada por enquanto: não implementar.
 
 ## Idioma e formatos

@@ -2,14 +2,16 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
+import { ipDoCliente } from "@/lib/ip-cliente";
 
 /**
  * Limite de tentativas de login aplicado na ação do servidor (o limitador do Better Auth só vale
  * para o endereço HTTP dele, não para chamadas diretas de `auth.api`). Os contadores ficam no
  * banco, então valem com várias instâncias do app.
  *
- * Atenção em produção: o IP vem de `x-forwarded-for`/`x-real-ip`. Só confie nesses cabeçalhos se o
- * app estiver atrás de um proxy reverso seu, que os sobrescreva.
+ * O IP vem de `x-forwarded-for`, contado a partir do fim (ver `ipDoCliente`). `PROXIES_CONFIAVEIS`
+ * diz quantos proxies há à frente do app (padrão 1, o do Cloud Run). A porta do Node nunca pode
+ * ficar exposta diretamente na internet.
  */
 const JANELA_MS = 60_000;
 export const MAX_POR_PAR = Number(process.env.LOGIN_RATE_MAX) || 5; // IP + e-mail
@@ -17,8 +19,8 @@ export const MAX_POR_IP = (Number(process.env.LOGIN_RATE_MAX) || 5) * 4; // IP, 
 
 export async function obterIp(): Promise<string> {
   const h = await headers();
-  const encaminhado = h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return encaminhado || h.get("x-real-ip") || "desconhecido";
+  const proxies = Number(process.env.PROXIES_CONFIAVEIS) || 1;
+  return ipDoCliente(h.get("x-forwarded-for"), proxies) || h.get("x-real-ip") || "desconhecido";
 }
 
 async function contar(chave: string): Promise<number> {

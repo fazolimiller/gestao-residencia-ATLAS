@@ -111,7 +111,7 @@ Para ligar:
 O Google só aceita retorno para `localhost` ou `https`: no acesso pela rede local (`npm run dev -- --host`, por IP) use e-mail e senha.
 
 ## Produção
-Veja `docs/IMPLANTACAO.md`: variáveis, build, migrações, criação do primeiro coordenador (`npm run criar-coordenador`), backup e a lista de verificação antes de liberar o acesso.
+Hospedagem: **Google Cloud Run** (app, publicado a cada push na `main` pelo `Dockerfile`), **Neon** (PostgreSQL) e **Cloudflare R2** (arquivos e backups). Veja `docs/IMPLANTACAO.md`: variáveis, passo a passo de cada provedor, migrações (aplicadas sozinhas ao iniciar), criação do primeiro coordenador (`npm run criar-coordenador`), backup semanal (`.github/workflows/backup.yml`) e a lista de verificação antes de liberar o acesso.
 
 ## Licença
 

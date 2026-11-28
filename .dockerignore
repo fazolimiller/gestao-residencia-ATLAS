@@ -1,0 +1,16 @@
+node_modules
+.next
+.next-e2e
+.git
+.github
+.env
+.env.*
+!.env.example
+armazenamento
+.armazenamento-e2e
+test-results
+playwright-report
+src/generated
+*.log
+*.tsbuildinfo
+.claude

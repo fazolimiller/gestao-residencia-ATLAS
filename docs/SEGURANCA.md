@@ -23,8 +23,8 @@ Revisão feita ao fim da etapa 7, seguindo a lista das regras de ouro do `CLAUDE
 
 1. **Revisão do termo de uso e privacidade** pela COREME e pela TI/encarregado de dados (`src/lib/termo.ts` é um rascunho).
 2. **Contas de teste:** o banco de produção nunca recebe o seed (ele recusa rodar em produção), então `admin@atlas.test` e as contas fictícias não existem lá. O primeiro coordenador é criado com `npm run criar-coordenador` (veja `docs/IMPLANTACAO.md`).
-3. **HTTPS e proxy reverso.** O IP do cliente vem de `x-forwarded-for`/`x-real-ip`; só confie neles atrás de um proxy seu que sobrescreva esses cabeçalhos. Sem proxy confiável, o limite por IP pode ser contornado.
-4. **Hospedagem no Brasil, backup diário e restauração testada**, acesso restrito ao servidor e ao banco, senha de banco própria (a do `docker-compose.yml` é só de desenvolvimento).
+3. **HTTPS e proxy reverso.** O IP do cliente vem de `x-forwarded-for`, contado a partir do fim (`src/lib/ip-cliente.ts`; `PROXIES_CONFIAVEIS`, padrão 1 para o Cloud Run), porque o começo da lista pode ser inventado. Com outro proxy na frente, ajuste o número; sem proxy confiável, o limite por IP pode ser contornado.
+4. **Hospedagem no Brasil (Cloud Run e Neon em São Paulo; arquivos no R2, fora do Brasil, a constar no termo), backup semanal criptografado e restauração testada**, acesso restrito ao servidor e ao banco, senha de banco própria (a do `docker-compose.yml` é só de desenvolvimento).
 5. **Política de retenção** de dados e de logs, e responsável pelos dados (LGPD).
 6. **`LOGIN_RATE_MAX`** não deve ser definida em produção (existe só para os testes automatizados).
 7. **Dependências:** `npm audit` sem vulnerabilidades em 27/11/2026. O `effect` usado pela CLI do Prisma é forçado para a versão corrigida 3.22.5 (`overrides` no `package.json`); quando o Prisma passar a depender de uma versão corrigida, essa linha pode sair. Repetir `npm audit` antes de cada implantação.
