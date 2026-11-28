@@ -14,6 +14,7 @@
     "db:migrar": "prisma migrate dev",
     "db:gerar": "prisma generate",
     "db:seed": "prisma db seed",
+    "criar-coordenador": "tsx scripts/criar-coordenador.ts",
     "postinstall": "prisma generate",
     "e2e": "playwright test"
   },
@@ -46,5 +47,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "effect": "3.22.5"
   }
 }

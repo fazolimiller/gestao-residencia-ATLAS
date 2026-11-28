@@ -91,6 +91,7 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 | `npm run e2e` | Testes de ponta a ponta (Playwright): login, escala, folgas, avisos, PDF e Científico. Usam o Microsoft Edge instalado, um banco `atlas_e2e` recriado a cada execução e uma cópia de produção na porta 3100; não mexem no banco nem no servidor de desenvolvimento. Exigem o Docker ligado. |
 | `npx prisma migrate dev` | Aplica migrações no banco local |
 | `npm run db:seed` | Popula contas fictícias |
+| `npm run criar-coordenador` | Cria a primeira conta da coordenação ou recupera o acesso de um coordenador (pode rodar em produção). Veja `docs/IMPLANTACAO.md`. |
 
 ## Segurança
 Veja `docs/SEGURANCA.md` (revisão do MVP e o que falta antes de produção).
@@ -108,6 +109,9 @@ Para ligar:
 3. Copie o ID e a chave secreta para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env` e reinicie o servidor.
 
 O Google só aceita retorno para `localhost` ou `https`: no acesso pela rede local (`npm run dev -- --host`, por IP) use e-mail e senha.
+
+## Produção
+Veja `docs/IMPLANTACAO.md`: variáveis, build, migrações, criação do primeiro coordenador (`npm run criar-coordenador`), backup e a lista de verificação antes de liberar o acesso.
 
 ## Licença
 
