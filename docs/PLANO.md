@@ -13,8 +13,8 @@ Documento de referência. Ele resume o que foi decidido na conversa de concepç�
 - **Avisos:** só a coordenação publica; público: todos, residentes de um ano ou um perfil; categorias Geral, Prova, Obrigação e Evento; confirmação de leitura com contador.
 - **Exportação:** a Escala do mês pode ser exportada em PDF por qualquer usuário (folgas, Endoscopia, Ambulatório, Diurno e Noturno), com a mesma visibilidade da tela.
 - **Menu:** grupos com subitens são recolhíveis e começam recolhidos (abrem sozinhos se a página atual estiver dentro deles); a escolha fica lembrada no navegador.
-- **Início:** provisório (saudação e atalhos); virará dashboard no Passo 4.
-- **Próximos passos:** 2 Científico (implementado), 3 Desempenho (Histórico, Avaliação, Avaliação Prática, Feedback e Ocorrências), 4 Dashboard. A escala inteligente foi abandonada por enquanto.
+- **Início:** painel (Passo 4) com o que precisa de atenção, hoje no serviço, plantões dos próximos 7 dias, a escala do residente, avisos e prazos, e acesso rápido.
+- **Andamento:** Passos 0 a 4 concluídos (Fundação, MVP, Científico, Desempenho e Dashboard). Falta só a Avaliação Prática, que aguarda o formulário da coordenação. A escala inteligente foi abandonada por enquanto.
 - **Segurança:** limite de tentativas de login no banco (por IP e por IP + e-mail), cabeçalhos HTTP e CSP em produção, auditoria das ações administrativas. Veja `docs/SEGURANCA.md`.
 
 ## 1. Visão
@@ -151,7 +151,7 @@ Há ainda dois subitens só da coordenação: **Formulários** (`/desempenho/for
 **Auditoria:** lançamento e ajuste de notas, criação e finalização de quadrimestres e formulários, edição de formulários, identificação de autor de feedback e resposta a ocorrência.
 
 ### 3.6 Dashboard (Passo 4)
-A tela Início será um painel com os principais indicadores da residência, consolidando as demais seções (escala, folgas, avisos, trabalhos ativos, avaliações pendentes). Até lá ela é provisória: saudação e atalhos.
+**Implementado.** A tela Início é um painel que consolida as demais seções: "Precisa da sua atenção" (pendências por perfil), "Hoje no serviço", "Plantões dos próximos 7 dias", "Sua escala" (para residentes: hoje, próximo plantão, próxima folga e estágio atual), o painel de Avisos com prazos vencidos e próximos, e o acesso rápido.
 
 ### 3.7 Fora do plano por enquanto
 Escala automática com otimização (OR-Tools), pontos de equidade, trocas de plantão entre residentes, exportação de calendário (iCal), e-mail e WhatsApp, logbook de procedimentos, PWA com notificações push e autenticação em dois fatores. Ficam registrados aqui para uma avaliação futura; a revisão de segurança (`docs/SEGURANCA.md`) recomenda 2FA antes do uso em produção.
