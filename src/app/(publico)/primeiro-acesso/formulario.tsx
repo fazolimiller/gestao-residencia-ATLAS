@@ -5,21 +5,28 @@ import { concluirPrimeiroAcesso } from "@/server/auth-acoes";
 import { BotaoPrimario, CampoSenha, Erro } from "@/components/ui/campos";
 
 export function FormularioPrimeiroAcesso({
-  exigeSenha,
+  senha,
   termo,
 }: {
-  exigeSenha: boolean;
+  /** "opcional": entrou com o Google; sem senha nova, a temporária deixa de valer. */
+  senha: "obrigatoria" | "opcional" | "nenhuma";
   termo: string[];
 }) {
+  const exigeSenha = senha === "obrigatoria";
   const [estado, acao, pendente] = useFormulario(concluirPrimeiroAcesso, {});
   return (
     <form onSubmit={acao} className="flex flex-col gap-5">
-      {exigeSenha && (
-        <>
-          <CampoSenha rotulo="Senha temporária" id="senhaAtual" autoComplete="current-password" required />
-          <CampoSenha rotulo="Nova senha (mínimo de 10 caracteres)" id="novaSenha" autoComplete="new-password" minLength={10} required />
-          <CampoSenha rotulo="Confirme a nova senha" id="confirmacao" autoComplete="new-password" minLength={10} required />
-        </>
+      {senha !== "nenhuma" && (
+        <fieldset className="flex flex-col gap-5">
+          {senha === "opcional" && (
+            <legend className="mb-1 text-sm text-ink-secondary">
+              Senha do Atlas (opcional). Deixe em branco para entrar só com o Google.
+            </legend>
+          )}
+          <CampoSenha rotulo="Senha temporária" id="senhaAtual" autoComplete="current-password" required={exigeSenha} />
+          <CampoSenha rotulo="Nova senha (mínimo de 10 caracteres)" id="novaSenha" autoComplete="new-password" minLength={10} required={exigeSenha} />
+          <CampoSenha rotulo="Confirme a nova senha" id="confirmacao" autoComplete="new-password" minLength={10} required={exigeSenha} />
+        </fieldset>
       )}
       <div
         tabIndex={0}

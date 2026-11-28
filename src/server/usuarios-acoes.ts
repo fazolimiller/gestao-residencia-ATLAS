@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { auth } from "@/lib/auth/auth";
+import { auth, loginGoogleAtivo } from "@/lib/auth/auth";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -23,6 +23,7 @@ const esquemaNovo = z
     perfil: z.enum(["COORDINATOR", "PRECEPTOR", "RESIDENT"], { error: "Escolha o perfil." }),
     ano: z.enum(["R1", "R2", "R3"]).optional(),
     inicio: z.string().optional(),
+    acesso: z.enum(["google", "senha"]).default("senha"),
   })
   .superRefine((v, ctx) => {
     if (v.perfil !== "RESIDENT") return;
@@ -48,17 +49,20 @@ export async function criarUsuario(
     perfil: dados.get("perfil"),
     ano: vazioParaUndefined(dados.get("ano")),
     inicio: vazioParaUndefined(dados.get("inicio")),
+    acesso: vazioParaUndefined(dados.get("acesso")),
   });
   if (!lido.success) return { erro: lido.error.issues[0].message };
   const v = lido.data;
+  const soGoogle = v.acesso === "google";
+  if (soGoogle && !loginGoogleAtivo) return { erro: "O login com Google não está configurado neste servidor." };
 
   if (await db.user.findUnique({ where: { email: v.email }, select: { id: true } })) {
     return { erro: "Já existe uma conta com este e-mail." };
   }
 
-  const senha = gerarSenhaTemporaria();
-  const contexto = await auth.$context;
-  const hash = await contexto.password.hash(senha);
+  // "Só Google": sem senha no Atlas; a pessoa entra pelo Google e, no primeiro acesso, só aceita o termo.
+  const senha = soGoogle ? null : gerarSenhaTemporaria();
+  const hash = senha ? await (await auth.$context).password.hash(senha) : null;
   const id = randomUUID();
 
   await db.user.create({
@@ -69,10 +73,10 @@ export async function criarUsuario(
       emailVerified: true,
       role: v.perfil,
       active: true,
-      mustChangePassword: true,
-      accounts: {
-        create: { id: randomUUID(), accountId: id, providerId: "credential", password: hash },
-      },
+      mustChangePassword: !soGoogle,
+      ...(hash
+        ? { accounts: { create: { id: randomUUID(), accountId: id, providerId: "credential", password: hash } } }
+        : {}),
       ...(v.perfil === "RESIDENT" && v.ano && v.inicio
         ? { residentProfile: { create: { year: v.ano, startDate: new Date(v.inicio) } } }
         : {}),
@@ -85,9 +89,12 @@ export async function criarUsuario(
     acao: "usuario.criado",
     entidade: "user",
     entidadeId: id,
-    resumo: { perfil: v.perfil, ano: v.ano ?? null },
+    resumo: { perfil: v.perfil, ano: v.ano ?? null, acesso: v.acesso },
   });
   revalidatePath("/admin/usuarios");
+  if (!senha) {
+    return { ok: "Conta criada. A pessoa entra com \"Entrar com Google\", usando a conta Google deste e-mail." };
+  }
   return { ok: "Conta criada. Anote a senha temporária: ela não será exibida de novo.", senhaTemporaria: senha };
 }
 
@@ -163,17 +170,23 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
 export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");
 
-  const conta = await db.account.findFirst({
-    where: { userId: usuarioId, providerId: "credential" },
-    select: { id: true },
+  const alvo = await db.user.findUnique({
+    where: { id: usuarioId },
+    select: { id: true, accounts: { where: { providerId: "credential" }, select: { id: true } } },
   });
-  if (!conta) return { erro: "Usuário não encontrado." };
+  if (!alvo) return { erro: "Usuário não encontrado." };
+  const conta = alvo.accounts[0];
 
   const senha = gerarSenhaTemporaria();
   const hash = await (await auth.$context).password.hash(senha);
 
   await db.$transaction([
-    db.account.update({ where: { id: conta.id }, data: { password: hash } }),
+    // Conta "Só Google" ganha aqui a sua primeira senha do Atlas.
+    conta
+      ? db.account.update({ where: { id: conta.id }, data: { password: hash } })
+      : db.account.create({
+          data: { id: randomUUID(), accountId: alvo.id, userId: alvo.id, providerId: "credential", password: hash },
+        }),
     db.user.update({ where: { id: usuarioId }, data: { mustChangePassword: true } }),
     db.session.deleteMany({ where: { userId: usuarioId } }),
   ]);

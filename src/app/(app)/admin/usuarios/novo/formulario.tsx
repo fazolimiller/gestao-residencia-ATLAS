@@ -8,7 +8,20 @@ import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
 const SELECT =
   "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink";
 
-export function FormularioNovoUsuario() {
+const OPCOES_ACESSO = [
+  {
+    v: "google",
+    rotulo: "Só Google",
+    texto: "Entra com \"Entrar com Google\" e a senha do próprio Google. Sem senha no Atlas. O e-mail acima precisa ser o da conta Google.",
+  },
+  {
+    v: "senha",
+    rotulo: "E-mail e senha",
+    texto: "Recebe uma senha temporária e a troca no primeiro acesso.",
+  },
+] as const;
+
+export function FormularioNovoUsuario({ googleAtivo }: { googleAtivo: boolean }) {
   const [estado, acao, pendente] = useFormulario(criarUsuario, {});
   const [perfil, setPerfil] = useState("RESIDENT");
 
@@ -42,6 +55,25 @@ export function FormularioNovoUsuario() {
           </div>
           <Campo rotulo="Data de início da residência" id="inicio" type="date" required />
         </>
+      )}
+      {googleAtivo && (
+        <fieldset>
+          <legend className="block text-sm font-medium text-navy">Forma de acesso</legend>
+          <div className="mt-1.5 flex flex-col gap-2">
+            {OPCOES_ACESSO.map((o) => (
+              <label
+                key={o.v}
+                className="flex cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface px-3 py-2.5 has-[:checked]:border-navy has-[:checked]:bg-active"
+              >
+                <input type="radio" name="acesso" value={o.v} defaultChecked={o.v === "google"} className="mt-1 h-4 w-4" />
+                <span>
+                  <span className="block text-sm font-semibold text-navy">{o.rotulo}</span>
+                  <span className="block text-xs leading-relaxed text-ink-secondary">{o.texto}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       <Erro mensagem={estado.erro} />
       {estado.ok && (

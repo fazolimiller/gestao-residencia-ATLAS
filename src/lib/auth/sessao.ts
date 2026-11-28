@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
+import { PROVEDOR_GOOGLE } from "@/lib/auth/google";
 import { db } from "@/lib/db";
 import { TERMO_VERSAO } from "@/lib/termo";
 import { ehPerfil, podeFazer, type Acao, type Perfil } from "@/lib/rbac/permissoes";
@@ -14,6 +15,8 @@ export type UsuarioSessao = {
   perfil: Perfil;
   trocarSenha: boolean;
   termoAceito: boolean;
+  /** Tem conta Google vinculada (pode entrar sem senha do Atlas). */
+  temGoogle: boolean;
 };
 
 /** Lê a sessão no servidor e confere no banco (perfil e ativo nunca vêm do cliente). */
@@ -31,6 +34,7 @@ export const obterUsuario = cache(async (): Promise<UsuarioSessao | null> => {
       active: true,
       mustChangePassword: true,
       termAcceptances: { where: { termVersion: TERMO_VERSAO }, select: { id: true } },
+      accounts: { where: { providerId: PROVEDOR_GOOGLE }, select: { id: true } },
     },
   });
   if (!usuario || !usuario.active || !ehPerfil(usuario.role)) return null;
@@ -42,6 +46,7 @@ export const obterUsuario = cache(async (): Promise<UsuarioSessao | null> => {
     perfil: usuario.role,
     trocarSenha: usuario.mustChangePassword,
     termoAceito: usuario.termAcceptances.length > 0,
+    temGoogle: usuario.accounts.length > 0,
   };
 });
 

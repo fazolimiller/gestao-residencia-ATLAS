@@ -25,6 +25,7 @@ O app abre em http://localhost:3000 (só neste computador).
 | `DATABASE_URL` | Conexão com o PostgreSQL (o padrão do `.env.example` funciona com o Docker Compose). |
 | `BETTER_AUTH_SECRET` | Segredo das sessões. Gere um valor aleatório longo. |
 | `BETTER_AUTH_URL` | Endereço do app (`http://localhost:3000` em desenvolvimento). |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | (opcional) Login com Google. Sem os dois, o botão não aparece. Veja "Login com Google" abaixo. |
 | `SEED_PASSWORD` | (opcional) senha temporária das contas fictícias do seed. |
 | `STORAGE_DRIVER` | Onde ficam os arquivos do Científico: `local` (disco, padrão em desenvolvimento) ou `s3` (armazenamento de objetos compatível com S3, como Cloudflare R2). **Em produção, escolha explicitamente.** |
 | `STORAGE_LOCAL_DIR` | Pasta do driver `local` (padrão `armazenamento`, ignorada pelo git). |
@@ -94,7 +95,19 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 ## Segurança
 Veja `docs/SEGURANCA.md` (revisão do MVP e o que falta antes de produção).
 
-Sem cadastro público: a coordenação cria as contas e o primeiro acesso exige troca de senha e aceite do termo. As permissões são verificadas no servidor (`src/lib/rbac`). O texto do termo em `src/lib/termo.ts` é um **rascunho** e precisa de revisão da COREME e da TI antes do uso com pessoas reais.
+Sem cadastro público: a coordenação cria as contas e o primeiro acesso exige troca de senha e aceite do termo (contas "Só Google" não têm senha no Atlas e só aceitam o termo). As permissões são verificadas no servidor (`src/lib/rbac`). O texto do termo em `src/lib/termo.ts` é um **rascunho** e precisa de revisão da COREME e da TI antes do uso com pessoas reais.
+
+## Login com Google
+Opcional. O Google só **autentica**: a pessoa precisa ter sido cadastrada pela coordenação com o **mesmo e-mail** da conta Google (Gmail pessoal ou Google Workspace). Conta Google com e-mail não cadastrado recebe uma mensagem de erro; nada é criado. A senha do Google é digitada no próprio Google, e o Atlas não guarda tokens do Google. Contas desativadas não entram, por nenhum dos dois caminhos. A tela Usuários mostra a etiqueta **Google** em quem já vinculou, e a auditoria registra o vínculo.
+
+**Forma de acesso (Nova conta):** com o Google configurado, a coordenação escolhe **Só Google** (padrão) ou **E-mail e senha**. Na conta "Só Google" não existe senha do Atlas nem senha temporária: a pessoa clica em "Entrar com Google" e, no primeiro acesso, só aceita o termo; na lista ela aparece com a etiqueta **Só Google**. Se um dia precisar de senha (por exemplo, sem acesso ao Google), a coordenação usa **Redefinir senha**, que cria uma senha temporária. Quem tem senha e também entra pelo Google pode, no primeiro acesso, deixar a senha em branco: a temporária deixa de valer.
+
+Para ligar:
+1. No [Google Cloud Console](https://console.cloud.google.com), crie um projeto e configure a **tela de consentimento OAuth** (público externo; só os escopos básicos `openid`, `email` e `profile`). Enquanto o app estiver em modo **Teste**, só entram os e-mails listados como usuários de teste; para liberar a todos, publique o app (exige o domínio de produção e um link de política de privacidade).
+2. Em **Credenciais**, crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* e cadastre como URI de redirecionamento `http://localhost:3000/api/auth/callback/google` (desenvolvimento) e, quando houver, `https://<seu-domínio>/api/auth/callback/google` (produção). O mesmo ID aceita os dois.
+3. Copie o ID e a chave secreta para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env` e reinicie o servidor.
+
+O Google só aceita retorno para `localhost` ou `https`: no acesso pela rede local (`npm run dev -- --host`, por IP) use e-mail e senha.
 
 ## Licença
 

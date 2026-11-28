@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
+import { PROVEDOR_GOOGLE } from "@/lib/auth/google";
 import { formatarData } from "@/lib/datas";
 import { ehPerfil, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
@@ -52,20 +53,26 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
       mustChangePassword: true,
       createdAt: true,
       residentProfile: { select: { year: true } },
+      accounts: { select: { providerId: true } },
+      // Conta "Só Google" não troca senha: o primeiro acesso termina quando aceita o termo.
+      termAcceptances: { select: { id: true }, take: 1 },
     },
   });
+  const aguardaPrimeiroAcesso = (u: (typeof todos)[number]) => u.mustChangePassword || u.termAcceptances.length === 0;
+  const temGoogle = (u: (typeof todos)[number]) => u.accounts.some((a) => a.providerId === PROVEDOR_GOOGLE);
+  const temSenha = (u: (typeof todos)[number]) => u.accounts.some((a) => a.providerId === "credential");
 
   const ativos = todos.filter((u) => u.active);
   const conta = (role: string) => ativos.filter((u) => u.role === role).length;
   const porAno = (a: string) => ativos.filter((u) => u.residentProfile?.year === a).length;
-  const aguardam = ativos.filter((u) => u.mustChangePassword).length;
+  const aguardam = ativos.filter(aguardaPrimeiroAcesso).length;
   const inativas = todos.length - ativos.length;
 
   const termo = busca.toLocaleLowerCase("pt-BR");
   const usuarios = todos
     .filter((u) => !perfil || u.role === perfil)
     .filter((u) =>
-      situacao === "ativas" ? u.active : situacao === "primeiro" ? u.active && u.mustChangePassword : situacao === "inativas" ? !u.active : true,
+      situacao === "ativas" ? u.active : situacao === "primeiro" ? u.active && aguardaPrimeiroAcesso(u) : situacao === "inativas" ? !u.active : true,
     )
     .filter((u) => !termo || u.name.toLocaleLowerCase("pt-BR").includes(termo) || u.email.toLocaleLowerCase("pt-BR").includes(termo))
     .sort(
@@ -195,7 +202,14 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                             </span>
                             <span className="min-w-0">
                               <span className={`block font-semibold ${u.active ? "text-navy" : "text-ink-muted"}`}>{u.name}</span>
-                              <span className="block text-xs text-ink-muted">{u.email}</span>
+                              <span className="block text-xs text-ink-muted">
+                                {u.email}
+                                {(temGoogle(u) || !temSenha(u)) && (
+                                  <span title={temSenha(u) ? "Entra também com o Google" : "Entra só com o Google, sem senha no Atlas"} className="ml-1.5 rounded-full bg-bg px-1.5 py-px text-[10.5px] font-semibold text-ink-secondary ring-1 ring-inset ring-line">
+                                    {temSenha(u) ? "Google" : "Só Google"}
+                                  </span>
+                                )}
+                              </span>
                             </span>
                           </span>
                         </td>
@@ -208,7 +222,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                         <td className="px-5 py-2.5">
                           {!u.active ? (
                             <span className="rounded-full bg-bg px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-muted ring-1 ring-inset ring-line">Desativada</span>
-                          ) : u.mustChangePassword ? (
+                          ) : aguardaPrimeiroAcesso(u) ? (
                             <span className="rounded-full bg-warning/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-warning">Aguardando primeiro acesso</span>
                           ) : (
                             <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-success">Ativa</span>

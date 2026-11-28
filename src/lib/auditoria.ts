@@ -39,6 +39,7 @@ const AREA_POR_PREFIXO: Record<string, AreaAuditoria> = {
   ocorrencia: "DESEMPENHO",
   usuario: "CONTAS",
   primeiro_acesso: "CONTAS",
+  conta_google: "CONTAS",
   aviso: "AVISOS",
 };
 
@@ -110,6 +111,7 @@ const ROTULOS: Record<string, string> = {
   "usuario.excluido": "Conta excluída",
   "usuario.senha_redefinida": "Senha redefinida",
   "primeiro_acesso.concluido": "Primeiro acesso concluído",
+  "conta_google.vinculada": "Conta Google vinculada",
 };
 
 /** Rótulo e área de uma ação. Ação desconhecida vira texto legível a partir do código. */
@@ -187,9 +189,12 @@ const ROTULO_CAMPO: Record<string, string> = {
   dias: "dias",
   versao: "versão",
   notasEticasApagadas: "notas Ético-profissional apagadas",
+  soGoogle: "só com Google (senha temporária anulada)",
 };
 
 const VALOR: Record<string, string> = {
+  google: "só Google",
+  senha: "e-mail e senha",
   INTERNAL: "interno",
   EXTERNAL: "externo",
   DAILY: "escala diária",

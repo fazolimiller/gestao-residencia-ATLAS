@@ -1,16 +1,30 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { loginGoogleAtivo } from "@/lib/auth/auth";
+import { mensagemErroGoogle } from "@/lib/auth/google";
 import { obterUsuario } from "@/lib/auth/sessao";
-import { FormularioLogin } from "./formulario";
+import { BotaoGoogle, FormularioLogin } from "./formulario";
 
 export const metadata: Metadata = { title: "Entrar" };
 
-export default async function Login() {
+export default async function Login({ searchParams }: PageProps<"/login">) {
   if (await obterUsuario()) redirect("/");
+  const { error } = await searchParams;
+  const erroGoogle = mensagemErroGoogle(typeof error === "string" ? error : undefined);
   return (
     <>
       <h1 className="mb-8 text-3xl font-semibold tracking-tight text-navy">Entrar</h1>
       <FormularioLogin />
+      {loginGoogleAtivo && (
+        <>
+          <div className="my-6 flex items-center gap-3 text-xs text-ink-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-line" />
+            ou
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <BotaoGoogle erroInicial={erroGoogle} />
+        </>
+      )}
     </>
   );
 }

@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
+import { registrarAuditoria } from "@/lib/audit";
+import { credenciaisGoogle, PROVEDOR_GOOGLE, semTokens } from "@/lib/auth/google";
 
 export const TAMANHO_MINIMO_SENHA = 10;
 
@@ -10,6 +12,10 @@ const origensDaRede = (process.env.ATLAS_IPS_REDE ?? "")
   .split(",")
   .filter(Boolean)
   .map((ip) => `http://${ip}:${process.env.ATLAS_PORTA_DEV ?? "3000"}`);
+
+// Login com Google: só liga quando GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET estão definidos.
+const google = credenciaisGoogle(process.env);
+export const loginGoogleAtivo = google !== null;
 
 export const auth = betterAuth({
   trustedOrigins: origensDaRede,
@@ -20,6 +26,25 @@ export const auth = betterAuth({
     disableSignUp: true,
     minPasswordLength: TAMANHO_MINIMO_SENHA,
     maxPasswordLength: 128,
+  },
+  socialProviders: google
+    ? {
+        google: {
+          ...google,
+          // Sem cadastro pelo Google: só entra quem a coordenação já cadastrou com o mesmo e-mail.
+          disableImplicitSignUp: true,
+          prompt: "select_account",
+        },
+      }
+    : {},
+  account: {
+    accountLinking: {
+      // Vincula a conta Google ao usuário existente de mesmo e-mail, desde que o Google
+      // confirme que o e-mail foi verificado (o Google não entra em trustedProviders).
+      enabled: true,
+      // Não troca nome nem foto cadastrados pela coordenação.
+      updateUserInfoOnLink: false,
+    },
   },
   user: {
     additionalFields: {
@@ -48,6 +73,24 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    account: {
+      // O Google só autentica: não guardamos tokens de acesso.
+      create: {
+        before: async (conta) => ({ data: semTokens(conta) }),
+        after: async (conta) => {
+          if (conta.providerId !== PROVEDOR_GOOGLE) return;
+          await registrarAuditoria({
+            atorId: conta.userId,
+            acao: "conta_google.vinculada",
+            entidade: "user",
+            entidadeId: conta.userId,
+          });
+        },
+      },
+      update: {
+        before: async (conta) => ({ data: semTokens(conta) }),
+      },
+    },
     session: {
       create: {
         before: async (sessao) => {

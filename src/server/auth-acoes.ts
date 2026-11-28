@@ -1,10 +1,12 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { APIError } from "better-auth/api";
-import { auth, TAMANHO_MINIMO_SENHA } from "@/lib/auth/auth";
+import { auth, loginGoogleAtivo, TAMANHO_MINIMO_SENHA } from "@/lib/auth/auth";
+import { PROVEDOR_GOOGLE } from "@/lib/auth/google";
 import { obterUsuario } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -44,6 +46,30 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
   }
   await limparTentativas(ip, lido.data.email);
   redirect("/");
+}
+
+/** Leva à página do Google. A senha é digitada lá; o Atlas recebe só a confirmação do e-mail. */
+export async function entrarComGoogle(): Promise<EstadoForm> {
+  if (!loginGoogleAtivo) return { erro: "O login com Google não está disponível." };
+  let url: string | undefined;
+  try {
+    const r = await auth.api.signInSocial({
+      body: {
+        provider: PROVEDOR_GOOGLE,
+        callbackURL: "/",
+        errorCallbackURL: "/login",
+        disableRedirect: true,
+      },
+      headers: await headers(),
+    });
+    url = r.url;
+  } catch (e) {
+    if (e instanceof APIError && e.statusCode === 429) {
+      return { erro: "Muitas tentativas. Aguarde um minuto e tente de novo." };
+    }
+  }
+  if (!url) return { erro: "Não foi possível falar com o Google. Tente de novo." };
+  redirect(url);
 }
 
 export async function sair() {
@@ -86,7 +112,26 @@ export async function concluirPrimeiroAcesso(
   const usuario = await obterUsuario();
   if (!usuario) redirect("/login");
 
-  if (usuario.trocarSenha) {
+  // Quem tem conta Google pode deixar a senha em branco: entra só pelo Google.
+  const semSenhaNova =
+    usuario.trocarSenha &&
+    usuario.temGoogle &&
+    !dados.get("senhaAtual") &&
+    !dados.get("novaSenha") &&
+    !dados.get("confirmacao");
+
+  if (semSenhaNova) {
+    const lido = esquemaSoAceite.safeParse({ aceite: dados.get("aceite") ?? undefined });
+    if (!lido.success) return { erro: lido.error.issues[0].message };
+    // A senha temporária deixa de valer: troca por um segredo aleatório que ninguém conhece.
+    // Para voltar a entrar com senha, a coordenação usa "Redefinir senha".
+    const contexto = await auth.$context;
+    const hash = await contexto.password.hash(randomBytes(32).toString("base64url"));
+    await db.account.updateMany({
+      where: { userId: usuario.id, providerId: "credential" },
+      data: { password: hash },
+    });
+  } else if (usuario.trocarSenha) {
     const lido = esquemaPrimeiroAcesso.safeParse({
       senhaAtual: dados.get("senhaAtual"),
       novaSenha: dados.get("novaSenha"),
@@ -125,7 +170,7 @@ export async function concluirPrimeiroAcesso(
     acao: "primeiro_acesso.concluido",
     entidade: "user",
     entidadeId: usuario.id,
-    resumo: { termo: TERMO_VERSAO },
+    resumo: { termo: TERMO_VERSAO, ...(semSenhaNova ? { soGoogle: true } : {}) },
   });
   redirect("/");
 }
