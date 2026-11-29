@@ -22,6 +22,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!login|api/auth|_next/static|_next/image|marca|favicon|apple-touch-icon|icon-|site\\.webmanifest).*)",
+    "/((?!login|privacidade|api/auth|_next/static|_next/image|marca|favicon|apple-touch-icon|icon-|site\\.webmanifest).*)",
   ],
 };

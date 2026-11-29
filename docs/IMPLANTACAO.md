@@ -134,4 +134,5 @@ Apague o `atlas.dump` ao terminar. Numa restauração real, use a conexão do ba
 - [ ] Alerta de orçamento criado no Google Cloud.
 - [ ] Dois coordenadores ativos.
 - [ ] Login com Google testado com uma conta real (se for usado).
+- [ ] App do Google publicado (Google Auth Platform › Público), com o Branding apontando para `/privacidade`.
 - [ ] `npm audit` sem vulnerabilidades altas.

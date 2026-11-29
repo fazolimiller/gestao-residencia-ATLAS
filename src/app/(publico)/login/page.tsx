@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loginGoogleAtivo } from "@/lib/auth/auth";
 import { mensagemErroGoogle } from "@/lib/auth/google";
@@ -25,6 +26,11 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <BotaoGoogle erroInicial={erroGoogle} />
         </>
       )}
+      <p className="mt-8 text-center text-sm">
+        <Link href="/privacidade" className="text-petrol-text underline underline-offset-4 hover:text-navy">
+          Termo de uso e privacidade
+        </Link>
+      </p>
     </>
   );
 }

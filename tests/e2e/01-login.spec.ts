@@ -28,6 +28,14 @@ test.describe("Login e permissões por perfil", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
+  test("o termo de uso e privacidade abre sem login, pelo link da tela de entrada", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("link", { name: "Termo de uso e privacidade" }).click();
+    await expect(page).toHaveURL(/\/privacidade$/);
+    await expect(page.getByRole("heading", { name: "Termo de uso e privacidade do Atlas", level: 1 })).toBeVisible();
+    await expect(page.getByText("Onde ficam os dados")).toBeVisible();
+  });
+
   test("a coordenação entra e vê o menu de administração", async ({ page }) => {
     await entrarComoAdmin(page);
     const menu = page.getByRole("navigation", { name: "Principal" });
