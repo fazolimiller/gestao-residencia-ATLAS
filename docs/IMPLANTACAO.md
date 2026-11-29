@@ -6,7 +6,7 @@ Guia geral, válido para qualquer hospedagem que rode Node.js e PostgreSQL. O pr
 | Peça | Requisito |
 |---|---|
 | Aplicação | Node.js 24 ou mais novo, com `npm`. Um processo que fique sempre de pé (`npm start`). |
-| Banco | PostgreSQL 17 (a mesma versão do desenvolvimento), gerenciado e com backup (ver seção 6). |
+| Banco | PostgreSQL 17 ou 18 (o desenvolvimento usa 17; a produção no Neon, 18), gerenciado e com backup (ver seção 6). |
 | Arquivos | Armazenamento compatível com S3, com **bucket privado** (ex.: Cloudflare R2). O disco do servidor não serve: some ao reimplantar e não tem backup. |
 | Endereço | Um domínio (ex.: `atlas.seudominio.com.br`) com **HTTPS**. O login com Google e os cookies seguros exigem HTTPS. |
 | Região | De preferência no Brasil (LGPD). |
@@ -64,14 +64,14 @@ O Atlas precisa ficar atrás de um proxy com HTTPS (o do próprio provedor, ou C
 | Peça | Onde | Plano |
 |---|---|---|
 | Aplicação | Google Cloud Run, região `southamerica-east1` (São Paulo) | Cota gratuita mensal. Exige conta de faturamento (cartão). |
-| Banco | Neon, região AWS São Paulo, PostgreSQL 17 | Gratuito (0,5 GB). |
+| Banco | Neon, região AWS São Paulo, PostgreSQL 18 | Gratuito (0,5 GB). |
 | Arquivos e backups | Cloudflare R2, dois buckets privados | Gratuito até 10 GB. Pode pedir cartão para ativar o R2. |
 | Publicação | O Cloud Build monta a imagem do `Dockerfile` a cada push na `main` | Cota gratuita mensal de minutos de build. |
 
 Os limites gratuitos mudam: confira nas páginas de preço de cada provedor. O R2 não oferece região no Brasil; a transferência internacional dos arquivos deve constar no termo de privacidade (LGPD).
 
 ### 7.1 Banco (Neon)
-1. Em [neon.tech](https://neon.tech), crie um projeto com **PostgreSQL 17** na região **AWS São Paulo (sa-east-1)**.
+1. Em [neon.tech](https://neon.tech), crie um projeto com **PostgreSQL 18** (o padrão) na região **AWS São Paulo (sa-east-1)**.
 2. Em **Connect**, copie a conexão **direta** (desligue "Connection pooling": o endereço **não** pode ter `-pooler`). Ela termina com `?sslmode=require`. É o `DATABASE_URL` do app e o `BACKUP_DATABASE_URL` do backup. A conexão direta é necessária para as migrações.
 3. Não é preciso criar tabelas: o app aplica as migrações sozinho ao iniciar.
 
@@ -119,7 +119,7 @@ O arquivo `.github/workflows/backup.yml` roda todo domingo às 3h (Brasília): c
 3. Rode uma vez à mão (**Actions › Backup semanal › Run workflow**) e confira o arquivo no bucket.
 4. Se o GitHub avisar que desativou o agendamento por falta de atividade no repositório, reative em Actions.
 
-**Restaurar** (e testar a restauração antes de liberar o acesso): no Neon, crie um **branch** do banco para o teste (não mexe no banco principal). Baixe o arquivo `.dump.gpg` do bucket e rode, num terminal com `gpg` e o cliente do PostgreSQL 17:
+**Restaurar** (e testar a restauração antes de liberar o acesso): no Neon, crie um **branch** do banco para o teste (não mexe no banco principal). Baixe o arquivo `.dump.gpg` do bucket e rode, num terminal com `gpg` e o cliente do PostgreSQL **18** (versões mais antigas do `pg_restore` não abrem o arquivo):
 ```
 gpg --decrypt atlas-AAAA-MM-DD.dump.gpg > atlas.dump
 pg_restore --no-owner --no-privileges --clean --if-exists -d "<conexão do branch de teste>" atlas.dump

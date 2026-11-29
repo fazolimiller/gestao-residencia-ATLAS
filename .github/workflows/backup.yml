@@ -37,13 +37,13 @@ jobs:
       R2_BUCKET_DOCUMENTOS: ${{ secrets.R2_BUCKET_DOCUMENTOS }}
       R2_BUCKET_BACKUP: ${{ secrets.R2_BUCKET_BACKUP }}
     steps:
-      - name: Instalar o cliente do PostgreSQL 17
+      - name: Instalar o cliente do PostgreSQL 18 (copia bancos 17 e 18)
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-17
+          sudo apt-get install -y -qq postgresql-client-18
 
       - name: Copiar e criptografar o banco
         env:
@@ -53,7 +53,7 @@ jobs:
           set -euo pipefail
           umask 077
           arquivo="atlas-$(date -u +%Y-%m-%d).dump.gpg"
-          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-privileges "$BACKUP_DATABASE_URL" \
             | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 --output "$arquivo" 3<<<"$BACKUP_SENHA"
           test -s "$arquivo"
           echo "ARQUIVO=$arquivo" >> "$GITHUB_ENV"
