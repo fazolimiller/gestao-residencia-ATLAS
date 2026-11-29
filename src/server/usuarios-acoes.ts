@@ -7,6 +7,7 @@ import { auth, loginGoogleAtivo } from "@/lib/auth/auth";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { motivoParaNaoExcluir } from "@/lib/exclusao-usuario";
 import { gerarSenhaTemporaria } from "@/lib/senha-temporaria";
 
 export type EstadoUsuario = {
@@ -143,9 +144,33 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
 
   const alvo = await db.user.findUnique({
     where: { id: usuarioId },
-    select: { id: true, role: true, active: true, residentProfile: { select: { year: true } } },
+    select: {
+      id: true,
+      role: true,
+      active: true,
+      residentProfile: { select: { year: true } },
+      _count: {
+        select: {
+          projectsCreated: true,
+          productionsCreated: true,
+          documentsOwned: true,
+          occurrencesReported: true,
+          occurrencesInvolving: true,
+          occurrencesAnswered: true,
+        },
+      },
+    },
   });
   if (!alvo) return { erro: "Usuário não encontrado." };
+
+  const c = alvo._count;
+  const motivo = motivoParaNaoExcluir({
+    trabalhos: c.projectsCreated,
+    producoes: c.productionsCreated,
+    documentos: c.documentsOwned,
+    ocorrencias: c.occurrencesReported + c.occurrencesInvolving + c.occurrencesAnswered,
+  });
+  if (motivo) return { erro: motivo };
 
   if (alvo.role === "COORDINATOR" && alvo.active) {
     const outros = await db.user.count({
@@ -154,7 +179,15 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
     if (outros === 0) return { erro: "É preciso manter ao menos um coordenador ativo." };
   }
 
-  await db.user.delete({ where: { id: alvo.id } });
+  try {
+    await db.user.delete({ where: { id: alvo.id } });
+  } catch (e) {
+    // Algum outro registro ainda aponta para a conta (chave estrangeira).
+    if ((e as { code?: string }).code === "P2003") {
+      return { erro: "Esta conta tem registros no histórico da residência e não pode ser excluída. Use Desativar." };
+    }
+    throw e;
+  }
   await registrarAuditoria({
     atorId: ator.id,
     acao: "usuario.excluido",

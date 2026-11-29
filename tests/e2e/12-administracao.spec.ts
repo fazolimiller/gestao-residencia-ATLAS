@@ -26,6 +26,20 @@ test("usuários: resumo, busca, filtros e ações no menu ⋯", async ({ page })
   await expect(linha).not.toContainText("Desativada");
 });
 
+test("usuários: conta ligada a trabalho científico não é excluída, com mensagem clara", async ({ page }) => {
+  await entrarComoAdmin(page);
+  await irPara(page, "/admin/usuarios");
+  const linha = page.getByRole("row").filter({ hasText: "Preceptor Dois" });
+  await linha.getByLabel("Mais ações: Preceptor Dois").click();
+  await linha.getByRole("button", { name: "Excluir" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Excluir conta permanentemente?" });
+  await dialogo.getByRole("button", { name: "Excluir conta" }).click();
+  await expect(dialogo).toContainText("ligada a 1 trabalho científico");
+  await expect(dialogo).toContainText("Use Desativar");
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Preceptor Dois" })).toBeVisible();
+});
+
 test("auditoria: ações em português, por área e por pessoa", async ({ page }) => {
   await entrarComoAdmin(page);
   await irPara(page, "/admin/auditoria?periodo=tudo");

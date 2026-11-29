@@ -45,7 +45,7 @@ export function AcoesUsuario({
     },
     excluir: {
       titulo: "Excluir conta permanentemente?",
-      mensagem: `Esta ação não pode ser desfeita. A conta de ${nome} e tudo ligado a ela (estágios, plantões, escalas diárias e folgas) serão apagados. Para só bloquear o acesso e manter o histórico, use Desativar.`,
+      mensagem: `Esta ação não pode ser desfeita. A conta de ${nome} e tudo ligado a ela (estágios, plantões, escalas diárias e folgas) serão apagados. Contas ligadas a trabalhos, documentos ou ocorrências não podem ser excluídas. Para só bloquear o acesso e manter o histórico, use Desativar.`,
       rotulo: "Excluir conta",
       perigo: true,
     },
