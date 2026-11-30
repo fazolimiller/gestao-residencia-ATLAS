@@ -38,3 +38,12 @@ describe("auditoria legível", () => {
     expect(detalharResumo("x.y", { totalApagado: 2, notasEticasApagadas: 0 })).toBe("total apagado: 2 · notas Ético-profissional apagadas: 0");
   });
 });
+
+describe("faltas e atrasos na auditoria", () => {
+  it("ações de faltas ficam no Desempenho, com rótulo e detalhe legíveis", () => {
+    expect(descreverAcao("faltas.excluido")).toEqual({ rotulo: "Falta ou atraso excluído", area: "DESEMPENHO" });
+    expect(detalharResumo("faltas.registrado", { residenteId: "459a54b1-f71c-4e76-afe1-7c61d12b6ca0", tipo: "LATENESS", data: "2026-11-26", justificada: false })).toBe(
+      "tipo: atraso · data: 26/11/2026 · justificado: não",
+    );
+  });
+});

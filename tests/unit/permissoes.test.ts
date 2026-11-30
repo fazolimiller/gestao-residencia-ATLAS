@@ -28,6 +28,8 @@ const TODAS: Acao[] = [
   "desempenho.identificar_autor",
   "ocorrencia.enviar",
   "ocorrencia.responder",
+  "faltas.registrar",
+  "faltas.apreciar",
 ];
 
 // O que só faz sentido para quem é avaliado ou relata: a coordenação não pede folga, não tem
@@ -48,7 +50,7 @@ describe("matriz de permissões", () => {
     expect(permitidas("COORDINATOR")).toEqual(TODAS.filter((a) => !SO_DE_QUEM_E_AVALIADO.includes(a)).sort());
   });
 
-  it("preceptor vê escala, lê avisos, cria trabalhos, envia à Biblioteca, avalia, vê o próprio feedback e envia ocorrências", () => {
+  it("preceptor vê escala, lê avisos, cria trabalhos, envia à Biblioteca, avalia, vê o próprio feedback, envia ocorrências e registra faltas", () => {
     expect(permitidas("PRECEPTOR")).toEqual(
       [
         "aviso.ler",
@@ -59,6 +61,7 @@ describe("matriz de permissões", () => {
         "desempenho.avaliar",
         "desempenho.feedback_proprio",
         "ocorrencia.enviar",
+        "faltas.registrar",
       ].sort(),
     );
   });
@@ -152,5 +155,18 @@ describe("egresso (concluiu a residência)", () => {
     expect(podeEditarProjeto("GRADUATE", "LEAD")).toBe(false);
     expect(podeConduzirEtapas("GRADUATE", "ADVISOR")).toBe(false);
     expect(podeEnviarDocumento({ perfil: "GRADUATE", contexto: { area: "PROJECT" }, papelNoProjeto: "LEAD" })).toBe(false);
+  });
+});
+
+describe("faltas e atrasos", () => {
+  it("coordenação registra e aprecia; preceptor só registra; residente e egresso não têm acesso", () => {
+    expect(podeFazer("COORDINATOR", "faltas.registrar")).toBe(true);
+    expect(podeFazer("COORDINATOR", "faltas.apreciar")).toBe(true);
+    expect(podeFazer("PRECEPTOR", "faltas.registrar")).toBe(true);
+    expect(podeFazer("PRECEPTOR", "faltas.apreciar")).toBe(false);
+    for (const perfil of ["RESIDENT", "GRADUATE"] as const) {
+      expect(podeFazer(perfil, "faltas.registrar")).toBe(false);
+      expect(podeFazer(perfil, "faltas.apreciar")).toBe(false);
+    }
   });
 });

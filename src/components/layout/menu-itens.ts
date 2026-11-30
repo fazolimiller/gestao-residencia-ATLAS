@@ -1,5 +1,6 @@
 import type { Acao } from "@/lib/rbac/permissoes";
 import {
+  AlarmClock,
   BarChart3,
   FileWarning,
   GraduationCap,
@@ -83,6 +84,7 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/desempenho/avaliacao-pratica", rotulo: "Avaliação Prática", icone: Stethoscope, admin: true, emBreve: true },
       { href: "/desempenho/feedback", rotulo: "Feedback", icone: MessageSquareHeart },
       { href: "/desempenho/ocorrencias", rotulo: "Ocorrências", icone: FileWarning },
+      { href: "/desempenho/faltas-atrasos", rotulo: "Faltas e Atrasos", icone: AlarmClock, acoes: ["faltas.registrar"] },
       { href: "/desempenho/formularios", rotulo: "Formulários", icone: ListChecks, admin: true },
       { href: "/desempenho/configuracoes", rotulo: "Quadrimestres", icone: Settings2, admin: true },
     ],

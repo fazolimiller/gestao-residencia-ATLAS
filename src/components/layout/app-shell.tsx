@@ -84,10 +84,13 @@ export function AppShell({
   children,
   usuario,
   notificacoes,
+  contadores = {},
 }: {
   children: React.ReactNode;
   usuario: { nome: string; perfil: Perfil; foto: string | null };
   notificacoes: { itens: ItemNotificacao[]; naoLidas: number; pendencias: PendenciaSino[] };
+  /** Pendências por item do menu (href → quantidade), mostradas como um contador ao lado do nome. */
+  contadores?: Record<string, number>;
 }) {
   const pathname = usePathname();
   const [recolhido, setRecolhido] = useState(false);
@@ -164,6 +167,7 @@ export function AppShell({
           // Grupo com subitens: o título abre e fecha a lista, com transição de altura.
           if (subitens) {
             const aberto = preferencias[href] ?? subitens.some((sub) => ativo(pathname, sub.href));
+            const pendenciasGrupo = subitens.reduce((soma, sub) => soma + (contadores[sub.href] ?? 0), 0);
             const idLista = `${prefixo}-submenu-${href.replace(/\W+/g, "-")}`;
             return (
               <div key={href}>
@@ -185,8 +189,16 @@ export function AppShell({
                     atual ? "text-petrol-text" : "text-ink-secondary"
                   }`}
                 >
-                  <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
-                  <span className={recolhido ? "lg:sr-only" : ""}>{rotulo}</span>
+                  <span className="relative">
+                    <Icone size={20} strokeWidth={1.5} aria-hidden="true" />
+                    {pendenciasGrupo > 0 && (!aberto || recolhido) && (
+                      <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-surface" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className={recolhido ? "lg:sr-only" : ""}>
+                    {rotulo}
+                    {pendenciasGrupo > 0 && <span className="sr-only"> ({pendenciasGrupo} pendente{pendenciasGrupo > 1 ? "s" : ""})</span>}
+                  </span>
                   <ChevronDown
                     size={16}
                     aria-hidden="true"
@@ -233,6 +245,12 @@ export function AppShell({
                           >
                             <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
                             {r}
+                            {(contadores[h] ?? 0) > 0 && (
+                              <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-warning px-1.5 text-[11px] font-bold text-white">
+                                {contadores[h]}
+                                <span className="sr-only"> aguardando</span>
+                              </span>
+                            )}
                           </Link>
                         </li>
                       );

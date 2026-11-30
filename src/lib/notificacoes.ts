@@ -9,7 +9,9 @@ export type TipoNotificacao =
   | "PROJECT_ADDED"
   | "OCCURRENCE_CREATED"
   | "OCCURRENCE_ANSWERED"
-  | "YEAR_ROLLOVER";
+  | "YEAR_ROLLOVER"
+  | "ATTENDANCE_PENDING"
+  | "ATTENDANCE_REVIEWED";
 
 /** Cria a mesma notificação para vários usuários. */
 export async function notificar(

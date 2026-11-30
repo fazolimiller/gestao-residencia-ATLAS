@@ -96,6 +96,7 @@ Aba **"Desempenho"** no menu lateral (substitui o antigo "Avaliações", que apa
 | **Avaliação Prática** | Só a coordenação | Desativada ("Em breve") até a coordenação definir o formulário |
 | **Feedback** | O residente responde; o preceptor vê só o próprio resultado; a coordenação vê tudo | Residentes, de forma anônima |
 | **Ocorrências** | Quem enviou (só as próprias) e a coordenação (todas) | Residentes e preceptores enviam; a coordenação responde |
+| **Faltas e Atrasos** | Coordenação e preceptores (o residente não vê nada) | Preceptores registram (a coordenação aprecia); a coordenação registra direto |
 
 Preceptores **não veem nota de ninguém**.
 
@@ -141,6 +142,12 @@ Há ainda dois subitens só da coordenação: **Formulários** (`/desempenho/for
 **Fluxo do Feedback (implementado).** A coordenação abre o Feedback de um quadrimestre com prazo. Cada residente daquele quadrimestre vê a lista de preceptores e coordenadores, responde (uma nota de 1 a 5 por dimensão e comentário opcional) ou opta por não avaliar, e pode alterar enquanto a rodada estiver aberta. Termina sozinho quando todos respondem ou pela coordenação. O preceptor (e o coordenador, que também é avaliado) vê só o próprio resultado, depois da finalização: nota de cada dimensão e nota geral **de 0 a 10** (respostas de 1 a 5 normalizadas como na nota Ético-profissional, em vermelho abaixo da nota mínima), quantas respostas e os comentários com data, sem o autor. A coordenação vê o comparativo de todos, quem ainda não respondeu (nunca o que respondeu) e pode **Identificar autor** de um comentário, com justificativa obrigatória registrada na auditoria (`feedback.autor_identificado`).
 
 **Prazos e finalização (Avaliação e Feedback).** O formulário só termina quando **todos responderam** ou quando a **coordenação o finaliza** e publica os resultados. Enquanto o formulário estiver aberto, o Início mostra a pendência a cada usuário que ainda precisa responder, com o prazo e o link. Depois do prazo, o usuário recebe aviso no sino com link para responder, e o formulário continua aberto até ser finalizado. As pendências são calculadas ao abrir o sistema, como no Científico.
+
+**Faltas e Atrasos (implementado).** Registro de faltas e atrasos dos residentes, só para a coordenação e os preceptores; o residente não vê nada deste módulo. Modelo `AttendanceRecord`; regras puras em `src/lib/desempenho/faltas.ts`; telas em `/desempenho/faltas-atrasos`.
+- **Registro:** residente ativo, data, Falta ou Atraso e comentário opcional. No atraso, quem registra informa o horário previsto e o de chegada; o sistema calcula os minutos (atalhos 07:00 e 19:00).
+- **Apreciação:** o registro do preceptor fica pendente (ele pode editar ou cancelar até lá). A coordenação aceita como **injustificado** (conta no quadro) ou **justificado** (fica só como registro), ou recusa com motivo, que o preceptor vê. Só a coordenação decide a justificativa; o registro feito por ela já entra aceito. A coordenação é avisada no sino, no contador do menu e no Início.
+- **Histórico (quadro):** todos os residentes ativos (egressos saem), com faltas, atrasos e o tempo total de atraso, só dos aceitos e injustificados. Filtro pelo ano da residência: cada registro guarda o ano que o residente tinha na data do ocorrido, então as faltas de quando era R1 continuam no filtro R1 depois da virada. O preceptor vê o quadro só para leitura.
+- **Correções:** a coordenação edita ou exclui um registro aceito, com motivo obrigatório; tudo vai para a auditoria.
 
 **Ocorrências.** Formulário enviado por residentes e preceptores à coordenação. A coordenação não cria ocorrências: só analisa e responde.
 - **Campos:** envolvido (escolhido entre os usuários cadastrados: residentes, preceptores ou coordenadores); outras pessoas relacionadas (texto livre, opcional); **data do ocorrido**; **local**; relato breve; **anexos** (PDF ou imagem, até 10 MB cada, no mesmo armazenamento privado do Científico).

@@ -31,7 +31,9 @@ export type Acao =
   | "desempenho.feedback_proprio" // ver o próprio resultado do feedback
   | "desempenho.identificar_autor" // ver quem escreveu um feedback (com justificativa e auditoria)
   | "ocorrencia.enviar"
-  | "ocorrencia.responder"; // ver e responder todas as ocorrências
+  | "ocorrencia.responder" // ver e responder todas as ocorrências
+  | "faltas.registrar" // registrar faltas e atrasos e ver o quadro (o residente não vê nada)
+  | "faltas.apreciar"; // aceitar ou recusar registros, editar e excluir aceitos
 
 // As permissões por projeto (quem participa) e por documento (quem enviou) dependem de contexto
 // e ficam em `src/lib/cientifico/regras.ts`; aqui estão só as que dependem apenas do perfil.
@@ -58,6 +60,8 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "desempenho.feedback_proprio",
     "desempenho.identificar_autor",
     "ocorrencia.responder",
+    "faltas.registrar",
+    "faltas.apreciar",
   ],
   PRECEPTOR: [
     "escala.ver_publicada",
@@ -68,6 +72,7 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "desempenho.avaliar",
     "desempenho.feedback_proprio",
     "ocorrencia.enviar",
+    "faltas.registrar",
   ],
   RESIDENT: [
     "escala.ver_publicada",

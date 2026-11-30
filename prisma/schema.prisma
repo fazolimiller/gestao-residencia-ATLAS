@@ -23,14 +23,14 @@ enum ResidentYear {
 
 // Tabela de usuários (formato exigido pelo Better Auth) com campos do Atlas.
 model User {
-  id                 String   @id
+  id                 String    @id
   name               String
-  email              String   @unique
-  emailVerified      Boolean  @default(false)
+  email              String    @unique
+  emailVerified      Boolean   @default(false)
   image              String?
-  role               Role     @default(RESIDENT)
-  active             Boolean  @default(true)
-  mustChangePassword Boolean  @default(true)
+  role               Role      @default(RESIDENT)
+  active             Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
   /// Perfil (editado só pela própria pessoa; visto por ela e pela coordenação). Telefones só com dígitos.
   phone              String?
   emergencyName      String?
@@ -42,8 +42,8 @@ model User {
   crmState           String?
   cpf                String?
   rg                 String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   sessions          Session[]
   accounts          Account[]
@@ -54,11 +54,14 @@ model User {
   announcements     Announcement[]
   announcementReads AnnouncementRead[]
 
-  occurrencesReported  Occurrence[]   @relation("OccurrenceReporter")
-  occurrencesInvolving Occurrence[]   @relation("OccurrenceInvolved")
-  occurrencesAnswered  Occurrence[]   @relation("OccurrenceResponder")
-  formResponsesGiven    FormResponse[] @relation("FormRespondent")
-  formResponsesReceived FormResponse[] @relation("FormTarget")
+  occurrencesReported   Occurrence[]       @relation("OccurrenceReporter")
+  occurrencesInvolving  Occurrence[]       @relation("OccurrenceInvolved")
+  occurrencesAnswered   Occurrence[]       @relation("OccurrenceResponder")
+  attendanceAsResident  AttendanceRecord[] @relation("AttendanceResident")
+  attendanceReported    AttendanceRecord[] @relation("AttendanceReporter")
+  attendanceReviewed    AttendanceRecord[] @relation("AttendanceReviewer")
+  formResponsesGiven    FormResponse[]     @relation("FormRespondent")
+  formResponsesReceived FormResponse[]     @relation("FormTarget")
 
   projectsCreated    Project[]           @relation("ProjectCreator")
   projectMemberships ProjectMember[]     @relation("ProjectMemberUser")
@@ -761,18 +764,18 @@ enum FormKind {
 // rascunho gera a próxima versão. Cada quadrimestre guarda a versão que usou (passos 3.4 e 3.5).
 // Por tipo: no máximo um rascunho (publishedAt nulo), índice parcial na migração.
 model FormVersion {
-  id             String    @id @default(cuid())
-  kind           FormKind
+  id           String    @id @default(cuid())
+  kind         FormKind
   // Número da versão (1, 2, 3...). O rascunho já leva o número que terá ao ser publicado.
-  version        Int
-  title          String
-  instructions   String?
+  version      Int
+  title        String
+  instructions String?
   // Campo de comentário opcional no fim do formulário.
-  allowComment   Boolean   @default(true)
-  publishedAt    DateTime?
-  createdById    String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  allowComment Boolean   @default(true)
+  publishedAt  DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   questions FormQuestion[]
   rounds    FormRound[]
@@ -805,19 +808,19 @@ enum RoundStatus {
 // Guarda a versão do formulário em vigor quando foi aberta. Termina quando todos respondem ou
 // quando a coordenação finaliza; o prazo vencido não fecha a rodada (só gera pendência).
 model FormRound {
-  id            String      @id @default(cuid())
-  termId        String
-  term          AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
-  kind          FormKind
-  versionId     String
-  version       FormVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  id                String       @id @default(cuid())
+  termId            String
+  term              AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+  kind              FormKind
+  versionId         String
+  version           FormVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
   // Último dia para responder (data de calendário).
-  deadline      DateTime    @db.Date
-  status        RoundStatus @default(OPEN)
-  openedById    String?
-  openedAt      DateTime    @default(now())
-  finalizedById String?
-  finalizedAt   DateTime?
+  deadline          DateTime     @db.Date
+  status            RoundStatus  @default(OPEN)
+  openedById        String?
+  openedAt          DateTime     @default(now())
+  finalizedById     String?
+  finalizedAt       DateTime?
   // Avaliação: quando as notas Ético-profissional foram publicadas no Histórico.
   gradesPublishedAt DateTime?
   // Arquivada pela coordenação: sai das listas padrão (continua consultável pelo filtro "Arquivados").
@@ -834,19 +837,19 @@ model FormRound {
 // (alvo). Feedback: residente sobre o staff. Quem respondeu fica gravado, mas a tela do Feedback
 // nunca o mostra (anonimato na tela). `skipped` = optou por não avaliar essa pessoa.
 model FormResponse {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   roundId        String
   round          FormRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   respondentId   String
-  respondent     User     @relation("FormRespondent", fields: [respondentId], references: [id], onDelete: Cascade)
+  respondent     User      @relation("FormRespondent", fields: [respondentId], references: [id], onDelete: Cascade)
   // Perfil de quem respondeu no momento da resposta (define o peso na nota Ético-profissional).
   respondentRole Role
   targetId       String
-  target         User     @relation("FormTarget", fields: [targetId], references: [id], onDelete: Cascade)
-  skipped        Boolean  @default(false)
+  target         User      @relation("FormTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  skipped        Boolean   @default(false)
   comment        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   answers FormAnswer[]
 
@@ -928,6 +931,50 @@ model OccurrenceCounter {
   last Int @default(0)
 
   @@map("occurrence_counter")
+}
+
+// Faltas e Atrasos (Desempenho). Só coordenação e preceptores; o residente não vê nada.
+enum AttendanceKind {
+  ABSENCE // Falta
+  LATENESS // Atraso
+}
+
+enum AttendanceStatus {
+  PENDING // Registrado por preceptor, aguardando a apreciação da coordenação
+  ACCEPTED // Aceito pela coordenação (ou registrado por ela)
+  REJECTED // Recusado pela coordenação, com motivo
+  CANCELLED // Cancelado por quem registrou, antes da apreciação
+}
+
+model AttendanceRecord {
+  id              String           @id @default(cuid())
+  residentId      String
+  resident        User             @relation("AttendanceResident", fields: [residentId], references: [id], onDelete: Cascade)
+  kind            AttendanceKind
+  occurredOn      DateTime         @db.Date
+  // Ano que o residente tinha na data do ocorrido (o filtro do quadro usa este, não o ano atual).
+  residentYear    ResidentYear
+  // Atraso: horários de relógio do dia do ocorrido (minutos desde 0h, fuso de São Paulo) e o atraso calculado.
+  expectedMinute  Int?
+  arrivalMinute   Int?
+  lateMinutes     Int?
+  comment         String?
+  status          AttendanceStatus @default(PENDING)
+  // Decidido só pela coordenação; justificados ficam como registro e não entram nos totais.
+  justified       Boolean?
+  reporterId      String
+  reporter        User             @relation("AttendanceReporter", fields: [reporterId], references: [id])
+  reviewedById    String?
+  reviewedBy      User?            @relation("AttendanceReviewer", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([status, createdAt])
+  @@index([residentId, occurredOn])
+  @@index([reporterId, createdAt])
+  @@map("attendance_record")
 }
 
 /// Virada do ano da residência (01/03): uma linha por ciclo já aplicado. A chave primária impede

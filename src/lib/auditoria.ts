@@ -37,6 +37,7 @@ const AREA_POR_PREFIXO: Record<string, AreaAuditoria> = {
   parametros_desempenho: "DESEMPENHO",
   feedback: "DESEMPENHO",
   ocorrencia: "DESEMPENHO",
+  faltas: "DESEMPENHO",
   usuario: "CONTAS",
   primeiro_acesso: "CONTAS",
   conta_google: "CONTAS",
@@ -107,6 +108,11 @@ const ROTULOS: Record<string, string> = {
   "parametros_desempenho.editados": "Parâmetros do Desempenho editados",
   "feedback.autor_identificado": "Autor de feedback identificado",
   "ocorrencia.respondida": "Ocorrência respondida",
+  "faltas.registrado": "Falta ou atraso registrado pela coordenação",
+  "faltas.aceito": "Falta ou atraso aceito na apreciação",
+  "faltas.recusado": "Falta ou atraso recusado na apreciação",
+  "faltas.editado": "Falta ou atraso editado",
+  "faltas.excluido": "Falta ou atraso excluído",
   "usuario.criado": "Conta criada",
   "usuario.desativado": "Conta desativada",
   "usuario.reativado": "Conta reativada",
@@ -183,6 +189,8 @@ function pareceIdentificador(v: string): boolean {
 }
 
 const ROTULO_CAMPO: Record<string, string> = {
+  justificada: "justificado",
+  minutos: "minutos de atraso",
   prazo: "prazo",
   respostas: "respostas",
   residentes: "residentes",
@@ -205,6 +213,8 @@ const ROTULO_CAMPO: Record<string, string> = {
 };
 
 const VALOR: Record<string, string> = {
+  ABSENCE: "falta",
+  LATENESS: "atraso",
   google: "só Google",
   senha: "e-mail e senha",
   INTERNAL: "interno",

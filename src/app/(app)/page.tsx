@@ -7,6 +7,7 @@ import { carregarAvisos } from "@/lib/avisos-servidor";
 import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
 import { ddmm, hojeBrasil, isoParaBr, nomeDoDiaCompleto, SEMANA_CURTA } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
+import { contarPendentesFaltas } from "@/lib/desempenho/faltas-consultas";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, mesVizinho, paraDate } from "@/lib/escala/servico";
 import { diaDaSemanaNumero } from "@/lib/escala/regras";
 import { nomeDoMes } from "@/lib/escala/descricao";
@@ -48,12 +49,13 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
   const decideFolgas = podeFazer(usuario.perfil, "folga.decidir");
   const responderOcorrencias = podeFazer(usuario.perfil, "ocorrencia.responder");
+  const apreciarFaltas = podeFazer(usuario.perfil, "faltas.apreciar");
 
   const hoje = hojeBrasil();
   const mesAtual = hoje.slice(0, 7);
   const proximoMes = mesVizinho(mesAtual, 1);
 
-  const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas] = await Promise.all([
+  const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas, faltasPendentes] = await Promise.all([
     carregarAvisos(usuario),
     prazosVencidos(usuario.id, usuario.perfil),
     prazosProximos(usuario.id, usuario.perfil),
@@ -62,6 +64,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
       : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
     responderOcorrencias ? db.occurrence.count({ where: { status: "OPEN" } }) : Promise.resolve(0),
+    apreciarFaltas ? contarPendentesFaltas() : Promise.resolve(0),
   ]);
   // Avaliação e Feedback: prazo vencido junto dos prazos vencidos; em aberto junto dos próximos.
   const prazos = [...desempenho.vencidas, ...prazosCientifico];
@@ -129,6 +132,17 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       texto: `${ocorrenciasAbertas} ocorrência${ocorrenciasAbertas > 1 ? "s" : ""} aguardando resposta`,
       numero: String(ocorrenciasAbertas),
       legenda: "sem resposta",
+      nivel: "atencao",
+    });
+  }
+
+  if (apreciarFaltas && faltasPendentes > 0) {
+    pendencias.push({
+      href: "/desempenho/faltas-atrasos/apreciacao",
+      titulo: "Faltas e atrasos",
+      texto: `${faltasPendentes} registro${faltasPendentes > 1 ? "s" : ""} de preceptores aguardando apreciação`,
+      numero: String(faltasPendentes),
+      legenda: "aguardando",
       nivel: "atencao",
     });
   }

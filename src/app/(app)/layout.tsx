@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { prazosVencidos } from "@/lib/cientifico/servidor";
 import { hojeBrasil } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
+import { contarPendentesFaltas } from "@/lib/desempenho/faltas-consultas";
+import { podeFazer } from "@/lib/rbac/permissoes";
 import { aplicarViradaSePreciso } from "@/lib/virada-servidor";
 
 const FORMATO = new Intl.DateTimeFormat("pt-BR", {
@@ -24,7 +26,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   }
   const usuario = await exigirUsuario();
 
-  const [recentes, naoLidas, prazos, desempenho] = await Promise.all([
+  const [recentes, naoLidas, prazos, desempenho, faltasPendentes] = await Promise.all([
     db.notification.findMany({
       where: { userId: usuario.id },
       orderBy: { createdAt: "desc" },
@@ -34,6 +36,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
     db.notification.count({ where: { userId: usuario.id, readAt: null } }),
     prazosVencidos(usuario.id, usuario.perfil),
     pendenciasDesempenho(usuario.id, usuario.perfil, hojeBrasil()),
+    podeFazer(usuario.perfil, "faltas.apreciar") ? contarPendentesFaltas() : Promise.resolve(0),
   ]);
   // No sino: prazos vencidos do Científico e Avaliação/Feedback com prazo vencido.
   const pendencias = [...desempenho.vencidas, ...prazos];
@@ -41,6 +44,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   return (
     <AppShell
       usuario={{ nome: usuario.nome, perfil: usuario.perfil, foto: usuario.foto }}
+      contadores={{ "/desempenho/faltas-atrasos": faltasPendentes }}
       notificacoes={{
         naoLidas,
         pendencias,
