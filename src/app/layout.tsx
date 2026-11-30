@@ -22,6 +22,8 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   manifest: "/site.webmanifest",
+  // No iPhone, o atalho da tela inicial abre o Atlas sem a barra do Safari.
+  appleWebApp: { capable: true, title: "Atlas", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

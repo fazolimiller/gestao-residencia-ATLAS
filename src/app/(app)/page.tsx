@@ -23,6 +23,7 @@ import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { PainelAvisos } from "@/components/avisos/painel-avisos";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { nomeCurto } from "@/lib/nome-curto";
+import { AvisoInstalar } from "@/components/layout/aviso-instalar";
 
 const SEMANA = SEMANA_CURTA;
 
@@ -140,6 +141,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   return (
     <>
+      <AvisoInstalar />
       <CabecalhoPagina titulo="Início" descricao={`Olá, ${primeiroNome}. ${dataHoje}.`} />
 
       {acesso === "negado" && (
