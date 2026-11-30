@@ -43,6 +43,7 @@ const TEXTO_NIVEL = { critico: "text-danger", atencao: "text-warning", neutro: "
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const { acesso } = await searchParams;
   const usuario = await exigirUsuario();
+  if (usuario.perfil === "GRADUATE") return <InicioEgresso nome={usuario.nome} />;
   const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
   const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
   const decideFolgas = podeFazer(usuario.perfil, "folga.decidir");
@@ -471,5 +472,44 @@ async function SuaSemana({ residenteId, hoje }: { residenteId: string; hoje: str
         </ol>
       </div>
     </BlocoInicio>
+  );
+}
+
+/** Início do egresso (concluiu a residência): só os atalhos de consulta do próprio histórico. */
+function InicioEgresso({ nome }: { nome: string }) {
+  const atalhos = [
+    {
+      href: "/desempenho/historico",
+      titulo: "Histórico de desempenho",
+      texto: "Suas notas de cada quadrimestre, do R1 ao R3.",
+    },
+    {
+      href: "/cientifico/trabalhos",
+      titulo: "Trabalhos científicos",
+      texto: "Os trabalhos de que você participou e os arquivos deles.",
+    },
+  ];
+  return (
+    <>
+      <CabecalhoPagina
+        titulo="Início"
+        descricao={`Olá, ${nome.split(" ")[0]}. Você concluiu a residência: o Atlas fica disponível para consultar o seu histórico.`}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {atalhos.map((a) => (
+          <Link
+            key={a.href}
+            href={a.href}
+            className="group rounded-2xl border border-line bg-surface p-5 shadow-card hover:border-petrol"
+          >
+            <span className="flex items-center justify-between gap-3">
+              <span className="text-base font-semibold text-navy">{a.titulo}</span>
+              <ArrowRight size={18} className="text-petrol-text transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+            <span className="mt-1.5 block text-sm text-ink-secondary">{a.texto}</span>
+          </Link>
+        ))}
+      </div>
+    </>
   );
 }

@@ -11,6 +11,8 @@ enum Role {
   COORDINATOR
   PRECEPTOR
   RESIDENT
+  /// Concluiu a residência: só consulta o próprio histórico (Desempenho e Científico).
+  GRADUATE
 }
 
 enum ResidentYear {
@@ -915,4 +917,15 @@ model OccurrenceCounter {
   last Int @default(0)
 
   @@map("occurrence_counter")
+}
+
+/// Virada do ano da residência (01/03): uma linha por ciclo já aplicado. A chave primária impede
+/// aplicar a mesma virada duas vezes, mesmo com várias instâncias do app.
+model AnnualRollover {
+  cycleYear Int      @id
+  appliedAt DateTime @default(now())
+  /// Quantos mudaram de cada ano, para conferência.
+  summary   Json
+
+  @@map("annual_rollover")
 }

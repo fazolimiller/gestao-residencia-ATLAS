@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ehPerfil, podeFazer, type Acao, type Perfil } from "@/lib/rbac/permissoes";
+import { ehPerfil, podeFazer, rotaPermitidaAoEgresso, type Acao, type Perfil } from "@/lib/rbac/permissoes";
+import { podeConduzirEtapas, podeEditarProjeto, podeEnviarDocumento } from "@/lib/cientifico/regras";
 
 const TODAS: Acao[] = [
   "usuarios.gerenciar",
@@ -115,5 +116,41 @@ describe("matriz de permissões", () => {
     expect(ehPerfil("RESIDENT")).toBe(true);
     expect(ehPerfil("ADMIN")).toBe(false);
     expect(ehPerfil(undefined)).toBe(false);
+  });
+});
+
+describe("egresso (concluiu a residência)", () => {
+  it("só consulta: histórico próprio e trabalhos, sem escalas, folgas, avisos ou envios", () => {
+    expect(podeFazer("GRADUATE", "desempenho.historico_proprio")).toBe(true);
+    expect(podeFazer("GRADUATE", "cientifico.ver")).toBe(true);
+    for (const acao of [
+      "escala.ver_publicada",
+      "folga.pedir",
+      "aviso.ler",
+      "cientifico.criar",
+      "biblioteca.enviar",
+      "desempenho.feedback_responder",
+      "ocorrencia.enviar",
+      "usuarios.gerenciar",
+    ] as const) {
+      expect(podeFazer("GRADUATE", acao)).toBe(false);
+    }
+  });
+
+  it("abre só o Início, o Histórico e os Trabalhos (com os arquivos)", () => {
+    expect(rotaPermitidaAoEgresso("/")).toBe(true);
+    expect(rotaPermitidaAoEgresso("/desempenho/historico")).toBe(true);
+    expect(rotaPermitidaAoEgresso("/cientifico/trabalhos/abc")).toBe(true);
+    expect(rotaPermitidaAoEgresso("/cientifico/documentos/abc/arquivo")).toBe(true);
+    expect(rotaPermitidaAoEgresso("/cientifico/biblioteca")).toBe(false);
+    expect(rotaPermitidaAoEgresso("/escalas/minha")).toBe(false);
+    expect(rotaPermitidaAoEgresso("/desempenho/feedback")).toBe(false);
+    expect(rotaPermitidaAoEgresso("/cientifico/trabalhos-falsos")).toBe(false);
+  });
+
+  it("não edita nem envia nada nos trabalhos de que participou", () => {
+    expect(podeEditarProjeto("GRADUATE", "LEAD")).toBe(false);
+    expect(podeConduzirEtapas("GRADUATE", "ADVISOR")).toBe(false);
+    expect(podeEnviarDocumento({ perfil: "GRADUATE", contexto: { area: "PROJECT" }, papelNoProjeto: "LEAD" })).toBe(false);
   });
 });

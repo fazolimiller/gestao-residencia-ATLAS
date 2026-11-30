@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { prazosVencidos } from "@/lib/cientifico/servidor";
 import { hojeBrasil } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
+import { aplicarViradaSePreciso } from "@/lib/virada-servidor";
 
 const FORMATO = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -14,6 +15,13 @@ const FORMATO = new Intl.DateTimeFormat("pt-BR", {
 });
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
+  // Virada do ano (01/03): aplicada uma vez por ciclo, no primeiro acesso. Uma falha aqui não pode
+  // derrubar a página; a próxima visita tenta de novo.
+  try {
+    await aplicarViradaSePreciso();
+  } catch (e) {
+    console.error("Falha ao aplicar a virada do ano:", e instanceof Error ? e.message : e);
+  }
   const usuario = await exigirUsuario();
 
   const [recentes, naoLidas, prazos, desempenho] = await Promise.all([

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import { CABECALHO_CAMINHO } from "@/lib/rbac/permissoes";
 
 /**
  * Checagem otimista: sem cookie de sessão, manda para o login.
@@ -11,13 +12,19 @@ import { getSessionCookie } from "better-auth/cookies";
  * sessão por conta própria e redireciona ao login quando for o caso.
  */
 export function proxy(request: NextRequest) {
+  // O caminho vai num cabeçalho para o servidor limitar as páginas do egresso (ver `exigirUsuario`).
+  // É sempre sobrescrito aqui, então o navegador não consegue forjá-lo.
+  const cabecalhos = new Headers(request.headers);
+  cabecalhos.set(CABECALHO_CAMINHO, request.nextUrl.pathname);
+  const seguir = () => NextResponse.next({ request: { headers: cabecalhos } });
+
   if (request.headers.has("next-action") || (request.method !== "GET" && request.method !== "HEAD")) {
-    return NextResponse.next();
+    return seguir();
   }
   if (!getSessionCookie(request)) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
-  return NextResponse.next();
+  return seguir();
 }
 
 export const config = {

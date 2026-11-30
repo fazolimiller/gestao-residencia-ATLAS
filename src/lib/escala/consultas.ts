@@ -5,7 +5,7 @@ export type ResidenteResumo = { id: string; nome: string; ano: "R1" | "R2" | "R3
 
 export async function listarResidentes(): Promise<ResidenteResumo[]> {
   const perfis = await db.residentProfile.findMany({
-    where: { user: { active: true } },
+    where: { user: { active: true, role: "RESIDENT" } },
     select: { userId: true, year: true, user: { select: { name: true } } },
   });
   return perfis

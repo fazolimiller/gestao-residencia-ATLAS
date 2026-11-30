@@ -137,7 +137,7 @@ export async function respostasDaRodada(
   });
   return respostas.map((r) => ({
     respondente: r.respondentId,
-    papel: r.respondentRole,
+    papel: r.respondentRole as RespostaResumo["papel"],
     alvo: r.targetId,
     pulou: r.skipped,
     notas: [...r.answers].sort((a, b) => a.question.position - b.question.position).map((a) => a.score),

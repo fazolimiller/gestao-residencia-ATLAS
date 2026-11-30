@@ -2,7 +2,8 @@
  * Matriz de permissões do Atlas. Funções puras, sem acesso a banco ou sessão.
  * Toda rota e ação do servidor deve consultar esta matriz (nunca só a interface).
  */
-export type Perfil = "COORDINATOR" | "PRECEPTOR" | "RESIDENT";
+/** GRADUATE: egresso (concluiu a residência), só consulta o próprio histórico. */
+export type Perfil = "COORDINATOR" | "PRECEPTOR" | "RESIDENT" | "GRADUATE";
 
 export type Acao =
   | "usuarios.gerenciar"
@@ -78,18 +79,35 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "desempenho.feedback_responder",
     "ocorrencia.enviar",
   ],
+  // Egresso: só consulta. Os trabalhos dele ficam só para leitura (ver `cientifico/regras.ts`) e as
+  // páginas a que tem acesso estão em ROTAS_EGRESSO.
+  GRADUATE: ["cientifico.ver", "desempenho.historico_proprio"],
 };
+
+/**
+ * Páginas que o egresso pode abrir (o resto redireciona ao Início). O Científico fica restrito aos
+ * Trabalhos e aos arquivos deles, sem a Biblioteca.
+ */
+export const ROTAS_EGRESSO = ["/", "/desempenho/historico", "/cientifico/trabalhos", "/cientifico/documentos"] as const;
+
+/** Cabeçalho com o caminho da página, preenchido pelo `proxy.ts`. */
+export const CABECALHO_CAMINHO = "x-atlas-caminho";
+
+export function rotaPermitidaAoEgresso(caminho: string): boolean {
+  return ROTAS_EGRESSO.some((r) => (r === "/" ? caminho === "/" : caminho === r || caminho.startsWith(`${r}/`)));
+}
 
 export function podeFazer(perfil: Perfil, acao: Acao): boolean {
   return MATRIZ[perfil].includes(acao);
 }
 
 export function ehPerfil(valor: unknown): valor is Perfil {
-  return valor === "COORDINATOR" || valor === "PRECEPTOR" || valor === "RESIDENT";
+  return valor === "COORDINATOR" || valor === "PRECEPTOR" || valor === "RESIDENT" || valor === "GRADUATE";
 }
 
 export const ROTULO_PERFIL: Record<Perfil, string> = {
   COORDINATOR: "Coordenador",
   PRECEPTOR: "Preceptor",
   RESIDENT: "Residente",
+  GRADUATE: "Egresso",
 };

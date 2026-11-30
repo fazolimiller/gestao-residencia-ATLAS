@@ -63,8 +63,13 @@ export async function salvarPeriodo(dados: DadosPeriodo): Promise<EstadoEscala> 
   const fim = v.fim || fimPadrao(v.inicio);
   if (fim < v.inicio) return { erro: "A data final não pode ser anterior à inicial." };
 
-  const residente = await db.residentProfile.findUnique({ where: { userId: v.residenteId }, select: { userId: true } });
-  if (!residente) return { erro: "Residente não encontrado." };
+  const residente = await db.residentProfile.findUnique({
+    where: { userId: v.residenteId },
+    select: { user: { select: { active: true, role: true } } },
+  });
+  if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") {
+    return { erro: "Residente não encontrado, desativado ou egresso." };
+  }
 
   if (v.tipo === "STAGE") {
     const servico = await db.site.findFirst({
@@ -185,9 +190,9 @@ async function validarColunaEResidente(colunaTexto: string, residenteId: string)
 
   const residente = await db.residentProfile.findUnique({
     where: { userId: residenteId },
-    select: { user: { select: { active: true } } },
+    select: { user: { select: { active: true, role: true } } },
   });
-  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." } as const;
+  if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") return { erro: "Residente não encontrado, desativado ou egresso." } as const;
 
   if (coluna.tipo === "LOCAL") {
     const local = await db.site.findFirst({
@@ -309,9 +314,9 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
 async function registrarFolga(atorId: string, residenteId: string, inicio: string, fim: string): Promise<EstadoEscala> {
   const residente = await db.residentProfile.findUnique({
     where: { userId: residenteId },
-    select: { user: { select: { active: true } } },
+    select: { user: { select: { active: true, role: true } } },
   });
-  if (!residente || !residente.user.active) return { erro: "Residente não encontrado ou desativado." };
+  if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") return { erro: "Residente não encontrado, desativado ou egresso." };
 
   const sobreposta = await db.leaveRequest.count({
     where: {

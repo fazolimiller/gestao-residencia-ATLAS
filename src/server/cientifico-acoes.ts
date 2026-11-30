@@ -76,7 +76,7 @@ function validarDatasETipo(v: { tipo: string; tipoOutro?: string; inicio: string
 const esquemaNovoProjeto = z.object(camposDoProjeto).superRefine(validarDatasETipo);
 
 async function pessoasAtivas(ids: string[]): Promise<Map<string, PessoaDaEquipe>> {
-  const usuarios = await db.user.findMany({ where: { id: { in: ids }, active: true }, select: { id: true, role: true } });
+  const usuarios = await db.user.findMany({ where: { id: { in: ids }, active: true, role: { in: ["COORDINATOR", "PRECEPTOR", "RESIDENT"] } }, select: { id: true, role: true } });
   return new Map(usuarios.map((u) => [u.id, { id: u.id, perfil: u.role }]));
 }
 

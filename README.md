@@ -78,7 +78,9 @@ O seed também cria (fictícios) três trabalhos: um relato de caso com a etapa 
 
 ## Administração (o que cada tela faz)
 
-- **Usuários:** resumo de contas por perfil (residentes por ano), quantas aguardam o primeiro acesso e quantas estão inativas; busca por nome ou e-mail, filtros por perfil e situação, lista agrupada por perfil. Redefinir senha, desativar/reativar e excluir ficam no menu ⋯ de cada linha, com confirmação.
+- **Usuários:** resumo de contas por perfil (residentes por ano), quantas aguardam o primeiro acesso e quantas estão inativas; busca por nome ou e-mail, filtros por perfil e situação, lista agrupada por perfil. Redefinir senha, desativar/reativar e excluir ficam no menu ⋯ de cada linha, com confirmação. Em residentes e egressos, o mesmo menu tem **Alterar ano** (R1, R2, R3 ou Egresso), para as exceções à virada automática.
+- **Virada do ano (automática):** o ano da residência vai de 01/03 a 28 ou 29/02. No primeiro acesso ao Atlas a partir de 01/03, o R1 vira R2, o R2 vira R3 e o R3 vira **egresso** (conclusão no último dia de fevereiro). Residentes com início em 01/03 do novo ano, ou cadastrados depois dessa data, não mudam. A virada acontece uma vez por ciclo (tabela `annual_rollover`), vai para a auditoria e a coordenação recebe uma notificação com o resumo. Regras em `src/lib/virada-ano.ts`.
+- **Egresso:** sai das escalas, das folgas, dos avisos e das listas de residentes, mas continua entrando para consultar o próprio Histórico de desempenho e os Trabalhos de que participou (só leitura, sem a Biblioteca). As páginas permitidas estão em `ROTAS_EGRESSO` (`src/lib/rbac/permissoes.ts`).
 - **Auditoria:** as ações aparecem em português, com a área (Escalas, Científico, Desempenho, Contas, Avisos) e uma linha de detalhe quando o registro guarda informação útil (sem identificadores); o código técnico fica em letra pequena. Filtros por área, pessoa e período (7 dias, 30 dias, tudo), registros agrupados por dia e "Carregar mais". Tradução em `src/lib/auditoria.ts`.
 
 ## Comandos

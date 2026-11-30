@@ -9,6 +9,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { motivoParaNaoExcluir } from "@/lib/exclusao-usuario";
 import { gerarSenhaTemporaria } from "@/lib/senha-temporaria";
+import { hojeDia } from "@/lib/datas";
 
 export type EstadoUsuario = {
   erro?: string;
@@ -231,4 +232,52 @@ export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> 
   });
   revalidatePath("/admin/usuarios");
   return { ok: "Senha redefinida. Anote a senha temporária: ela não será exibida de novo.", senhaTemporaria: senha };
+}
+
+const esquemaSituacao = z.enum(["R1", "R2", "R3", "EGRESSO"], { error: "Escolha o ano ou Egresso." });
+
+/**
+ * Ajuste manual do ano do residente (exceções à virada automática de 01/03: quem repete o ano,
+ * licença que prorroga a residência) ou conclusão da residência (egresso, só consulta).
+ */
+export async function alterarAnoResidente(usuarioId: string, situacao: string): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+  const lido = esquemaSituacao.safeParse(situacao);
+  if (!lido.success) return { erro: lido.error.issues[0].message };
+  const nova = lido.data;
+
+  const alvo = await db.user.findUnique({
+    where: { id: usuarioId },
+    select: { id: true, role: true, residentProfile: { select: { year: true, endDate: true } } },
+  });
+  if (!alvo?.residentProfile || (alvo.role !== "RESIDENT" && alvo.role !== "GRADUATE")) {
+    return { erro: "Só é possível alterar o ano de residentes e egressos." };
+  }
+  const atual = alvo.role === "GRADUATE" ? "EGRESSO" : alvo.residentProfile.year;
+  if (atual === nova) return { ok: "Nada mudou." };
+
+  await db.$transaction(
+    nova === "EGRESSO"
+      ? [
+          db.user.update({ where: { id: alvo.id }, data: { role: "GRADUATE" } }),
+          db.residentProfile.update({
+            where: { userId: alvo.id },
+            data: { endDate: alvo.residentProfile.endDate ?? hojeDia() },
+          }),
+        ]
+      : [
+          db.user.update({ where: { id: alvo.id }, data: { role: "RESIDENT" } }),
+          db.residentProfile.update({ where: { userId: alvo.id }, data: { year: nova, endDate: null } }),
+        ],
+  );
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "usuario.ano_alterado",
+    entidade: "user",
+    entidadeId: alvo.id,
+    resumo: { de: atual, para: nova },
+  });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/escalas", "layout");
+  return { ok: nova === "EGRESSO" ? "Residência concluída: a conta passou a egresso (só consulta)." : `Ano alterado para ${nova}.` };
 }

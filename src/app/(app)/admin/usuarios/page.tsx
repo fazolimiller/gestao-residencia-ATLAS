@@ -20,6 +20,7 @@ const PERFIS = [
   { v: "COORDINATOR", r: "Coordenação" },
   { v: "PRECEPTOR", r: "Preceptores" },
   { v: "RESIDENT", r: "Residentes" },
+  { v: "GRADUATE", r: "Egressos" },
 ] as const;
 const SITUACOES = [
   { v: "", r: "Todas as situações" },
@@ -27,11 +28,12 @@ const SITUACOES = [
   { v: "primeiro", r: "Aguardam o primeiro acesso" },
   { v: "inativas", r: "Inativas" },
 ] as const;
-const GRUPO: Record<string, string> = { COORDINATOR: "Coordenação", PRECEPTOR: "Preceptores", RESIDENT: "Residentes" };
+const GRUPO: Record<string, string> = { COORDINATOR: "Coordenação", PRECEPTOR: "Preceptores", RESIDENT: "Residentes", GRADUATE: "Egressos" };
 const COR_AVATAR: Record<string, string> = {
   COORDINATOR: "bg-navy text-white",
   PRECEPTOR: "bg-petrol text-white",
   RESIDENT: "bg-active text-petrol-text",
+  GRADUATE: "bg-bg text-ink-secondary ring-1 ring-inset ring-line",
 };
 
 
@@ -64,7 +66,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
 
   const ativos = todos.filter((u) => u.active);
   const conta = (role: string) => ativos.filter((u) => u.role === role).length;
-  const porAno = (a: string) => ativos.filter((u) => u.residentProfile?.year === a).length;
+  const porAno = (a: string) => ativos.filter((u) => u.role === "RESIDENT" && u.residentProfile?.year === a).length;
   const aguardam = ativos.filter(aguardaPrimeiroAcesso).length;
   const inativas = todos.length - ativos.length;
 
@@ -180,7 +182,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                   <th scope="col" className="border-b border-line px-5 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
-              {(["COORDINATOR", "PRECEPTOR", "RESIDENT"] as const).map((role) => {
+              {(["COORDINATOR", "PRECEPTOR", "RESIDENT", "GRADUATE"] as const).map((role) => {
                 const doGrupo = usuarios.filter((u) => u.role === role);
                 if (doGrupo.length === 0) return null;
                 return (
@@ -215,7 +217,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                         </td>
                         <td className="px-5 py-2.5 text-ink-secondary">
                           <span className="inline-flex items-center gap-1.5">
-                            {u.residentProfile && <EtiquetaAno ano={u.residentProfile.year} />}
+                            {u.residentProfile && u.role === "RESIDENT" && <EtiquetaAno ano={u.residentProfile.year} />}
                             {ehPerfil(u.role) ? ROTULO_PERFIL[u.role] : u.role}
                           </span>
                         </td>
@@ -230,7 +232,19 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                         </td>
                         <td className="whitespace-nowrap px-5 py-2.5 tabular-nums text-ink-secondary">{formatarData(u.createdAt)}</td>
                         <td className="px-5 py-2.5 text-right">
-                          <AcoesUsuario usuarioId={u.id} ativo={u.active} ehVoce={u.id === ator.id} nome={u.name} />
+                          <AcoesUsuario
+                            usuarioId={u.id}
+                            ativo={u.active}
+                            ehVoce={u.id === ator.id}
+                            nome={u.name}
+                            situacao={
+                              u.residentProfile && (u.role === "RESIDENT" || u.role === "GRADUATE")
+                                ? u.role === "GRADUATE"
+                                  ? "EGRESSO"
+                                  : u.residentProfile.year
+                                : undefined
+                            }
+                          />
                         </td>
                       </tr>
                     ))}

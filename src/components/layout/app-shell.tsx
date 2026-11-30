@@ -8,7 +8,7 @@ import { Logo, LogoSimbolo } from "./logo";
 import { Sino, type ItemNotificacao, type PendenciaSino } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
-import { podeFazer, ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
+import { podeFazer, rotaPermitidaAoEgresso, ROTULO_PERFIL, type Perfil } from "@/lib/rbac/permissoes";
 import { COPYRIGHT } from "@/lib/marca";
 
 const CHAVE_GRUPOS = "atlas.menu.grupos";
@@ -51,6 +51,12 @@ function ativo(pathname: string, href: string) {
 
 /** Só esconde itens na interface; o acesso real é barrado no servidor. */
 function filtrarMenu(perfil: Perfil): ItemMenu[] {
+  if (perfil === "GRADUATE") {
+    // Egresso: Início, Científico › Trabalhos e Desempenho › Histórico.
+    return ITENS_MENU.map((i) => ({ ...i, subitens: i.subitens?.filter((s) => rotaPermitidaAoEgresso(s.href)) })).filter(
+      (i) => (i.subitens ? i.subitens.length > 0 : rotaPermitidaAoEgresso(i.href)),
+    );
+  }
   const coordenacao = perfil === "COORDINATOR";
   const visivel = (i: Omit<ItemMenu, "subitens">) =>
     (coordenacao || !i.admin) && (!i.acoes || i.acoes.some((a) => podeFazer(perfil, a)));

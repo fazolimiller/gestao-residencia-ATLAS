@@ -34,6 +34,7 @@ const ROTULO_PERFIL_PLURAL: Record<Perfil, string> = {
   COORDINATOR: "Coordenação",
   PRECEPTOR: "Preceptores",
   RESIDENT: "Residentes",
+  GRADUATE: "Egressos",
 };
 
 export function rotuloPublico(aviso: PublicoAviso): string {

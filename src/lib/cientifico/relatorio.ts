@@ -96,7 +96,7 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
       },
     }),
     db.residentProfile.findMany({
-      where: { user: { active: true } },
+      where: { user: { active: true, role: "RESIDENT" } },
       select: { userId: true, year: true, user: { select: { name: true } } },
       orderBy: { user: { name: "asc" } },
     }),

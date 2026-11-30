@@ -246,7 +246,7 @@ async function VisaoCoordenacao({
     db.leaveRequest.count({ where: { origin: "REQUESTED", status: "APPROVED", decidedAt: noMesAtual } }),
     db.leaveRequest.count({ where: { origin: "REQUESTED", status: "REJECTED", decidedAt: noMesAtual } }),
     db.residentProfile.findMany({
-      where: { user: { active: true } },
+      where: { user: { active: true, role: "RESIDENT" } },
       orderBy: { user: { name: "asc" } },
       select: { userId: true, year: true, user: { select: { name: true } } },
     }),

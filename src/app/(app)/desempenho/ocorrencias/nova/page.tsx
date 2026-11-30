@@ -15,11 +15,11 @@ export default async function NovaOcorrencia() {
   const autor = await exigirPermissao("ocorrencia.enviar");
   // Só pessoas cadastradas e ativas (residentes, preceptores e coordenadores), exceto quem envia.
   const pessoas = await db.user.findMany({
-    where: { active: true, id: { not: autor.id } },
+    where: { active: true, id: { not: autor.id }, role: { in: ["RESIDENT", "PRECEPTOR", "COORDINATOR"] } },
     select: { id: true, name: true, role: true, residentProfile: { select: { year: true } } },
   });
   pessoas.sort(
-    (a, b) => ORDEM_PERFIL[a.role] - ORDEM_PERFIL[b.role] || a.name.localeCompare(b.name, "pt-BR"),
+    (a, b) => ORDEM_PERFIL[a.role as keyof typeof ORDEM_PERFIL] - ORDEM_PERFIL[b.role as keyof typeof ORDEM_PERFIL] || a.name.localeCompare(b.name, "pt-BR"),
   );
 
   return (

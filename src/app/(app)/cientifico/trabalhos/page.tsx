@@ -108,7 +108,9 @@ function Prazo({ r, hoje, compacto = false }: { r: ResumoProjeto; hoje: Date; co
 export default async function Trabalhos({ searchParams }: PageProps<"/cientifico/trabalhos">) {
   const usuario = await exigirPermissao("cientifico.ver");
   const p = await searchParams;
-  const filtro = FILTROS.find((f) => f === p.f) ?? "todos";
+  // O egresso vê só os trabalhos de que participou.
+  const egresso = usuario.perfil === "GRADUATE";
+  const filtro = egresso ? "meus" : (FILTROS.find((f) => f === p.f) ?? "todos");
   const busca = typeof p.q === "string" ? p.q.slice(0, 100) : "";
   const tipo = typeof p.t === "string" && p.t in ROTULO_TIPO_ESTUDO ? p.t : "";
   const orientadorId = typeof p.o === "string" ? p.o : "";
@@ -138,9 +140,13 @@ export default async function Trabalhos({ searchParams }: PageProps<"/cientifico
     <>
       <CabecalhoPagina
         titulo="Trabalhos"
-        descricao="TCC, artigos e apresentações da residência. Todos veem todos os trabalhos; só quem participa edita."
+        descricao={
+          egresso
+            ? "Os trabalhos de que você participou durante a residência, só para consulta."
+            : "TCC, artigos e apresentações da residência. Todos veem todos os trabalhos; só quem participa edita."
+        }
         acoes={
-          <Link
+          egresso ? undefined : <Link
             href="/cientifico/trabalhos/novo"
             className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-semibold text-white shadow-card hover:bg-navy/90"
           >
@@ -150,7 +156,7 @@ export default async function Trabalhos({ searchParams }: PageProps<"/cientifico
         }
       />
 
-      <FaixaNumeros
+      {!egresso && <FaixaNumeros
         colunas={4}
         itens={[
           { rotulo: "em andamento", valor: resumo.andamento },
@@ -158,11 +164,11 @@ export default async function Trabalhos({ searchParams }: PageProps<"/cientifico
           { rotulo: "prazos nos próximos 30 dias", valor: resumo.proximos, tom: resumo.proximos ? "atencao" : "normal" },
           { rotulo: `concluído${resumo.concluidosAno === 1 ? "" : "s"} em ${hoje.getUTCFullYear()}`, valor: resumo.concluidosAno },
         ]}
-      />
+      />}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Filtrar trabalhos" className="flex flex-wrap gap-2">
-          {FILTROS.map((f) => (
+          {(egresso ? [] : FILTROS).map((f) => (
             <Link
               key={f}
               href={href({ f: f === "todos" ? undefined : f })}

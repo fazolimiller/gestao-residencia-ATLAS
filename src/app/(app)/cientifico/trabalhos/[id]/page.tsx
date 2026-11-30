@@ -74,6 +74,8 @@ export default async function PaginaDoTrabalho({ params }: PageProps<"/cientific
 
   const hoje = hojeDia();
   const papel = projeto.members.find((m) => m.userId === usuario.id)?.role ?? null;
+  // O egresso vê só os trabalhos de que participou.
+  if (usuario.perfil === "GRADUATE" && !papel) notFound();
   const podeEditar = podeEditarProjeto(usuario.perfil, papel);
   const podeEquipe = podeGerenciarEquipe(usuario.perfil);
   const podePrazos = podeConduzirEtapas(usuario.perfil, papel);

@@ -36,7 +36,7 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
       where: { type: "STAGE", siteId: { not: null }, startDate: { lte: fimAno }, endDate: { gte: inicioAno } },
       select: { siteId: true, residentId: true },
     }),
-    db.residentProfile.count({ where: { user: { active: true } } }),
+    db.residentProfile.count({ where: { user: { active: true, role: "RESIDENT" } } }),
     db.rotation.groupBy({ by: ["siteId"], where: { siteId: { not: null } } }),
     db.shift.groupBy({ by: ["siteId"], where: { siteId: { not: null } } }),
     db.dailyAssignment.groupBy({ by: ["siteId"] }),

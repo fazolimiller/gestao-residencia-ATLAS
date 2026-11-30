@@ -32,7 +32,7 @@ export const obterParametros = cache(async (): Promise<ParametrosDesempenho> => 
 /** Residentes ativos com o ano de cadastro (lidos uma vez por carregamento da página). */
 const perfisDeResidentesAtivos = cache(() =>
   db.residentProfile.findMany({
-    where: { user: { active: true } },
+    where: { user: { active: true, role: "RESIDENT" } },
     select: { userId: true, year: true, user: { select: { name: true } } },
   }),
 );

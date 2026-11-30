@@ -29,7 +29,8 @@ export async function filtroDeAvisosVisiveis(usuario: UsuarioSessao): Promise<Pr
 
 /** Quem deve receber e ler o aviso (usuários ativos), sem contar o autor. */
 export async function destinatariosDoAviso(aviso: PublicoAviso, autorId: string): Promise<{ id: string; name: string }[]> {
-  const base = { active: true, id: { not: autorId } };
+  // Egressos não recebem avisos novos.
+  const base = { active: true, id: { not: autorId }, role: { not: "GRADUATE" as const } };
   switch (aviso.audience) {
     case "ALL":
       return db.user.findMany({ where: base, select: { id: true, name: true }, orderBy: { name: "asc" } });

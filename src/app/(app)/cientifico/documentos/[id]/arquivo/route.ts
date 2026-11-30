@@ -19,9 +19,24 @@ export async function GET(_: Request, { params }: RouteContext<"/cientifico/docu
   const { id } = await params;
   const doc = await db.document.findUnique({
     where: { id },
-    select: { storage: true, storageKey: true, fileName: true, url: true },
+    select: {
+      storage: true,
+      storageKey: true,
+      fileName: true,
+      url: true,
+      projectId: true,
+      production: { select: { projectId: true } },
+    },
   });
   if (!doc) return new Response("Documento não encontrado.", { status: 404 });
+
+  // Egresso: só arquivos dos trabalhos de que participou (sem a Biblioteca).
+  if (usuario.perfil === "GRADUATE") {
+    const projetoId = doc.projectId ?? doc.production?.projectId;
+    const participa =
+      projetoId && (await db.projectMember.count({ where: { projectId: projetoId, userId: usuario.id } })) > 0;
+    if (!participa) return new Response("Documento não encontrado.", { status: 404 });
+  }
 
   if (doc.storage === "LINK" && doc.url) {
     return new Response(null, { status: 302, headers: { Location: doc.url, "Cache-Control": "private, no-store" } });

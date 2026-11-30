@@ -40,6 +40,7 @@ const AREA_POR_PREFIXO: Record<string, AreaAuditoria> = {
   usuario: "CONTAS",
   primeiro_acesso: "CONTAS",
   conta_google: "CONTAS",
+  residencia: "CONTAS",
   aviso: "AVISOS",
 };
 
@@ -112,6 +113,8 @@ const ROTULOS: Record<string, string> = {
   "usuario.senha_redefinida": "Senha redefinida",
   "primeiro_acesso.concluido": "Primeiro acesso concluído",
   "conta_google.vinculada": "Conta Google vinculada",
+  "usuario.ano_alterado": "Ano do residente alterado",
+  "residencia.virada_ano": "Virada do ano da residência",
 };
 
 /** Rótulo e área de uma ação. Ação desconhecida vira texto legível a partir do código. */
@@ -190,6 +193,11 @@ const ROTULO_CAMPO: Record<string, string> = {
   versao: "versão",
   notasEticasApagadas: "notas Ético-profissional apagadas",
   soGoogle: "só com Google (senha temporária anulada)",
+  de: "de",
+  para: "para",
+  R1paraR2: "R1 → R2",
+  R2paraR3: "R2 → R3",
+  R3concluiu: "R3 concluíram",
 };
 
 const VALOR: Record<string, string> = {
@@ -205,4 +213,6 @@ const VALOR: Record<string, string> = {
   COORDINATOR: "coordenação",
   PRECEPTOR: "preceptor",
   RESIDENT: "residente",
+  GRADUATE: "egresso",
+  EGRESSO: "egresso",
 };

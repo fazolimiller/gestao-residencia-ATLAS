@@ -190,11 +190,12 @@ export type PessoaEscolha = { id: string; nome: string; perfil: "COORDINATOR" | 
 /** Pessoas ativas para os seletores de equipe. */
 export async function pessoasParaEscolha(): Promise<PessoaEscolha[]> {
   const usuarios = await db.user.findMany({
-    where: { active: true },
+    // Egressos não entram em trabalhos novos.
+    where: { active: true, role: { in: ["COORDINATOR", "PRECEPTOR", "RESIDENT"] } },
     select: { id: true, name: true, role: true, residentProfile: { select: { year: true } } },
     orderBy: { name: "asc" },
   });
-  return usuarios.map((u) => ({ id: u.id, nome: u.name, perfil: u.role, ano: u.residentProfile?.year ?? null }));
+  return usuarios.map((u) => ({ id: u.id, nome: u.name, perfil: u.role as PessoaEscolha["perfil"], ano: u.residentProfile?.year ?? null }));
 }
 
 type NoPasta = { id: string; name: string; parentId: string | null };

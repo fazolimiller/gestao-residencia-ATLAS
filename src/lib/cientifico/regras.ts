@@ -326,6 +326,7 @@ export function validarEquipe(
 
 /** Edita dados, CEP, produções e arquivos do projeto: participantes (qualquer papel) e coordenação. */
 export function podeEditarProjeto(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
+  if (perfil === "GRADUATE") return false; // egresso: só consulta os próprios trabalhos
   return perfil === "COORDINATOR" || papel !== null;
 }
 
@@ -334,6 +335,7 @@ export function podeEditarProjeto(perfil: Perfil, papel: PapelNoProjeto | null):
  * e o prazo do trabalho. Só a coordenação e o orientador do trabalho.
  */
 export function podeConduzirEtapas(perfil: Perfil, papel: PapelNoProjeto | null): boolean {
+  if (perfil === "GRADUATE") return false;
   return perfil === "COORDINATOR" || papel === "ADVISOR";
 }
 
@@ -353,6 +355,7 @@ export function podeApagarDocumento(args: {
   papelNoProjeto: PapelNoProjeto | null;
 }): boolean {
   const { perfil, usuarioId, donoId, contexto, papelNoProjeto } = args;
+  if (perfil === "GRADUATE") return false;
   if (perfil === "COORDINATOR") return true;
   if (contexto.area === "PROJECT") return papelNoProjeto !== null;
   return perfil === "PRECEPTOR" && donoId === usuarioId;
@@ -365,6 +368,7 @@ export function podeEditarDocumento(args: {
   papelNoProjeto: PapelNoProjeto | null;
 }): boolean {
   const { perfil, contexto, papelNoProjeto } = args;
+  if (perfil === "GRADUATE") return false;
   if (perfil === "COORDINATOR") return true;
   return contexto.area === "PROJECT" && papelNoProjeto !== null;
 }
@@ -376,6 +380,7 @@ export function podeEnviarDocumento(args: {
   papelNoProjeto: PapelNoProjeto | null;
 }): boolean {
   const { perfil, contexto, papelNoProjeto } = args;
+  if (perfil === "GRADUATE") return false;
   if (perfil === "COORDINATOR") return true;
   if (contexto.area === "PROJECT") return papelNoProjeto !== null;
   return perfil === "PRECEPTOR";
