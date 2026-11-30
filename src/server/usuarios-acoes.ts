@@ -120,7 +120,8 @@ export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
   }
 
   await db.$transaction([
-    db.user.update({ where: { id: alvo.id }, data: { active: !alvo.active } }),
+    // A data de desativação conta o prazo de retenção (a conta é excluída 5 anos depois).
+    db.user.update({ where: { id: alvo.id }, data: { active: !alvo.active, deactivatedAt: alvo.active ? new Date() : null } }),
     // Ao desativar, encerra as sessões abertas.
     ...(alvo.active ? [db.session.deleteMany({ where: { userId: alvo.id } })] : []),
   ]);

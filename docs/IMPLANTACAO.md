@@ -77,7 +77,7 @@ Os limites gratuitos mudam: confira nas páginas de preço de cada provedor. O R
 
 ### 7.2 Arquivos (Cloudflare R2)
 1. No painel da Cloudflare, em **R2**, crie dois buckets **privados** (sem acesso público e sem domínio): `atlas-documentos` e `atlas-backup`.
-2. Em `atlas-backup`, crie uma **regra de ciclo de vida** que apague objetos com prefixo `banco/` depois de 180 dias (ou o prazo que a COREME definir).
+2. Em `atlas-backup`, crie **duas regras de ciclo de vida** que apaguem objetos depois de 180 dias: uma para o prefixo `banco/` e outra para o prefixo `arquivos/`. A segunda faz um arquivo excluído no Atlas sumir também do backup em até 180 dias, como diz o termo; os que continuam no Atlas são copiados de novo no backup seguinte.
 3. Em **Manage API tokens**, crie dois tokens:
    - **App:** "Object Read & Write" **só** no `atlas-documentos`. Vira `STORAGE_S3_ACCESS_KEY_ID` e `STORAGE_S3_SECRET_ACCESS_KEY`.
    - **Backup:** "Object Read" no `atlas-documentos` e "Object Read & Write" no `atlas-backup`. Vai para os segredos do GitHub (7.5).
@@ -127,12 +127,12 @@ pg_restore --no-owner --no-privileges --clean --if-exists -d "<conexão do branc
 Apague o `atlas.dump` ao terminar. Numa restauração real, use a conexão do banco principal, fora do horário de uso, e avise as pessoas antes: o que foi feito depois do backup se perde.
 
 ## 8. Lista de verificação antes de liberar o acesso
-- [ ] Termo de uso e privacidade revisado com a COREME (`src/lib/termo.ts`; ao alterar o texto, mude `TERMO_VERSAO`).
-- [ ] Responsável pelos dados e política de retenção definidos (LGPD); COREME e TI da instituição avisadas.
-- [ ] HTTPS funcionando no domínio definitivo; `BETTER_AUTH_URL` igual ao endereço público.
+- [x] Termo de uso e privacidade definido (versão 2026-11-30, `src/lib/termo.ts`; ao alterar o texto, mude `TERMO_VERSAO`).
+- [x] Responsável pelos dados (coordenador da residência) e retenção de 5 anos a partir de cada registro definidos (LGPD); COREME e TI da instituição avisadas. A exclusão é automática (`src/lib/retencao-servidor.ts`); confira as duas regras de ciclo de vida do 7.2.
+- [x] HTTPS no endereço do Cloud Run (`*.run.app`), usado como definitivo por enquanto; `BETTER_AUTH_URL` igual a ele. Trocar de domínio depois exige atualizar o Google Login e reinstalar o app no celular.
 - [ ] Backup semanal rodando (uma execução manual com sucesso) e uma restauração testada.
-- [ ] Alerta de orçamento criado no Google Cloud.
-- [ ] Dois coordenadores ativos.
-- [ ] Login com Google testado com uma conta real (se for usado).
-- [ ] App do Google publicado (Google Auth Platform › Público), com o Branding apontando para `/privacidade`.
-- [ ] `npm audit` sem vulnerabilidades altas.
+- [x] Alerta de orçamento criado no Google Cloud.
+- [x] Dois coordenadores ativos.
+- [x] Login com Google configurado.
+- [x] Branding do Google apontando para `/privacidade`.
+- [x] `npm audit` sem vulnerabilidades (30/11/2026; repetir antes de cada implantação).

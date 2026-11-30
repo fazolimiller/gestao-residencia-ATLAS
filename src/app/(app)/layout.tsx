@@ -7,6 +7,7 @@ import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
 import { contarPendentesFaltas } from "@/lib/desempenho/faltas-consultas";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { aplicarViradaSePreciso } from "@/lib/virada-servidor";
+import { aplicarRetencaoSePreciso } from "@/lib/retencao-servidor";
 
 const FORMATO = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -23,6 +24,12 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
     await aplicarViradaSePreciso();
   } catch (e) {
     console.error("Falha ao aplicar a virada do ano:", e instanceof Error ? e.message : e);
+  }
+  // Retenção de dados (5 anos): uma vez por dia, no primeiro acesso. Uma falha também não derruba a página.
+  try {
+    await aplicarRetencaoSePreciso();
+  } catch (e) {
+    console.error("Falha ao aplicar a retenção de dados:", e instanceof Error ? e.message : e);
   }
   const usuario = await exigirUsuario();
 
