@@ -88,7 +88,7 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
  * Páginas que o egresso pode abrir (o resto redireciona ao Início). O Científico fica restrito aos
  * Trabalhos e aos arquivos deles, sem a Biblioteca.
  */
-export const ROTAS_EGRESSO = ["/", "/desempenho/historico", "/cientifico/trabalhos", "/cientifico/documentos"] as const;
+export const ROTAS_EGRESSO = ["/", "/perfil", "/desempenho/historico", "/cientifico/trabalhos", "/cientifico/documentos"] as const;
 
 /** Cabeçalho com o caminho da página, preenchido pelo `proxy.ts`. */
 export const CABECALHO_CAMINHO = "x-atlas-caminho";

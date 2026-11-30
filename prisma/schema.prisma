@@ -31,6 +31,11 @@ model User {
   role               Role     @default(RESIDENT)
   active             Boolean  @default(true)
   mustChangePassword Boolean  @default(true)
+  /// Perfil (editado só pela própria pessoa; visto por ela e pela coordenação). Telefones só com dígitos.
+  phone              String?
+  emergencyName      String?
+  emergencyPhone     String?
+  address            String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

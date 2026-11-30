@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { DialogoConfirmacao } from "@/components/ui/dialogo-confirmacao";
 import { Janela } from "@/components/ui/janela";
 import {
@@ -41,6 +42,7 @@ export function AcoesUsuario({
   /** Só para residentes e egressos: habilita "Alterar ano". */
   situacao?: SituacaoResidente;
 }) {
+  const router = useRouter();
   const [alterandoAno, setAlterandoAno] = useState(false);
   const [escolhida, setEscolhida] = useState<SituacaoResidente | undefined>(situacao);
   const [erroAno, setErroAno] = useState<string | undefined>();
@@ -104,6 +106,7 @@ export function AcoesUsuario({
   return (
     <div className="flex flex-col items-end gap-1.5">
       <MenuAcoes rotulo={`Mais ações: ${nome}`}>
+        <ItemMenu aoEscolher={() => router.push(`/admin/usuarios/${usuarioId}`)}>Ver perfil</ItemMenu>
         {situacao && (
           <ItemMenu
             aoEscolher={() => {

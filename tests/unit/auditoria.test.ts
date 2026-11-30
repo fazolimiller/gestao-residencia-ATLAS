@@ -14,7 +14,7 @@ describe("auditoria legível", () => {
   });
 
   it("prefixos de uma área", () => {
-    expect(prefixosDaArea("CONTAS").sort()).toEqual(["conta_google.", "primeiro_acesso.", "residencia.", "usuario."]);
+    expect(prefixosDaArea("CONTAS").sort()).toEqual(["conta_google.", "perfil.", "primeiro_acesso.", "residencia.", "usuario."]);
   });
 
   it("detalha o resumo sem identificadores longos", () => {

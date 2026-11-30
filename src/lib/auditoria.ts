@@ -41,6 +41,7 @@ const AREA_POR_PREFIXO: Record<string, AreaAuditoria> = {
   primeiro_acesso: "CONTAS",
   conta_google: "CONTAS",
   residencia: "CONTAS",
+  perfil: "CONTAS",
   aviso: "AVISOS",
 };
 
@@ -114,6 +115,8 @@ const ROTULOS: Record<string, string> = {
   "primeiro_acesso.concluido": "Primeiro acesso concluído",
   "conta_google.vinculada": "Conta Google vinculada",
   "usuario.ano_alterado": "Ano do residente alterado",
+  "perfil.atualizado": "Perfil atualizado pela própria pessoa",
+  "perfil.atualizado_pela_coordenacao": "Perfil atualizado pela coordenação",
   "residencia.virada_ano": "Virada do ano da residência",
 };
 
@@ -193,6 +196,7 @@ const ROTULO_CAMPO: Record<string, string> = {
   versao: "versão",
   notasEticasApagadas: "notas Ético-profissional apagadas",
   soGoogle: "só com Google (senha temporária anulada)",
+  campos: "campos",
   de: "de",
   para: "para",
   R1paraR2: "R1 → R2",

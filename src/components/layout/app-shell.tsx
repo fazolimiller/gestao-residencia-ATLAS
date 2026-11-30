@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Logo, LogoSimbolo } from "./logo";
+import { Avatar } from "@/components/ui/avatar";
 import { Sino, type ItemNotificacao, type PendenciaSino } from "./sino";
 import { ITENS_MENU, type ItemMenu } from "./menu-itens";
 import { sair } from "@/server/auth-acoes";
@@ -66,9 +67,13 @@ function filtrarMenu(perfil: Perfil): ItemMenu[] {
   }));
 }
 
-function iniciais(nome: string) {
-  const partes = nome.split(/\s+/).filter(Boolean);
-  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase();
+/** O logo do Atlas leva ao Início. */
+function LinkInicio({ children, aoClicar }: { children: React.ReactNode; aoClicar?: () => void }) {
+  return (
+    <Link href="/" onClick={aoClicar} aria-label="Atlas: voltar à página inicial" className="rounded-lg">
+      {children}
+    </Link>
+  );
 }
 
 /** Indicador lateral do item ativo (uma barrinha petróleo). */
@@ -81,7 +86,7 @@ export function AppShell({
   notificacoes,
 }: {
   children: React.ReactNode;
-  usuario: { nome: string; perfil: Perfil };
+  usuario: { nome: string; perfil: Perfil; foto: string | null };
   notificacoes: { itens: ItemNotificacao[]; naoLidas: number; pendencias: PendenciaSino[] };
 }) {
   const pathname = usePathname();
@@ -100,18 +105,21 @@ export function AppShell({
 
   const rodape = (
     <div className="border-t border-line/70 p-3">
-      <div className={`flex items-center gap-3 rounded-xl px-2 py-2 ${recolhido ? "lg:justify-center" : ""}`}>
-        <span
-          aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold tracking-wide text-white"
-        >
-          {iniciais(usuario.nome)}
-        </span>
+      <Link
+        href="/perfil"
+        onClick={() => setAbertoMobile(false)}
+        title={recolhido ? "Meu perfil" : undefined}
+        aria-current={pathname === "/perfil" ? "page" : undefined}
+        className={`flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-bg ${pathname === "/perfil" ? "bg-active" : ""} ${recolhido ? "lg:justify-center" : ""}`}
+      >
+        <Avatar nome={usuario.nome} foto={usuario.foto} />
         <div className={`min-w-0 flex-1 ${recolhido ? "lg:hidden" : ""}`}>
           <p className="truncate text-sm font-medium text-navy">{usuario.nome}</p>
-          <p className="text-xs text-ink-muted">{ROTULO_PERFIL[usuario.perfil]}</p>
+          <p className="text-xs text-ink-muted">
+            {ROTULO_PERFIL[usuario.perfil]} · <span className="text-petrol-text">Meu perfil</span>
+          </p>
         </div>
-      </div>
+      </Link>
       <form action={sair}>
         <button
           type="submit"
@@ -266,7 +274,9 @@ export function AppShell({
 
       {/* Barra superior (celular) */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur-md lg:hidden">
-        <Logo />
+        <LinkInicio>
+          <Logo />
+        </LinkInicio>
         <div className="flex items-center gap-2">
           <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} pendencias={notificacoes.pendencias} />
           <button
@@ -292,7 +302,9 @@ export function AppShell({
           />
           <aside className="relative flex h-full w-72 max-w-[85%] animate-deslizar flex-col overflow-y-auto bg-surface shadow-flutuante">
             <div className="flex items-center justify-between border-b border-line/70 p-4">
-              <Logo />
+              <LinkInicio aoClicar={() => setAbertoMobile(false)}>
+                <Logo />
+              </LinkInicio>
               <button
                 type="button"
                 aria-label="Fechar menu"
@@ -320,7 +332,7 @@ export function AppShell({
               recolhido ? "justify-center" : "justify-between"
             }`}
           >
-            {recolhido ? <LogoSimbolo /> : <Logo />}
+            <LinkInicio>{recolhido ? <LogoSimbolo /> : <Logo />}</LinkInicio>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">{renderMenu("lateral")}</div>
           {rodape}

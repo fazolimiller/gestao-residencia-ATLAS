@@ -40,7 +40,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
 
   return (
     <AppShell
-      usuario={{ nome: usuario.nome, perfil: usuario.perfil }}
+      usuario={{ nome: usuario.nome, perfil: usuario.perfil, foto: usuario.foto }}
       notificacoes={{
         naoLidas,
         pendencias,

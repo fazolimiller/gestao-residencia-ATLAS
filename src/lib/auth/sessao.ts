@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth/auth";
 import { PROVEDOR_GOOGLE } from "@/lib/auth/google";
 import { db } from "@/lib/db";
 import { TERMO_VERSAO } from "@/lib/termo";
+import { fotoGoogleValida } from "@/lib/perfil";
 import { CABECALHO_CAMINHO, ehPerfil, podeFazer, rotaPermitidaAoEgresso, type Acao, type Perfil } from "@/lib/rbac/permissoes";
 
 export type UsuarioSessao = {
@@ -17,6 +18,8 @@ export type UsuarioSessao = {
   termoAceito: boolean;
   /** Tem conta Google vinculada (pode entrar sem senha do Atlas). */
   temGoogle: boolean;
+  /** Foto do perfil Google (atualizada a cada login pelo Google). */
+  foto: string | null;
 };
 
 /** Lê a sessão no servidor e confere no banco (perfil e ativo nunca vêm do cliente). */
@@ -30,6 +33,7 @@ export const obterUsuario = cache(async (): Promise<UsuarioSessao | null> => {
       id: true,
       name: true,
       email: true,
+      image: true,
       role: true,
       active: true,
       mustChangePassword: true,
@@ -47,6 +51,7 @@ export const obterUsuario = cache(async (): Promise<UsuarioSessao | null> => {
     trocarSenha: usuario.mustChangePassword,
     termoAceito: usuario.termAcceptances.length > 0,
     temGoogle: usuario.accounts.length > 0,
+    foto: fotoGoogleValida(usuario.image) ? usuario.image : null,
   };
 });
 

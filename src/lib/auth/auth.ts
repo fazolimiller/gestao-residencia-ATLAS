@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
 import { registrarAuditoria } from "@/lib/audit";
 import { credenciaisGoogle, PROVEDOR_GOOGLE, semTokens } from "@/lib/auth/google";
+import { dadosDoTokenGoogle } from "@/lib/perfil";
 
 export const TAMANHO_MINIMO_SENHA = 10;
 
@@ -16,6 +17,27 @@ const origensDaRede = (process.env.ATLAS_IPS_REDE ?? "")
 // Login com Google: só liga quando GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET estão definidos.
 const google = credenciaisGoogle(process.env);
 export const loginGoogleAtivo = google !== null;
+
+/**
+ * Guarda em `user.image` a foto do perfil Google, lida do id_token antes de ele ser descartado.
+ * No vínculo vem o id do usuário; nos logins seguintes, achamos a conta pelo id da conta Google.
+ */
+async function guardarFotoGoogle(idToken: unknown, usuarioId?: string) {
+  const dados = dadosDoTokenGoogle(idToken);
+  if (!dados?.foto) return;
+  try {
+    if (usuarioId) {
+      await db.user.update({ where: { id: usuarioId }, data: { image: dados.foto } });
+    } else {
+      await db.user.updateMany({
+        where: { accounts: { some: { providerId: PROVEDOR_GOOGLE, accountId: dados.sub } } },
+        data: { image: dados.foto },
+      });
+    }
+  } catch {
+    // A foto é um detalhe: nunca impede o login.
+  }
+}
 
 export const auth = betterAuth({
   trustedOrigins: origensDaRede,
@@ -76,7 +98,10 @@ export const auth = betterAuth({
     account: {
       // O Google só autentica: não guardamos tokens de acesso.
       create: {
-        before: async (conta) => ({ data: semTokens(conta) }),
+        before: async (conta) => {
+          if (conta.providerId === PROVEDOR_GOOGLE) await guardarFotoGoogle(conta.idToken, conta.userId);
+          return { data: semTokens(conta) };
+        },
         after: async (conta) => {
           if (conta.providerId !== PROVEDOR_GOOGLE) return;
           await registrarAuditoria({
@@ -88,7 +113,11 @@ export const auth = betterAuth({
         },
       },
       update: {
-        before: async (conta) => ({ data: semTokens(conta) }),
+        // A cada login pelo Google, atualiza a foto (a pessoa pode tê-la trocado no Google).
+        before: async (conta) => {
+          await guardarFotoGoogle(conta.idToken);
+          return { data: semTokens(conta) };
+        },
       },
     },
     session: {

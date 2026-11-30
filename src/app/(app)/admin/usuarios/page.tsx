@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { iniciais } from "@/lib/nome-curto";
+import { Avatar } from "@/components/ui/avatar";
+import { fotoGoogleValida } from "@/lib/perfil";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
@@ -54,6 +55,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
       active: true,
       mustChangePassword: true,
       createdAt: true,
+      image: true,
       residentProfile: { select: { year: true } },
       accounts: { select: { providerId: true } },
       // Conta "Só Google" não troca senha: o primeiro acesso termina quando aceita o termo.
@@ -196,14 +198,21 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                       <tr key={u.id} className="align-middle [&>td]:border-b [&>td]:border-line">
                         <td className="px-5 py-2.5">
                           <span className="flex items-center gap-3">
-                            <span
-                              aria-hidden="true"
-                              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold ${COR_AVATAR[u.role] ?? "bg-bg text-ink"} ${u.active ? "" : "opacity-50"}`}
-                            >
-                              {iniciais(u.name)}
+                            <span className={u.active ? "" : "opacity-50"}>
+                              <Avatar
+                                nome={u.name}
+                                foto={fotoGoogleValida(u.image) ? u.image : null}
+                                tamanho={32}
+                                className={`font-bold ${COR_AVATAR[u.role] ?? "bg-bg text-ink"}`}
+                              />
                             </span>
                             <span className="min-w-0">
-                              <span className={`block font-semibold ${u.active ? "text-navy" : "text-ink-muted"}`}>{u.name}</span>
+                              <Link
+                                href={`/admin/usuarios/${u.id}`}
+                                className={`block font-semibold hover:underline ${u.active ? "text-navy" : "text-ink-muted"}`}
+                              >
+                                {u.name}
+                              </Link>
                               <span className="block text-xs text-ink-muted">
                                 {u.email}
                                 {(temGoogle(u) || !temSenha(u)) && (

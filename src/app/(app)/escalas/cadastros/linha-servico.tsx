@@ -107,16 +107,18 @@ export function LinhaServico({
       <td className="whitespace-nowrap px-4 py-3 text-right">
         <span className="inline-flex items-center gap-3">
           <PainelServico servico={servico} />
-          {!ativo && !usado && (
-            <BotaoAcao
-              acao={excluirServico.bind(null, servico.id!)}
-              rotulo="Excluir"
-              variante="discreto"
-              perigo
-              tituloConfirmacao="Excluir serviço?"
-              confirmacao={`O serviço "${servico.nome}" será apagado permanentemente.`}
-            />
-          )}
+          <BotaoAcao
+            acao={excluirServico.bind(null, servico.id!)}
+            rotulo="Excluir"
+            variante="discreto"
+            perigo
+            tituloConfirmacao="Excluir serviço?"
+            confirmacao={
+              usado
+                ? `O serviço "${servico.nome}" já tem estágios, plantões ou escalas diárias e não pode ser excluído sem apagar esse histórico. Para tirá-lo das listas, use Desativar.`
+                : `O serviço "${servico.nome}" será apagado permanentemente.`
+            }
+          />
         </span>
       </td>
     </tr>
