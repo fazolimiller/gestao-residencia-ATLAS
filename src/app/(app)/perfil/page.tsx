@@ -3,7 +3,7 @@ import { Lock } from "lucide-react";
 import { loginGoogleAtivo } from "@/lib/auth/auth";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
-import { formatarTelefone } from "@/lib/perfil";
+import { formatarCpf, formatarTelefone } from "@/lib/perfil";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { CabecalhoPerfil } from "@/components/perfil/cabecalho-perfil";
@@ -21,6 +21,11 @@ export default async function MeuPerfil() {
       emergencyName: true,
       emergencyPhone: true,
       address: true,
+      birthDate: true,
+      crm: true,
+      crmState: true,
+      cpf: true,
+      rg: true,
       residentProfile: { select: { year: true } },
     },
   });
@@ -52,7 +57,7 @@ export default async function MeuPerfil() {
             </p>
             <p className="flex items-start gap-2">
               <Lock size={14} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
-              Telefone, contato de emergência e endereço só são vistos por você e pela coordenação.
+              Telefone, contato de emergência, endereço e documentos só são vistos por você e pela coordenação.
             </p>
           </div>
         </section>
@@ -65,6 +70,11 @@ export default async function MeuPerfil() {
               emergenciaNome: dados.emergencyName ?? "",
               emergenciaTelefone: dados.emergencyPhone ? formatarTelefone(dados.emergencyPhone) : "",
               endereco: dados.address ?? "",
+              nascimento: dados.birthDate ? dados.birthDate.toISOString().slice(0, 10) : "",
+              crm: dados.crm ?? "",
+              crmUf: dados.crmState ?? "",
+              cpf: dados.cpf ? formatarCpf(dados.cpf) : "",
+              rg: dados.rg ?? "",
             }}
           />
         </section>

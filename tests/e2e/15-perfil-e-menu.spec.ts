@@ -21,6 +21,16 @@ test("perfil: a pessoa edita os próprios dados; a coordenação vê e também c
   await residente.getByLabel("Nome", { exact: true }).fill("Contato Fictício");
   await residente.getByLabel("Telefone (WhatsApp)").nth(1).fill("21987654321");
   await residente.getByLabel("Endereço").fill("Rua Fictícia, 100, Bairro Teste, Cidade Exemplo");
+  await residente.getByLabel("Data de nascimento").fill("15/06/1995");
+  await residente.getByLabel("CRM").fill("123456");
+  await residente.getByLabel("Estado").selectOption("SP");
+  // CPF fictício com dígitos verificadores válidos; primeiro um inválido.
+  await residente.getByLabel("CPF").fill("00000027121");
+  await residente.getByRole("button", { name: "Salvar" }).click();
+  await expect(residente.getByRole("region", { name: "Editar perfil" }).getByRole("alert")).toContainText("CPF inválido");
+  await residente.getByLabel("CPF").fill("00000027120");
+  await expect(residente.getByLabel("CPF")).toHaveValue("000.000.271-20");
+  await residente.getByLabel("RG").fill("12.345.678-x");
   await residente.getByRole("button", { name: "Salvar" }).click();
   await expect(residente.getByRole("status")).toContainText("Perfil salvo.");
   await residente.screenshot({ path: "test-results/perfil.png", fullPage: true });
@@ -39,6 +49,10 @@ test("perfil: a pessoa edita os próprios dados; a coordenação vê e também c
   await expect(coord.getByText("Contato Fictício")).toBeVisible();
   await expect(coord.getByRole("link", { name: "WhatsApp" }).first()).toHaveAttribute("href", "https://wa.me/5511912345678");
   await expect(coord.getByText("Rua Fictícia, 100").first()).toBeVisible();
+  await expect(coord.getByText("15/06/1995")).toBeVisible();
+  await expect(coord.getByText("123456/SP")).toBeVisible();
+  await expect(coord.getByText("000.000.271-20")).toBeVisible();
+  await expect(coord.getByText("12.345.678-X")).toBeVisible();
 
   // A coordenação também corrige o perfil; a mudança aparece para a pessoa.
   const edicao = coord.getByRole("region", { name: "Editar perfil" });

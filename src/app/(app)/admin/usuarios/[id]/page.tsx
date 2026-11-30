@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
-import { formatarTelefone, fotoGoogleValida } from "@/lib/perfil";
+import { formatarCpf, formatarTelefone, fotoGoogleValida } from "@/lib/perfil";
+import { formatarDiaCalendario } from "@/lib/datas";
 import { FormularioPerfil } from "@/app/(app)/perfil/formulario";
 import { ehPerfil, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
@@ -27,11 +28,17 @@ export default async function PerfilDoUsuario({ params }: PageProps<"/admin/usua
       emergencyName: true,
       emergencyPhone: true,
       address: true,
+      birthDate: true,
+      crm: true,
+      crmState: true,
+      cpf: true,
+      rg: true,
       residentProfile: { select: { year: true } },
     },
   });
   if (!u || !ehPerfil(u.role)) notFound();
 
+  const naoInformado = <span className="text-ink-muted">Não informado</span>;
   const linha = (rotulo: string, valor: React.ReactNode) => (
     <div className="grid gap-1 border-b border-line py-3 last:border-0 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <dt className="text-[13px] font-semibold text-navy">{rotulo}</dt>
@@ -66,6 +73,10 @@ export default async function PerfilDoUsuario({ params }: PageProps<"/admin/usua
               <span className="text-ink-muted">Não informado</span>
             ),
           )}
+          {linha("Data de nascimento", u.birthDate ? <span className="tabular-nums text-ink">{formatarDiaCalendario(u.birthDate)}</span> : naoInformado)}
+          {linha("CRM", u.crm ? <span className="tabular-nums text-ink">{u.crm}/{u.crmState}</span> : naoInformado)}
+          {linha("CPF", u.cpf ? <span className="tabular-nums text-ink">{formatarCpf(u.cpf)}</span> : naoInformado)}
+          {linha("RG", u.rg ? <span className="text-ink">{u.rg}</span> : naoInformado)}
           {linha("Endereço", u.address ? <span className="whitespace-pre-line text-ink">{u.address}</span> : <span className="text-ink-muted">Não informado</span>)}
         </dl>
       </section>
@@ -79,6 +90,11 @@ export default async function PerfilDoUsuario({ params }: PageProps<"/admin/usua
             emergenciaNome: u.emergencyName ?? "",
             emergenciaTelefone: u.emergencyPhone ? formatarTelefone(u.emergencyPhone) : "",
             endereco: u.address ?? "",
+            nascimento: u.birthDate ? u.birthDate.toISOString().slice(0, 10) : "",
+            crm: u.crm ?? "",
+            crmUf: u.crmState ?? "",
+            cpf: u.cpf ? formatarCpf(u.cpf) : "",
+            rg: u.rg ?? "",
           }}
         />
       </section>

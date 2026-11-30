@@ -67,3 +67,60 @@ export function dadosDoTokenGoogle(idToken: unknown): { sub: string; foto: strin
     return null;
   }
 }
+
+/** Estados (UF) para o CRM. */
+export const UFS = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
+  "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+] as const;
+
+export function ufValida(uf: string): boolean {
+  return (UFS as readonly string[]).includes(uf);
+}
+
+/** CPF só com os dígitos, conferindo os dois dígitos verificadores. `null` se for inválido. */
+export function normalizarCpf(texto: string): string | null {
+  const d = texto.replace(/\D/g, "");
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return null;
+  const digito = (n: number) => {
+    let soma = 0;
+    for (let i = 0; i < n; i++) soma += Number(d[i]) * (n + 1 - i);
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return digito(9) === Number(d[9]) && digito(10) === Number(d[10]) ? d : null;
+}
+
+/** "123.456.789-09". */
+export function formatarCpf(digitos: string): string {
+  return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9, 11)}`;
+}
+
+/** Máscara do CPF enquanto a pessoa digita. */
+export function mascararCpf(digitado: string): string {
+  const d = digitado.replace(/\D/g, "").slice(0, 11);
+  return d
+    .replace(/^(\d{3})(\d)/, "$1.$2")
+    .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+}
+
+/** Número do CRM: só dígitos, de 1 a 8. `null` se for inválido. */
+export function normalizarCrm(texto: string): string | null {
+  const d = texto.replace(/\D/g, "").replace(/^0+/, "");
+  return d.length >= 1 && d.length <= 8 ? d : null;
+}
+
+/** RG: o formato muda de estado para estado; aceita letras, números, ponto, hífen e barra. */
+export function normalizarRg(texto: string): string | null {
+  const v = texto.trim().toUpperCase().replace(/\s+/g, " ");
+  return v.length >= 4 && v.length <= 20 && /^[0-9A-Z.\-/ ]+$/.test(v) ? v : null;
+}
+
+/** Data de nascimento plausível (aaaa-mm-dd): entre 16 e 100 anos antes de `hoje`. */
+export function nascimentoValido(iso: string, hoje: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const ano = Number(iso.slice(0, 4));
+  const anoHoje = Number(hoje.slice(0, 4));
+  return iso < hoje && anoHoje - ano >= 16 && anoHoje - ano <= 100;
+}

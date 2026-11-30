@@ -36,6 +36,12 @@ model User {
   emergencyName      String?
   emergencyPhone     String?
   address            String?
+  /// Dados profissionais e documentos (mesma regra de acesso do perfil). CPF só com os dígitos.
+  birthDate          DateTime? @db.Date
+  crm                String?
+  crmState           String?
+  cpf                String?
+  rg                 String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

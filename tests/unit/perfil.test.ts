@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   dadosDoTokenGoogle,
+  formatarCpf,
+  mascararCpf,
+  nascimentoValido,
+  normalizarCpf,
+  normalizarCrm,
+  normalizarRg,
+  ufValida,
   fotoGoogleValida,
   formatarTelefone,
   linkWhatsApp,
@@ -55,5 +62,39 @@ describe("foto do Google", () => {
     expect(dadosDoTokenGoogle(token({ sub: "1", picture: "https://exemplo.com/foto.png" }))).toEqual({ sub: "1", foto: null });
     expect(fotoGoogleValida("http://lh3.googleusercontent.com/a/abc")).toBe(false);
     expect(fotoGoogleValida("https://googleusercontent.com.exemplo.com/a")).toBe(false);
+  });
+});
+
+describe("documentos", () => {
+  it("CPF: confere os dígitos verificadores, formata e mascara", () => {
+    expect(normalizarCpf("000.000.271-20")).toBe("00000027120");
+    expect(normalizarCpf("00000027121")).toBeNull();
+    expect(normalizarCpf("111.111.111-11")).toBeNull();
+    expect(normalizarCpf("123")).toBeNull();
+    expect(formatarCpf("00000027120")).toBe("000.000.271-20");
+    expect(mascararCpf("0000002")).toBe("000.000.2");
+    expect(mascararCpf("00000027120")).toBe("000.000.271-20");
+  });
+
+  it("CRM: só dígitos (até 8) e UF válida", () => {
+    expect(normalizarCrm("CRM 123456")).toBe("123456");
+    expect(normalizarCrm("")).toBeNull();
+    expect(normalizarCrm("123456789")).toBeNull();
+    expect(ufValida("SP")).toBe(true);
+    expect(ufValida("XX")).toBe(false);
+  });
+
+  it("RG aceita os formatos dos estados", () => {
+    expect(normalizarRg("12.345.678-x")).toBe("12.345.678-X");
+    expect(normalizarRg("MG-12.345.678")).toBe("MG-12.345.678");
+    expect(normalizarRg("12")).toBeNull();
+    expect(normalizarRg("12345678<script>")).toBeNull();
+  });
+
+  it("data de nascimento plausível", () => {
+    expect(nascimentoValido("1995-06-15", "2026-11-30")).toBe(true);
+    expect(nascimentoValido("2015-06-15", "2026-11-30")).toBe(false);
+    expect(nascimentoValido("1900-01-01", "2026-11-30")).toBe(false);
+    expect(nascimentoValido("15/06/1995", "2026-11-30")).toBe(false);
   });
 });

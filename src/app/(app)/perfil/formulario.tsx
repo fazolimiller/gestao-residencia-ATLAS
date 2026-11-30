@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useFormulario } from "@/lib/use-formulario";
-import { AreaTexto, Campo, Erro } from "@/components/ui/campos";
-import { mascararTelefone } from "@/lib/perfil";
+import { AreaTexto, Campo, CampoSelect, Erro } from "@/components/ui/campos";
+import { mascararCpf, mascararTelefone, UFS } from "@/lib/perfil";
 import { salvarPerfil } from "@/server/perfil-acoes";
 
 export type DadosPerfil = {
@@ -12,6 +12,12 @@ export type DadosPerfil = {
   emergenciaNome: string;
   emergenciaTelefone: string;
   endereco: string;
+  /** aaaa-mm-dd */
+  nascimento: string;
+  crm: string;
+  crmUf: string;
+  cpf: string;
+  rg: string;
 };
 
 function CampoTelefone({ rotulo, id, inicial, ajuda, proprio }: { rotulo: string; id: string; inicial: string; ajuda?: string; proprio: boolean }) {
@@ -35,6 +41,22 @@ function CampoTelefone({ rotulo, id, inicial, ajuda, proprio }: { rotulo: string
         </p>
       )}
     </div>
+  );
+}
+
+function CampoCpf({ inicial }: { inicial: string }) {
+  const [valor, setValor] = useState(inicial);
+  return (
+    <Campo
+      rotulo="CPF"
+      id="cpf"
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder="000.000.000-00"
+      value={valor}
+      onChange={(e) => setValor(mascararCpf(e.target.value))}
+    />
   );
 }
 
@@ -65,6 +87,24 @@ export function FormularioPerfil({ inicial, usuarioId }: { inicial: DadosPerfil;
         maxLength={300}
         placeholder="Rua, número, complemento, bairro, cidade e CEP"
       />
+
+      <fieldset className="rounded-xl border border-line p-4">
+        <legend className="px-1 text-sm font-semibold text-navy">Dados pessoais e profissionais</legend>
+        <div className="mt-1 grid gap-4 sm:grid-cols-2">
+          <Campo rotulo="Data de nascimento" id="nascimento" type="date" defaultValue={inicial.nascimento} />
+          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+            <Campo rotulo="CRM" id="crm" type="text" inputMode="numeric" autoComplete="off" defaultValue={inicial.crm} maxLength={20} placeholder="Número" />
+            <CampoSelect
+              rotulo="Estado"
+              id="crmUf"
+              defaultValue={inicial.crmUf}
+              opcoes={[{ valor: "", rotulo: "UF" }, ...UFS.map((uf) => ({ valor: uf, rotulo: uf }))]}
+            />
+          </div>
+          <CampoCpf inicial={inicial.cpf} />
+          <Campo rotulo="RG" id="rg" type="text" autoComplete="off" defaultValue={inicial.rg} maxLength={30} />
+        </div>
+      </fieldset>
 
       <Erro mensagem={estado.erro} />
       {estado.ok && (
