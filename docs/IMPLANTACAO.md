@@ -127,10 +127,10 @@ pg_restore --no-owner --no-privileges --clean --if-exists -d "<conexão do branc
 Apague o `atlas.dump` ao terminar. Numa restauração real, use a conexão do banco principal, fora do horário de uso, e avise as pessoas antes: o que foi feito depois do backup se perde.
 
 ## 8. Lista de verificação antes de liberar o acesso
-- [x] Termo de uso e privacidade definido (versão 2026-11-30, `src/lib/termo.ts`; ao alterar o texto, mude `TERMO_VERSAO`).
+- [x] Termo de uso e privacidade definido (versão 2026-11-30-2, `src/lib/termo.ts`; ao alterar o texto, mude `TERMO_VERSAO`).
 - [x] Responsável pelos dados (coordenador da residência) e retenção definidos (LGPD): registros, 10 anos (exclusão automática em `src/lib/retencao-servidor.ts`); cadastros, Científico e Biblioteca, sem prazo; backup do banco, 180 dias (regra do 7.2). COREME e TI da instituição avisadas.
 - [x] HTTPS no endereço do Cloud Run (`*.run.app`), usado como definitivo por enquanto; `BETTER_AUTH_URL` igual a ele. Trocar de domínio depois exige atualizar o Google Login e reinstalar o app no celular.
-- [ ] Backup semanal do banco rodando (uma execução manual com sucesso) e uma restauração testada.
+- [x] Backup semanal do banco rodando (execução manual com sucesso) e restauração testada num branch do Neon (30/11/2026).
 - [x] Alerta de orçamento criado no Google Cloud.
 - [x] Dois coordenadores ativos.
 - [x] Login com Google configurado.
