@@ -11,7 +11,9 @@ export type TipoNotificacao =
   | "OCCURRENCE_ANSWERED"
   | "YEAR_ROLLOVER"
   | "ATTENDANCE_PENDING"
-  | "ATTENDANCE_REVIEWED";
+  | "ATTENDANCE_REVIEWED"
+  | "SCHEDULE_CHANGED"
+  | "SCHEDULE_EDIT_GRANTED";
 
 /** Cria a mesma notificação para vários usuários. */
 export async function notificar(

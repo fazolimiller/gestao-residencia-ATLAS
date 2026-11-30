@@ -7,10 +7,14 @@ import { Janela } from "@/components/ui/janela";
 import {
   alterarAnoResidente,
   alternarAtivo,
+  encerrarEdicaoEscala,
   excluirUsuario,
+  liberarEdicaoEscala,
   redefinirSenha,
   type EstadoUsuario,
 } from "@/server/usuarios-acoes";
+import { CampoData } from "@/components/ui/campo-data";
+import { isoParaBr } from "@/lib/datas";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 type Pedido = "senha" | "ativo" | "excluir";
@@ -34,6 +38,7 @@ export function AcoesUsuario({
   ehVoce,
   nome,
   situacao,
+  liberacaoEscala,
 }: {
   usuarioId: string;
   ativo: boolean;
@@ -41,8 +46,13 @@ export function AcoesUsuario({
   nome: string;
   /** Só para residentes e egressos: habilita "Alterar ano". */
   situacao?: SituacaoResidente;
+  /** Só para residentes ativos: liberação da Escala do mês (`ate` = último dia, ou nulo sem liberação). */
+  liberacaoEscala?: { ate: string | null };
 }) {
   const router = useRouter();
+  const [liberando, setLiberando] = useState(false);
+  const [ateLiberacao, setAteLiberacao] = useState(liberacaoEscala?.ate ?? "");
+  const [erroLiberacao, setErroLiberacao] = useState<string | undefined>();
   const [alterandoAno, setAlterandoAno] = useState(false);
   const [escolhida, setEscolhida] = useState<SituacaoResidente | undefined>(situacao);
   const [erroAno, setErroAno] = useState<string | undefined>();
@@ -89,6 +99,19 @@ export function AcoesUsuario({
     });
   }
 
+  function liberacao(acao: () => Promise<EstadoUsuario>) {
+    iniciar(async () => {
+      const r = await acao();
+      if (r.erro) {
+        setErroLiberacao(r.erro);
+        return;
+      }
+      setErroLiberacao(undefined);
+      setResultado(r);
+      setLiberando(false);
+    });
+  }
+
   function salvarAno() {
     if (!escolhida) return;
     iniciar(async () => {
@@ -119,6 +142,18 @@ export function AcoesUsuario({
             Alterar ano
           </ItemMenu>
         )}
+        {liberacaoEscala && (
+          <ItemMenu
+            aoEscolher={() => {
+              setAteLiberacao(liberacaoEscala.ate ?? "");
+              setErroLiberacao(undefined);
+              setLiberando(true);
+            }}
+            disabled={pendente}
+          >
+            {liberacaoEscala.ate ? "Liberação da escala" : "Liberar edição da escala"}
+          </ItemMenu>
+        )}
         <ItemMenu aoEscolher={() => setPedido("senha")} disabled={pendente}>
           Redefinir senha
         </ItemMenu>
@@ -141,6 +176,72 @@ export function AcoesUsuario({
           </p>
         )}
       </div>
+      {liberacaoEscala && (
+        <Janela aberta={liberando} aoFechar={() => setLiberando(false)} titulo="Liberar edição da escala">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              liberacao(() => liberarEdicaoEscala(usuarioId, ateLiberacao));
+            }}
+            className="space-y-4"
+          >
+            <p className="text-sm text-ink-secondary">
+              {nome} poderá editar a Escala do mês (escala diária, plantões e folgas). O que alterar é publicado na hora, e
+              o residente afetado recebe um aviso. O quadro de rodízio, as regras de folga e a publicação do mês continuam só
+              da coordenação.
+            </p>
+            {liberacaoEscala.ate && (
+              <p className="rounded-lg border border-petrol/30 bg-active px-3 py-2 text-sm text-petrol-text">
+                Liberado(a) até <strong>{isoParaBr(liberacaoEscala.ate)}</strong>.
+              </p>
+            )}
+            <div>
+              <label htmlFor={`ate-liberacao-${usuarioId}`} className="block text-sm font-medium text-navy">
+                Vale até (inclusive)
+              </label>
+              <CampoData
+                id={`ate-liberacao-${usuarioId}`}
+                value={ateLiberacao}
+                onChange={setAteLiberacao}
+                required
+                className="mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink"
+              />
+              <p className="mt-1 text-xs text-ink-muted">A liberação acaba sozinha no fim deste dia. Máximo de um ano.</p>
+            </div>
+            {erroLiberacao && (
+              <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+                {erroLiberacao}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              {liberacaoEscala.ate && (
+                <button
+                  type="button"
+                  disabled={pendente}
+                  onClick={() => liberacao(() => encerrarEdicaoEscala(usuarioId))}
+                  className="mr-auto rounded-xl border border-danger/40 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/5 disabled:opacity-60"
+                >
+                  Encerrar liberação
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setLiberando(false)}
+                className="rounded-xl border border-line px-4 py-2 text-sm font-medium text-ink-secondary hover:bg-bg"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={pendente || !ateLiberacao}
+                className="rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+              >
+                {liberacaoEscala.ate ? "Salvar prazo" : "Liberar"}
+              </button>
+            </div>
+          </form>
+        </Janela>
+      )}
       <Janela aberta={alterandoAno} aoFechar={() => setAlterandoAno(false)} titulo="Alterar ano">
         <form
           onSubmit={(e) => {

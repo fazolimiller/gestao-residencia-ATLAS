@@ -123,16 +123,19 @@ model Verification {
 }
 
 model ResidentProfile {
-  userId           String            @id
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  year             ResidentYear
-  startDate        DateTime          @db.Date
-  endDate          DateTime?         @db.Date
-  rotations        Rotation[]
-  shiftAssignments ShiftAssignment[]
-  dailyAssignments DailyAssignment[]
-  leaves           LeaveRequest[]
-  termGrades       TermGrade[]
+  userId              String            @id
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year                ResidentYear
+  startDate           DateTime          @db.Date
+  endDate             DateTime?         @db.Date
+  /// Liberação temporária para editar a Escala do mês (escala diária, plantões e folgas), dada pela
+  /// coordenação. Vale até este dia, inclusive; vazio = sem liberação.
+  scheduleEditorUntil DateTime?         @db.Date
+  rotations           Rotation[]
+  shiftAssignments    ShiftAssignment[]
+  dailyAssignments    DailyAssignment[]
+  leaves              LeaveRequest[]
+  termGrades          TermGrade[]
 
   @@map("resident_profile")
 }

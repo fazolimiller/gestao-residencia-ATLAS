@@ -6,7 +6,8 @@ import { Plus, Search } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { PROVEDOR_GOOGLE } from "@/lib/auth/google";
-import { formatarData } from "@/lib/datas";
+import { formatarData, hojeBrasil, isoParaBr } from "@/lib/datas";
+import { liberacaoAtiva } from "@/lib/escala/liberacao";
 import { ehPerfil, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
@@ -56,12 +57,18 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
       mustChangePassword: true,
       createdAt: true,
       image: true,
-      residentProfile: { select: { year: true } },
+      residentProfile: { select: { year: true, scheduleEditorUntil: true } },
       accounts: { select: { providerId: true } },
       // Conta "Só Google" não troca senha: o primeiro acesso termina quando aceita o termo.
       termAcceptances: { select: { id: true }, take: 1 },
     },
   });
+  // Liberação em vigor para editar a Escala do mês (aaaa-mm-dd), só de residentes ativos.
+  const hoje = hojeBrasil();
+  const liberadoAte = (u: (typeof todos)[number]) => {
+    const ate = u.residentProfile?.scheduleEditorUntil ? u.residentProfile.scheduleEditorUntil.toISOString().slice(0, 10) : null;
+    return u.active && u.role === "RESIDENT" && liberacaoAtiva(ate, hoje) ? ate : null;
+  };
   const aguardaPrimeiroAcesso = (u: (typeof todos)[number]) => u.mustChangePassword || u.termAcceptances.length === 0;
   const temGoogle = (u: (typeof todos)[number]) => u.accounts.some((a) => a.providerId === PROVEDOR_GOOGLE);
   const temSenha = (u: (typeof todos)[number]) => u.accounts.some((a) => a.providerId === "credential");
@@ -229,6 +236,11 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                             {u.residentProfile && u.role === "RESIDENT" && <EtiquetaAno ano={u.residentProfile.year} />}
                             {ehPerfil(u.role) ? ROTULO_PERFIL[u.role] : u.role}
                           </span>
+                          {liberadoAte(u) && (
+                            <span className="mt-1 block w-fit rounded-full bg-active px-2 py-px text-[10.5px] font-semibold text-petrol-text ring-1 ring-inset ring-petrol/30">
+                              Edita a escala até {isoParaBr(liberadoAte(u)!).slice(0, 5)}
+                            </span>
+                          )}
                         </td>
                         <td className="px-5 py-2.5">
                           {!u.active ? (
@@ -253,6 +265,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
                                   : u.residentProfile.year
                                 : undefined
                             }
+                            liberacaoEscala={u.active && u.role === "RESIDENT" ? { ate: liberadoAte(u) } : undefined}
                           />
                         </td>
                       </tr>

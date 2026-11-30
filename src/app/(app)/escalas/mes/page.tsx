@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import { CircleHelp, FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
-import { podeFazer } from "@/lib/rbac/permissoes";
+import { editorDaEscala } from "@/lib/escala/editor-servidor";
+import { isoParaBr } from "@/lib/datas";
 import { db } from "@/lib/db";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
@@ -33,7 +34,11 @@ type Coluna = {
 
 export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/mes">) {
   const usuario = await exigirUsuario();
-  const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
+  // Coordenação: edita, vê rascunhos, alertas e publica. Residente liberado: edita só o publicado, e o
+  // que altera entra publicado na hora (ver `src/lib/escala/liberacao.ts`).
+  const editor = await editorDaEscala(usuario);
+  const coordenacao = editor.coordenacao;
+  const podeEditar = coordenacao || editor.liberado;
 
   const p = await searchParams;
   const mes = normalizarMes(p.mes);
@@ -191,8 +196,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           data={d}
           itens={itens}
           residentes={residentesLista}
-          editavel={coordenacao && aplicavel}
-          cobertura={coordenacao && aplicavel ? cobertura : 0}
+          editavel={podeEditar && aplicavel}
+          cobertura={podeEditar && aplicavel ? cobertura : 0}
         />
       </td>
     );
@@ -219,7 +224,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         descricao={coordenacao ? "Escala diária e plantões de cada dia." : "Escala publicada do mês."}
         acoes={
           <>
-            {coordenacao && (
+            {podeEditar && (
               <details className="relative">
                 <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-navy hover:border-ink-muted/40 [&::-webkit-details-marker]:hidden">
                   <CircleHelp size={16} aria-hidden="true" />
@@ -236,8 +241,9 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                     quantos são necessários.
                   </p>
                   <p className="mt-2">
-                    Etiquetas com borda tracejada são rascunho: só a coordenação vê até você clicar em &quot;Publicar escala do
-                    mês&quot;.
+                    {coordenacao
+                      ? 'Etiquetas com borda tracejada são rascunho: só a coordenação vê até você clicar em "Publicar escala do mês".'
+                      : "O que você alterar é publicado na hora, e o residente afetado recebe um aviso."}
                   </p>
                 </div>
               </details>
@@ -300,6 +306,14 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           </span>
         )}
       </div>
+
+      {editor.liberado && editor.liberadoAte && (
+        <p role="status" className="mb-4 rounded-xl border border-petrol/30 bg-active px-4 py-3 text-sm text-petrol-text">
+          A coordenação liberou você para editar a escala diária, os plantões e as folgas até{" "}
+          <strong>{isoParaBr(editor.liberadoAte)}</strong>. O que você alterar é publicado na hora, e o residente afetado
+          recebe um aviso.
+        </p>
+      )}
 
       {coordenacao && (
         <div className="mb-4">
@@ -392,7 +406,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                         data={d}
                         itens={folgasDoDia(d)}
                         residentes={residentesLista}
-                        editavel={coordenacao}
+                        editavel={podeEditar}
                       />
                     </td>
                   </tr>
@@ -403,7 +417,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         </table>
       </div>
 
-      {coordenacao && (
+      {podeEditar && (
         <div className="mt-6 grid gap-6 xl:grid-cols-2">
           <Cartao titulo="Escalar o mesmo residente em vários dias">
             <FormularioPeriodoEscala
@@ -412,20 +426,22 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               dataInicial={inicio}
             />
           </Cartao>
-          <Cartao titulo="Histórico de publicações">
-            {historico.length === 0 ? (
-              <p>Nenhuma publicação neste mês.</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {historico.map((h) => (
-                  <li key={h.id}>
-                    {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(h.publishedAt)}
-                    {" — "}{h.shifts} de plantão, {h.dailyAssignments} de escala diária
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Cartao>
+          {coordenacao && (
+            <Cartao titulo="Histórico de publicações">
+              {historico.length === 0 ? (
+                <p>Nenhuma publicação neste mês.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {historico.map((h) => (
+                    <li key={h.id}>
+                      {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(h.publishedAt)}
+                      {" — "}{h.shifts} de plantão, {h.dailyAssignments} de escala diária
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+          )}
         </div>
       )}
     </>

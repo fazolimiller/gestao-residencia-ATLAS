@@ -9,7 +9,9 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { motivoParaNaoExcluir } from "@/lib/exclusao-usuario";
 import { gerarSenhaTemporaria } from "@/lib/senha-temporaria";
-import { hojeDia } from "@/lib/datas";
+import { hojeBrasil, hojeDia, isoParaBr, paraDiaCalendario } from "@/lib/datas";
+import { validarPrazoLiberacao } from "@/lib/escala/liberacao";
+import { notificar } from "@/lib/notificacoes";
 
 export type EstadoUsuario = {
   erro?: string;
@@ -281,4 +283,50 @@ export async function alterarAnoResidente(usuarioId: string, situacao: string): 
   revalidatePath("/admin/usuarios");
   revalidatePath("/escalas", "layout");
   return { ok: nova === "EGRESSO" ? "Residência concluída: a conta passou a egresso (só consulta)." : `Ano alterado para ${nova}.` };
+}
+
+/**
+ * Libera (ou muda o prazo de) um residente ativo para editar a Escala do mês: escala diária,
+ * plantões e folgas, publicados na hora. Sempre com prazo; vale até `ate` (aaaa-mm-dd), inclusive.
+ */
+export async function liberarEdicaoEscala(usuarioId: string, ate: string): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+  const prazo = validarPrazoLiberacao(ate, hojeBrasil());
+  if ("erro" in prazo) return { erro: prazo.erro };
+
+  const r = await db.residentProfile.updateMany({
+    where: { userId: usuarioId, user: { active: true, role: "RESIDENT" } },
+    data: { scheduleEditorUntil: paraDiaCalendario(prazo.ok) },
+  });
+  if (r.count === 0) return { erro: "Só residentes ativos podem receber a liberação." };
+
+  await notificar([usuarioId], {
+    tipo: "SCHEDULE_EDIT_GRANTED",
+    mensagem: `A coordenação liberou você para editar a Escala do mês (escala diária, plantões e folgas) até ${isoParaBr(prazo.ok)}.`,
+    link: "/escalas/mes",
+  });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "escala.edicao_liberada",
+    entidade: "user",
+    entidadeId: usuarioId,
+    resumo: { ate: prazo.ok },
+  });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/escalas", "layout");
+  return { ok: `Liberado para editar a escala até ${isoParaBr(prazo.ok)}.` };
+}
+
+/** Encerra a liberação antes do prazo. */
+export async function encerrarEdicaoEscala(usuarioId: string): Promise<EstadoUsuario> {
+  const ator = await exigirPermissao("usuarios.gerenciar");
+  const r = await db.residentProfile.updateMany({
+    where: { userId: usuarioId, scheduleEditorUntil: { not: null } },
+    data: { scheduleEditorUntil: null },
+  });
+  if (r.count === 0) return { erro: "Este residente não tem liberação." };
+  await registrarAuditoria({ atorId: ator.id, acao: "escala.edicao_encerrada", entidade: "user", entidadeId: usuarioId });
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/escalas", "layout");
+  return { ok: "Liberação encerrada." };
 }

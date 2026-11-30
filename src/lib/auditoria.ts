@@ -66,6 +66,8 @@ const ROTULOS: Record<string, string> = {
   "rodizio.criado": "Estágio ou férias criado",
   "rodizio.editado": "Estágio ou férias editado",
   "rodizio.excluido": "Estágio ou férias excluído",
+  "escala.edicao_liberada": "Edição da escala liberada para residente",
+  "escala.edicao_encerrada": "Liberação da escala encerrada",
   "escala.publicada": "Escala do mês publicada",
   "escala.exportada": "Escala do mês exportada em PDF",
   "escala.individual_exportada": "Escala individual exportada em PDF",
@@ -190,6 +192,7 @@ function pareceIdentificador(v: string): boolean {
 }
 
 const ROTULO_CAMPO: Record<string, string> = {
+  liberacao: "feito por residente liberado",
   justificada: "justificado",
   minutos: "minutos de atraso",
   prazo: "prazo",

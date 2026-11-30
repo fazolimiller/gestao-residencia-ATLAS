@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/auth/sessao";
+import { exigirEditorDaEscala, type EditorDaEscala } from "@/lib/escala/editor-servidor";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeDia, paraDiaCalendario } from "@/lib/datas";
@@ -152,12 +153,15 @@ async function escalarUmDia(
   data: string,
   residenteId: string,
   feriados: ReadonlySet<string>,
+  publicar = false,
 ): Promise<{ resultado: Resultado; folgasPuladas: number }> {
+  // Residente liberado: entra publicado na hora. Coordenação: rascunho, até publicar o mês.
+  const status = publicar ? ("PUBLISHED" as const) : ("DRAFT" as const);
   if (!colunaAplicavel(coluna.tipo, data, feriados)) return { resultado: "inaplicavel", folgasPuladas: 0 };
 
   if (coluna.tipo === "LOCAL") {
     const criada = await db.dailyAssignment.createMany({
-      data: [{ date: paraDate(data), siteId: coluna.localId, residentId: residenteId }],
+      data: [{ date: paraDate(data), siteId: coluna.localId, residentId: residenteId, status }],
       skipDuplicates: true,
     });
     return { resultado: criada.count > 0 ? "criado" : "duplicado", folgasPuladas: 0 };
@@ -172,7 +176,7 @@ async function escalarUmDia(
   let atribuicaoId: string;
   try {
     const criada = await db.shiftAssignment.create({
-      data: { shiftId: plantao.id, residentId: residenteId, createdById: atorId },
+      data: { shiftId: plantao.id, residentId: residenteId, createdById: atorId, status },
       select: { id: true },
     });
     atribuicaoId = criada.id;
@@ -212,6 +216,21 @@ async function feriadosEntre(inicio: string, fim: string): Promise<Set<string>> 
   return new Set(lista.map((f) => diaIso(f.date)));
 }
 
+/** Rótulo de quem alterou, nas mensagens ao residente afetado. */
+const quemAlterou = (e: EditorDaEscala) => (e.coordenacao ? "A coordenação" : e.usuario.nome);
+
+/**
+ * Alteração feita por residente liberado entra publicada na hora: o residente afetado (se não for o
+ * próprio) é avisado, porque não haverá o aviso de publicação do mês.
+ */
+async function avisarAlteracao(e: EditorDaEscala, residenteId: string, texto: string) {
+  if (!e.liberado || residenteId === e.usuario.id) return;
+  await notificar([residenteId], { tipo: "SCHEDULE_CHANGED", mensagem: `${e.usuario.nome} ${texto}`, link: "/escalas/minha" });
+}
+
+const liberacao = (e: EditorDaEscala) => (e.liberado ? { liberacao: true } : {});
+const tipoTexto = (tipo: string) => (tipo === "LOCAL" ? "escala diária" : "plantão");
+
 const MENSAGEM_INAPLICAVEL: Record<string, string> = {
   LOCAL: "Escalas diárias valem só em dias úteis (sem fim de semana e feriado).",
   DAY: "Em dia útil o horário de 7h às 19h é rotina e não precisa de plantão.",
@@ -223,7 +242,8 @@ export async function escalarNaCelula(
   data: string,
   residenteId: string,
 ): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
+  const editor = await exigirEditorDaEscala();
+  const ator = editor.usuario;
   if (paraDiaCalendario(data) === null) return { erro: "Data inválida." };
 
   const validado = await validarColunaEResidente(colunaTexto, residenteId);
@@ -235,6 +255,7 @@ export async function escalarNaCelula(
     data,
     residenteId,
     await feriadosEntre(data, data),
+    editor.liberado,
   );
   if (resultado === "inaplicavel") return { erro: MENSAGEM_INAPLICAVEL[validado.coluna.tipo] ?? "Dia não vale para esta coluna." };
   if (resultado === "duplicado") return { erro: "Este residente já está nesta célula." };
@@ -243,8 +264,9 @@ export async function escalarNaCelula(
     atorId: ator.id,
     acao: validado.coluna.tipo === "LOCAL" ? "diaria.criada" : "plantao.atribuido",
     entidade: validado.coluna.tipo === "LOCAL" ? "daily_assignment" : "shift_assignment",
-    resumo: { quantidade: 1, de: data, ate: data, tipo: validado.coluna.tipo },
+    resumo: { quantidade: 1, de: data, ate: data, tipo: validado.coluna.tipo, ...liberacao(editor) },
   });
+  await avisarAlteracao(editor, residenteId, `escalou você em ${dataCurta(data)} (${tipoTexto(validado.coluna.tipo)}).`);
   revalidarEscalas();
   return {
     ok: folgasPuladas ? `Residente escalado. ${folgasPuladas} folga(s) planejada(s) caíram em férias e não foram criadas.` : "Residente escalado.",
@@ -261,7 +283,8 @@ const esquemaPeriodoEscala = z.object({
 
 /** Escala o mesmo residente em vários dias de uma coluna; dias que não valem para a coluna ficam de fora. */
 export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
+  const editor = await exigirEditorDaEscala();
+  const ator = editor.usuario;
   const lido = esquemaPeriodoEscala.safeParse({
     coluna: dados.get("coluna"),
     residente: dados.get("residente"),
@@ -278,7 +301,7 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   const todos = diasEntre(v.inicio, fim);
   if (todos.length > 93) return { erro: "O período pode ter no máximo 93 dias." };
 
-  if (v.coluna === "FOLGA") return registrarFolga(ator.id, v.residente, v.inicio, fim);
+  if (v.coluna === "FOLGA") return registrarFolga(editor, v.residente, v.inicio, fim);
 
   const validado = await validarColunaEResidente(v.coluna, v.residente);
   if ("erro" in validado) return { erro: validado.erro };
@@ -291,7 +314,7 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   let repetidos = 0;
   let folgasPuladas = 0;
   for (const d of dias) {
-    const r = await escalarUmDia(ator.id, validado.coluna, d, v.residente, feriados);
+    const r = await escalarUmDia(ator.id, validado.coluna, d, v.residente, feriados, editor.liberado);
     if (r.resultado === "criado") criados++;
     else repetidos++;
     folgasPuladas += r.folgasPuladas;
@@ -301,17 +324,22 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
     atorId: ator.id,
     acao: validado.coluna.tipo === "LOCAL" ? "diaria.criada" : "plantao.atribuido",
     entidade: validado.coluna.tipo === "LOCAL" ? "daily_assignment" : "shift_assignment",
-    resumo: { quantidade: criados, de: v.inicio, ate: fim, tipo: validado.coluna.tipo },
+    resumo: { quantidade: criados, de: v.inicio, ate: fim, tipo: validado.coluna.tipo, ...liberacao(editor) },
   });
+  if (criados > 0) {
+    const periodo = fim === v.inicio ? dataCurta(v.inicio) : `${dataCurta(v.inicio)} a ${dataCurta(fim)}`;
+    await avisarAlteracao(editor, v.residente, `escalou você em ${criados} dia(s) entre ${periodo} (${tipoTexto(validado.coluna.tipo)}).`);
+  }
   revalidarEscalas();
-  const partes = [`${criados} dia(s) escalado(s) em rascunho`];
+  const partes = [`${criados} dia(s) escalado(s) ${editor.liberado ? "e publicado(s)" : "em rascunho"}`];
   if (repetidos) partes.push(`${repetidos} já estava(m) escalado(s)`);
   if (folgasPuladas) partes.push(`${folgasPuladas} folga(s) planejada(s) em férias não criada(s)`);
   return { ok: `${partes.join("; ")}.` };
 }
 
 /** Registra uma folga (um dia ou um período) definida pela coordenação, já aprovada. */
-async function registrarFolga(atorId: string, residenteId: string, inicio: string, fim: string): Promise<EstadoEscala> {
+async function registrarFolga(editor: EditorDaEscala, residenteId: string, inicio: string, fim: string): Promise<EstadoEscala> {
+  const atorId = editor.usuario.id;
   const residente = await db.residentProfile.findUnique({
     where: { userId: residenteId },
     select: { user: { select: { active: true, role: true } } },
@@ -335,7 +363,7 @@ async function registrarFolga(atorId: string, residenteId: string, inicio: strin
       endDate: paraDate(fim),
       origin: "MANUAL",
       status: "APPROVED",
-      leaveType: "Folga (definida pela coordenação)",
+      leaveType: editor.coordenacao ? "Folga (definida pela coordenação)" : `Folga (definida por ${editor.usuario.nome})`,
       decidedById: atorId,
       decidedAt: new Date(),
     },
@@ -344,7 +372,7 @@ async function registrarFolga(atorId: string, residenteId: string, inicio: strin
   const periodo = fim === inicio ? dataCurta(inicio) : `${dataCurta(inicio)} a ${dataCurta(fim)}`;
   await notificar([residenteId], {
     tipo: "LEAVE_DECIDED",
-    mensagem: `A coordenação registrou uma folga para você em ${periodo}.`,
+    mensagem: `${quemAlterou(editor)} registrou uma folga para você em ${periodo}.`,
     link: "/escalas/folgas",
   });
   await registrarAuditoria({
@@ -352,7 +380,7 @@ async function registrarFolga(atorId: string, residenteId: string, inicio: strin
     acao: "folga.registrada",
     entidade: "leave_request",
     entidadeId: criada.id,
-    resumo: { inicio, fim },
+    resumo: { inicio, fim, ...liberacao(editor) },
   });
   revalidarEscalas();
   return { ok: "Folga registrada." };
@@ -360,10 +388,10 @@ async function registrarFolga(atorId: string, residenteId: string, inicio: strin
 
 /** Adiciona uma folga de um dia na célula da tabela. */
 export async function adicionarFolga(data: string, residenteId: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
+  const editor = await exigirEditorDaEscala();
   if (paraDiaCalendario(data) === null) return { erro: "Data inválida." };
   if (!residenteId) return { erro: "Escolha o residente." };
-  return registrarFolga(ator.id, residenteId, data, data);
+  return registrarFolga(editor, residenteId, data, data);
 }
 
 /**
@@ -371,12 +399,23 @@ export async function adicionarFolga(data: string, residenteId: string): Promise
  * recálculo das regras não a recriar); pedido aprovado do residente fica cancelado e ele é avisado.
  */
 export async function removerFolga(id: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
+  const editor = await exigirEditorDaEscala();
+  const ator = editor.usuario;
   const folga = await db.leaveRequest.findUnique({
     where: { id },
-    select: { id: true, origin: true, status: true, residentId: true, startDate: true, endDate: true },
+    select: {
+      id: true,
+      origin: true,
+      status: true,
+      residentId: true,
+      startDate: true,
+      endDate: true,
+      shiftAssignment: { select: { status: true } },
+    },
   });
   if (!folga || folga.status !== "APPROVED") return { erro: "Folga não encontrada." };
+  // O residente liberado só mexe no que está publicado (rascunhos são da coordenação).
+  if (editor.liberado && folga.shiftAssignment?.status === "DRAFT") return { erro: "Esta folga ainda é rascunho da coordenação." };
 
   if (folga.origin === "REQUESTED") {
     await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });
@@ -384,42 +423,68 @@ export async function removerFolga(id: string): Promise<EstadoEscala> {
     const fim = diaIso(folga.endDate);
     await notificar([folga.residentId], {
       tipo: "LEAVE_DECIDED",
-      mensagem: `A coordenação cancelou a sua folga de ${fim === ini ? dataCurta(ini) : `${dataCurta(ini)} a ${dataCurta(fim)}`}.`,
+      mensagem: `${quemAlterou(editor)} cancelou a sua folga de ${fim === ini ? dataCurta(ini) : `${dataCurta(ini)} a ${dataCurta(fim)}`}.`,
       link: "/escalas/folgas",
     });
-  } else if (folga.origin === "PLANNED") {
-    await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });
   } else {
-    await db.leaveRequest.delete({ where: { id } });
+    if (folga.origin === "PLANNED") await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });
+    else await db.leaveRequest.delete({ where: { id } });
+    await avisarAlteracao(editor, folga.residentId, `removeu a sua folga de ${dataCurta(diaIso(folga.startDate))}.`);
   }
-  await registrarAuditoria({ atorId: ator.id, acao: "folga.removida", entidade: "leave_request", entidadeId: id });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "folga.removida",
+    entidade: "leave_request",
+    entidadeId: id,
+    ...(editor.liberado ? { resumo: liberacao(editor) } : {}),
+  });
   revalidarEscalas();
   return { ok: "Folga removida." };
 }
 
 /** Remove um residente de um plantão; se o plantão ficar vazio, ele some. Folgas planejadas saem junto. */
 export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  const atribuicao = await db.shiftAssignment.findUnique({ where: { id }, select: { shiftId: true } });
+  const editor = await exigirEditorDaEscala();
+  const ator = editor.usuario;
+  const atribuicao = await db.shiftAssignment.findUnique({
+    where: { id },
+    select: { shiftId: true, residentId: true, status: true, shift: { select: { date: true } } },
+  });
   if (!atribuicao) return { erro: "Atribuição não encontrada." };
+  if (editor.liberado && atribuicao.status === "DRAFT") return { erro: "Este plantão ainda é rascunho da coordenação." };
 
   await db.shiftAssignment.delete({ where: { id } });
   const restantes = await db.shiftAssignment.count({ where: { shiftId: atribuicao.shiftId } });
   if (restantes === 0) await db.shift.delete({ where: { id: atribuicao.shiftId } });
 
-  await registrarAuditoria({ atorId: ator.id, acao: "plantao.desatribuido", entidade: "shift_assignment", entidadeId: id });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "plantao.desatribuido",
+    entidade: "shift_assignment",
+    entidadeId: id,
+    ...(editor.liberado ? { resumo: liberacao(editor) } : {}),
+  });
+  await avisarAlteracao(editor, atribuicao.residentId, `tirou você do plantão de ${dataCurta(diaIso(atribuicao.shift.date))}.`);
   revalidarEscalas();
   return { ok: "Residente removido." };
 }
 
 export async function removerDiaria(id: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  try {
-    await db.dailyAssignment.delete({ where: { id } });
-  } catch {
-    return { erro: "Escala não encontrada." };
-  }
-  await registrarAuditoria({ atorId: ator.id, acao: "diaria.removida", entidade: "daily_assignment", entidadeId: id });
+  const editor = await exigirEditorDaEscala();
+  const ator = editor.usuario;
+  const removida = await db.dailyAssignment.findUnique({ where: { id }, select: { residentId: true, date: true, status: true } });
+  if (!removida) return { erro: "Escala não encontrada." };
+  if (editor.liberado && removida.status === "DRAFT") return { erro: "Esta escala ainda é rascunho da coordenação." };
+  const apagadas = await db.dailyAssignment.deleteMany({ where: { id } });
+  if (apagadas.count === 0) return { erro: "Escala não encontrada." };
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "diaria.removida",
+    entidade: "daily_assignment",
+    entidadeId: id,
+    ...(editor.liberado ? { resumo: liberacao(editor) } : {}),
+  });
+  await avisarAlteracao(editor, removida.residentId, `tirou você da escala diária de ${dataCurta(diaIso(removida.date))}.`);
   revalidarEscalas();
   return { ok: "Removido da escala diária." };
 }
