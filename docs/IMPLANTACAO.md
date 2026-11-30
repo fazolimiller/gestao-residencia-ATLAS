@@ -56,15 +56,15 @@ O Atlas precisa ficar atrás de um proxy com HTTPS (o do próprio provedor, ou C
 
 ## 6. Backup e restauração
 - **Banco:** backup automático com retenção de alguns meses. Antes de abrir o sistema às pessoas, **teste uma restauração uma vez** numa base separada. Antes de cada atualização com migração, faça um backup manual.
-- **Arquivos (bucket):** cópia periódica para outro bucket (ou versionamento). O banco guarda só as referências aos arquivos.
-- No provedor escolhido, os dois são feitos **toda semana** pelo GitHub Actions (`.github/workflows/backup.yml`; ver seção 7.5). Entre um backup e outro, o Neon ainda permite voltar o banco a um ponto das últimas horas.
+- **Arquivos (bucket):** sem backup, por decisão do responsável pelos dados. O R2 já guarda cópias internas (falha de disco não é risco), mas um arquivo excluído no Atlas não pode ser recuperado. O banco guarda só as referências aos arquivos.
+- No provedor escolhido, o backup do banco é feito **toda semana** pelo GitHub Actions (`.github/workflows/backup.yml`; ver seção 7.5) e cada cópia fica 180 dias. Entre um backup e outro, o Neon ainda permite voltar o banco a um ponto das últimas horas.
 - **Segredos:** guarde `BETTER_AUTH_SECRET` e as chaves do bucket num cofre de senhas. Sem eles, uma restauração não funciona.
 
 ## 7. Provedor escolhido: Google Cloud Run + Neon + Cloudflare R2
 | Peça | Onde | Plano |
 |---|---|---|
 | Aplicação | Google Cloud Run, região `southamerica-east1` (São Paulo) | Cota gratuita mensal. Exige conta de faturamento (cartão). |
-| Banco | Neon, região AWS São Paulo, PostgreSQL 18 | Gratuito (0,5 GB). |
+| Banco | Neon, região AWS São Paulo, PostgreSQL 18 | Gratuito (1 GB por projeto). |
 | Arquivos e backups | Cloudflare R2, dois buckets privados | Gratuito até 10 GB. Pode pedir cartão para ativar o R2. |
 | Publicação | O Cloud Build monta a imagem do `Dockerfile` a cada push na `main` | Cota gratuita mensal de minutos de build. |
 
@@ -77,10 +77,10 @@ Os limites gratuitos mudam: confira nas páginas de preço de cada provedor. O R
 
 ### 7.2 Arquivos (Cloudflare R2)
 1. No painel da Cloudflare, em **R2**, crie dois buckets **privados** (sem acesso público e sem domínio): `atlas-documentos` e `atlas-backup`.
-2. Em `atlas-backup`, crie **duas regras de ciclo de vida** que apaguem objetos depois de 180 dias: uma para o prefixo `banco/` e outra para o prefixo `arquivos/`. A segunda faz um arquivo excluído no Atlas sumir também do backup em até 180 dias, como diz o termo; os que continuam no Atlas são copiados de novo no backup seguinte.
+2. Em `atlas-backup`, crie uma **regra de ciclo de vida** que apague objetos com prefixo `banco/` depois de 180 dias (ficam cerca de 26 cópias semanais). O `atlas-documentos` não tem regra: os arquivos ficam até alguém excluí-los.
 3. Em **Manage API tokens**, crie dois tokens:
    - **App:** "Object Read & Write" **só** no `atlas-documentos`. Vira `STORAGE_S3_ACCESS_KEY_ID` e `STORAGE_S3_SECRET_ACCESS_KEY`.
-   - **Backup:** "Object Read" no `atlas-documentos` e "Object Read & Write" no `atlas-backup`. Vai para os segredos do GitHub (7.5).
+   - **Backup:** "Object Read & Write" **só** no `atlas-backup`. Vai para os segredos do GitHub (7.5).
 4. O endpoint é `https://<id-da-conta>.r2.cloudflarestorage.com` (aparece na página do bucket). Vira `STORAGE_S3_ENDPOINT`. `STORAGE_S3_BUCKET` = `atlas-documentos`. A região fica no padrão (`auto`).
 
 ### 7.3 Aplicação (Cloud Run)
@@ -112,9 +112,9 @@ Os limites gratuitos mudam: confira nas páginas de preço de cada provedor. O R
   ```
   A variável definida no terminal vale mais que o `.env` local. Feche o terminal ao terminar.
 
-### 7.5 Backup semanal (GitHub Actions)
-O arquivo `.github/workflows/backup.yml` roda todo domingo às 3h (Brasília): copia o banco com `pg_dump`, criptografa com GPG (AES-256) e envia para `atlas-backup/banco/`; depois copia os arquivos do Científico para `atlas-backup/arquivos/` (a cópia não apaga nada).
-1. No GitHub, em **Settings › Secrets and variables › Actions**, crie os segredos `BACKUP_DATABASE_URL`, `BACKUP_SENHA` (senha longa e aleatória), `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token de backup), `R2_BUCKET_DOCUMENTOS` e `R2_BUCKET_BACKUP`.
+### 7.5 Backup semanal do banco (GitHub Actions)
+O arquivo `.github/workflows/backup.yml` roda todo domingo às 3h (Brasília): copia o banco com `pg_dump`, criptografa com GPG (AES-256) e envia para `atlas-backup/banco/`, com a data no nome (cada semana é um arquivo novo; nenhum substitui o anterior). A regra do 7.2 apaga cada cópia aos 180 dias. Os arquivos do R2 não entram no backup.
+1. No GitHub, em **Settings › Secrets and variables › Actions**, crie os segredos `BACKUP_DATABASE_URL`, `BACKUP_SENHA` (senha longa e aleatória), `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token de backup) e `R2_BUCKET_BACKUP`.
 2. Guarde a `BACKUP_SENHA` num cofre de senhas: **sem ela, o backup não abre**.
 3. Rode uma vez à mão (**Actions › Backup semanal › Run workflow**) e confira o arquivo no bucket.
 4. Se o GitHub avisar que desativou o agendamento por falta de atividade no repositório, reative em Actions.
@@ -128,9 +128,9 @@ Apague o `atlas.dump` ao terminar. Numa restauração real, use a conexão do ba
 
 ## 8. Lista de verificação antes de liberar o acesso
 - [x] Termo de uso e privacidade definido (versão 2026-11-30, `src/lib/termo.ts`; ao alterar o texto, mude `TERMO_VERSAO`).
-- [x] Responsável pelos dados (coordenador da residência) e retenção de 5 anos a partir de cada registro definidos (LGPD); COREME e TI da instituição avisadas. A exclusão é automática (`src/lib/retencao-servidor.ts`); confira as duas regras de ciclo de vida do 7.2.
+- [x] Responsável pelos dados (coordenador da residência) e retenção definidos (LGPD): registros, 10 anos (exclusão automática em `src/lib/retencao-servidor.ts`); cadastros, Científico e Biblioteca, sem prazo; backup do banco, 180 dias (regra do 7.2). COREME e TI da instituição avisadas.
 - [x] HTTPS no endereço do Cloud Run (`*.run.app`), usado como definitivo por enquanto; `BETTER_AUTH_URL` igual a ele. Trocar de domínio depois exige atualizar o Google Login e reinstalar o app no celular.
-- [ ] Backup semanal rodando (uma execução manual com sucesso) e uma restauração testada.
+- [ ] Backup semanal do banco rodando (uma execução manual com sucesso) e uma restauração testada.
 - [x] Alerta de orçamento criado no Google Cloud.
 - [x] Dois coordenadores ativos.
 - [x] Login com Google configurado.

@@ -124,7 +124,7 @@ const ROTULOS: Record<string, string> = {
   "perfil.atualizado": "Perfil atualizado pela própria pessoa",
   "perfil.atualizado_pela_coordenacao": "Perfil atualizado pela coordenação",
   "residencia.virada_ano": "Virada do ano da residência",
-  "retencao.aplicada": "Dados com mais de 5 anos excluídos (retenção)",
+  "retencao.aplicada": "Dados com mais de 10 anos excluídos (retenção)",
 };
 
 /** Rótulo e área de uma ação. Ação desconhecida vira texto legível a partir do código. */

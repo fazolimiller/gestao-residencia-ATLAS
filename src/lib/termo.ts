@@ -4,7 +4,7 @@
  * Ao alterar o texto, mude TERMO_VERSAO para exigir novo aceite.
  * O prazo de guarda descrito aqui é aplicado por `src/lib/retencao-servidor.ts`.
  */
-export const TERMO_VERSAO = "2026-11-30";
+export const TERMO_VERSAO = "2026-11-30-2";
 
 export const TERMO_TITULO = "Termo de uso e privacidade do Atlas";
 
@@ -15,7 +15,7 @@ export const TERMO_PARAGRAFOS: string[] = [
   "Onde ficam os dados: o sistema e o banco de dados ficam em servidores no Brasil (Google Cloud e Neon, em São Paulo). Os arquivos enviados ao Científico e as cópias de segurança, criptografadas, ficam no Cloudflare R2, que pode armazená-los fora do Brasil, com as garantias exigidas pela LGPD. Esses fornecedores apenas hospedam os dados e não os usam para outros fins.",
   "Quem vê o quê: cada pessoa acessa somente o que o seu perfil permite. Notas e avaliações de um residente são vistas por ele e pela coordenação. O feedback é anônimo na tela; a identificação do autor só pode ser feita pela coordenação, com justificativa registrada. As ocorrências são vistas por quem as enviou e pela coordenação. As faltas e os atrasos são registrados por preceptores e pela coordenação e vistos só por eles; o residente não é avisado de cada registro, mas pode pedir à coordenação acesso ao próprio quadro de faltas e atrasos. As ações administrativas ficam registradas em um histórico de auditoria.",
   "Responsável pelos dados: Miller Fazoli Lambert, coordenador da residência, responde pelo tratamento dos dados no Atlas. Pedidos e dúvidas sobre os seus dados são feitos à coordenação.",
-  "Por quanto tempo: cada registro (escalas, folgas, notas, avaliações, feedbacks, ocorrências, faltas e atrasos, trabalhos científicos e seus arquivos, avisos e notificações) fica guardado por até 5 anos a partir da data em que foi feito e depois é excluído. Os dados de cadastro e do perfil ficam enquanto a conta estiver ativa e por até 5 anos depois que ela for encerrada. As cópias de segurança são apagadas automaticamente em até 180 dias. Registros de auditoria seguem o mesmo prazo de 5 anos.",
+  "Por quanto tempo: cada registro (escalas, folgas, notas, avaliações, feedbacks, ocorrências e seus anexos, faltas e atrasos, avisos, notificações e registros de auditoria) fica guardado por até 10 anos a partir da data em que foi feito e depois é excluído. Os dados de cadastro e do perfil, os trabalhos científicos com seus arquivos e os materiais da Biblioteca ficam guardados sem prazo, até que sejam excluídos; você pode pedir à coordenação a exclusão do seu cadastro. As cópias de segurança do banco de dados são feitas toda semana e apagadas automaticamente após 180 dias.",
   "Seus direitos (LGPD): você pode pedir à coordenação a confirmação do tratamento, o acesso, a correção e a exclusão dos seus dados, quando a lei permitir, e informações sobre o compartilhamento.",
   "Ao continuar, você declara que leu este termo e concorda com o uso do sistema nas condições descritas. O aceite fica registrado com a data e a versão do termo.",
 ];

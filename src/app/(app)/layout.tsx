@@ -25,7 +25,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   } catch (e) {
     console.error("Falha ao aplicar a virada do ano:", e instanceof Error ? e.message : e);
   }
-  // Retenção de dados (5 anos): uma vez por dia, no primeiro acesso. Uma falha também não derruba a página.
+  // Retenção de dados (10 anos): uma vez por dia, no primeiro acesso. Uma falha também não derruba a página.
   try {
     await aplicarRetencaoSePreciso();
   } catch (e) {

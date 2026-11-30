@@ -3,13 +3,13 @@ import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { apagarObjetos } from "@/lib/armazenamento";
 import { hojeBrasil } from "@/lib/datas";
-import { contaExpirou, diaDoLimite, instanteDoLimite, limiteDeRetencao, trabalhoExpirou } from "@/lib/retencao";
+import { diaDoLimite, instanteDoLimite, limiteDeRetencao } from "@/lib/retencao";
 
 /** Dia já conferido neste processo: depois da primeira vez, nem consulta o banco. */
 let diaConferido: string | null = null;
 
 /**
- * Aplica a retenção de dados (5 anos, ver `src/lib/retencao.ts`) uma vez por dia, no primeiro acesso.
+ * Aplica a retenção de dados (10 anos, ver `src/lib/retencao.ts`) uma vez por dia, no primeiro acesso.
  * Não há agendador no Cloud Run; por isso roda no acesso, como a virada do ano. A linha em
  * `retention_run` (chave = dia) garante uma só execução por dia, mesmo com várias instâncias.
  */
@@ -31,9 +31,9 @@ export async function aplicarRetencaoSePreciso(hoje = hojeBrasil()): Promise<voi
 }
 
 /**
- * Exclui o que passou do prazo. A ordem importa por causa das chaves estrangeiras: primeiro os
- * registros, depois os trabalhos e, por fim, as contas encerradas (que só saem quando não restar
- * nada ligado a elas). Arquivos no armazenamento são apagados depois do banco.
+ * Exclui os registros que passaram do prazo. Cadastros das pessoas, trabalhos científicos e
+ * Biblioteca não têm prazo: só saem quando alguém os exclui. Os anexos das ocorrências saem junto
+ * com elas, depois do banco.
  */
 export async function excluirDadosVencidos(hoje: string): Promise<Record<string, number>> {
   const limiteIso = limiteDeRetencao(hoje);
@@ -63,77 +63,22 @@ export async function excluirDadosVencidos(hoje: string): Promise<Record<string,
   contar("ocorrencias", (await db.occurrence.deleteMany({ where: { createdAt: { lt: limite } } })).count);
   contar("faltasEAtrasos", (await db.attendanceRecord.deleteMany({ where: { createdAt: { lt: limite } } })).count);
 
-  // Científico: só trabalhos sem nenhuma atividade desde o limite (os em andamento ficam).
-  const trabalhos = await db.project.findMany({
-    where: { updatedAt: { lt: limite } },
-    select: {
-      id: true,
-      updatedAt: true,
-      updates: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
-      documents: { orderBy: { updatedAt: "desc" }, take: 1, select: { updatedAt: true } },
-    },
-  });
-  const vencidos = trabalhos
-    .filter((t) =>
-      trabalhoExpirou(
-        { atualizadoEm: t.updatedAt, ultimaAtividade: t.updates[0]?.createdAt ?? null, ultimoDocumento: t.documents[0]?.updatedAt ?? null },
-        limite,
-      ),
-    )
-    .map((t) => t.id);
-  const arquivosDosTrabalhos = vencidos.length
-    ? await db.document.findMany({
-        where: { OR: [{ projectId: { in: vencidos } }, { production: { projectId: { in: vencidos } } }] },
-        select: { storageKey: true },
-      })
-    : [];
-  contar("trabalhos", (await db.project.deleteMany({ where: { id: { in: vencidos } } })).count);
-  // Nos trabalhos que ficam, o histórico antigo sai.
-  contar("historicoDeTrabalhos", (await db.projectUpdate.deleteMany({ where: { createdAt: { lt: limite } } })).count);
+  // Científico (trabalhos, histórico, produções e arquivos), Biblioteca e cadastros ficam sem prazo:
+  // só saem quando alguém os exclui.
 
   // Auditoria e registros técnicos da própria rotina.
   contar("auditoria", (await db.auditLog.deleteMany({ where: { createdAt: { lt: limite } } })).count);
   await db.retentionRun.deleteMany({ where: { day: { lt: limiteIso } } });
 
-  // Contas encerradas há mais de 5 anos. Uma conta ainda ligada a algo que fica (ex.: documento da
-  // Biblioteca, ocorrência recente) não sai agora; a rotina tenta de novo nos próximos dias.
-  const candidatas = await db.user.findMany({
-    where: {
-      OR: [
-        { active: false, deactivatedAt: { lt: limite } },
-        { active: true, role: "GRADUATE", residentProfile: { endDate: { lt: dia } } },
-      ],
-    },
-    select: { id: true, active: true, deactivatedAt: true, role: true, residentProfile: { select: { endDate: true } } },
-  });
-  let contas = 0;
-  let contasMantidas = 0;
-  for (const c of candidatas) {
-    const expirou = contaExpirou(
-      { ativa: c.active, desativadaEm: c.deactivatedAt, egresso: c.role === "GRADUATE", conclusao: c.residentProfile?.endDate ?? null },
-      limite,
-      dia,
-    );
-    if (!expirou) continue;
-    try {
-      await db.user.delete({ where: { id: c.id } });
-      contas += 1;
-    } catch {
-      contasMantidas += 1;
-    }
-  }
-  contar("contas", contas);
-  contar("contasAindaLigadas", contasMantidas);
-
   // Arquivos por último: se o armazenamento falhar, o banco já está limpo e o arquivo fica órfão
   // (sem link), em vez de um registro apontando para um arquivo apagado.
-  const chaves = [...anexos, ...arquivosDosTrabalhos].map((a) => a.storageKey);
+  const chaves = anexos.map((a) => a.storageKey);
   try {
     await apagarObjetos(chaves);
-    contar("arquivos", chaves.filter(Boolean).length);
+    contar("anexos", chaves.filter(Boolean).length);
   } catch (e) {
     console.error("Retenção: falha ao apagar arquivos:", e instanceof Error ? e.message : e);
-    contar("arquivosNaoApagados", chaves.filter(Boolean).length);
+    contar("anexosNaoApagados", chaves.filter(Boolean).length);
   }
 
   if (Object.keys(resumo).length > 0) {

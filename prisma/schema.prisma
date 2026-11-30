@@ -30,7 +30,7 @@ model User {
   image              String?
   role               Role      @default(RESIDENT)
   active             Boolean   @default(true)
-  /// Quando a conta foi desativada (vazio se ativa). A conta é excluída 5 anos depois (retenção).
+  /// Quando a conta foi desativada (vazio se ativa). Só informativo: cadastros não expiram.
   deactivatedAt      DateTime?
   mustChangePassword Boolean   @default(true)
   /// Perfil (editado só pela própria pessoa; visto por ela e pela coordenação). Telefones só com dígitos.
@@ -979,7 +979,7 @@ model AttendanceRecord {
   @@map("attendance_record")
 }
 
-/// Retenção de dados (5 anos): uma linha por dia em que a limpeza rodou. A chave primária impede
+/// Retenção de dados (10 anos): uma linha por dia em que a limpeza rodou. A chave primária impede
 /// rodar duas vezes no mesmo dia, mesmo com várias instâncias do app.
 model RetentionRun {
   day       String   @id // aaaa-mm-dd, fuso de São Paulo

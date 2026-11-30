@@ -1,6 +1,7 @@
-# Backup semanal do Atlas (ver docs/IMPLANTACAO.md, seção 6).
-# - Banco: pg_dump do Neon, criptografado com GPG (AES-256) antes de sair do executor.
-# - Arquivos do Científico: cópia do bucket de documentos para o bucket de backup (sem apagar nada).
+# Backup semanal do banco do Atlas (ver docs/IMPLANTACAO.md, seção 7.5).
+# Todo domingo: pg_dump do Neon, criptografado com GPG (AES-256) antes de sair do executor, enviado
+# ao bucket de backup com a data no nome. A regra de ciclo de vida do R2 apaga cada cópia aos 180 dias
+# (ficam cerca de 26). Os arquivos do R2 (Científico e Biblioteca) não entram no backup.
 # Tudo vai para um bucket privado do R2 só de backup. Também dá para rodar à mão em
 # Actions > Backup semanal > Run workflow (faça isso antes de uma atualização com migração).
 #
@@ -8,8 +9,7 @@
 #   BACKUP_DATABASE_URL   conexão direta do Neon (sem "-pooler" no endereço)
 #   BACKUP_SENHA          senha longa da criptografia; guarde num cofre de senhas, sem ela não há restauração
 #   R2_ENDPOINT           https://<conta>.r2.cloudflarestorage.com
-#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   chave com leitura no bucket de documentos e escrita no de backup
-#   R2_BUCKET_DOCUMENTOS  ex.: atlas-documentos
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   chave com escrita no bucket de backup
 #   R2_BUCKET_BACKUP      ex.: atlas-backup
 name: Backup semanal
 
@@ -34,7 +34,6 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET_DOCUMENTOS: ${{ secrets.R2_BUCKET_DOCUMENTOS }}
       R2_BUCKET_BACKUP: ${{ secrets.R2_BUCKET_BACKUP }}
     steps:
       - name: Instalar o cliente do PostgreSQL 18 (copia bancos 17 e 18)
@@ -60,9 +59,6 @@ jobs:
 
       - name: Enviar o banco para o bucket de backup
         run: aws s3 cp "$ARQUIVO" "s3://$R2_BUCKET_BACKUP/banco/$ARQUIVO" --endpoint-url "$R2_ENDPOINT" --only-show-errors
-
-      - name: Copiar os arquivos do Científico
-        run: aws s3 sync "s3://$R2_BUCKET_DOCUMENTOS" "s3://$R2_BUCKET_BACKUP/arquivos" --endpoint-url "$R2_ENDPOINT" --only-show-errors
 
       - name: Apagar a cópia local
         if: always()
