@@ -80,17 +80,19 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
           .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
       ),
       plantoes
-        .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "DAY")
+        .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "NIGHT")
         .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
       plantoes
-        .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "NIGHT")
+        .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "DAY")
         .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
     ],
   }));
 
   return {
     titulo: `Escala de ${nomeDoMes(mes)}`,
-    colunas: [...locais.map((l) => l.name), "Diurno 7h–19h", "Noturno 19h–22h"],
+    // Mesma ordem da tela: escala diária, Noturno, Folga e, por último, Diurno.
+    colunas: [...locais.map((l) => l.name), "Noturno 19h–22h", "Diurno 7h–19h"],
+    posicaoFolga: locais.length + 1,
     linhas,
     geradoEm: new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Sao_Paulo",

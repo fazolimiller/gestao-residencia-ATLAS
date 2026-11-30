@@ -16,8 +16,10 @@ export type LinhaEscalaPdf = {
 
 export type DadosEscalaPdf = {
   titulo: string;
-  /** Nomes das colunas depois de "Dia" e "Folga". */
+  /** Nomes das colunas depois de "Dia" (a "Folga" entra na posição `posicaoFolga`). */
   colunas: string[];
+  /** Quantas colunas de `colunas` vêm antes da "Folga" (0 = logo depois de "Dia"). */
+  posicaoFolga?: number;
   linhas: LinhaEscalaPdf[];
   geradoEm: string;
   /** Se há itens em rascunho (só a coordenação vê): imprime a legenda do asterisco. */
@@ -82,8 +84,13 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
   const larguraDia = 62;
   const larguraFolga = 120;
   const larguraResto = (util - larguraDia - larguraFolga) / Math.max(dados.colunas.length, 1);
-  const larguras = [larguraDia, larguraFolga, ...dados.colunas.map(() => larguraResto)];
-  const cabecalhos = ["Dia", "Folga", ...dados.colunas];
+  // Ordem das colunas depois de "Dia": as de `colunas`, com a "Folga" na posição pedida.
+  const antesDaFolga = Math.min(Math.max(dados.posicaoFolga ?? 0, 0), dados.colunas.length);
+  const ordem: ("folga" | number)[] = dados.colunas.map((_, i) => i);
+  ordem.splice(antesDaFolga, 0, "folga");
+  const indiceFolga = antesDaFolga + 1;
+  const larguras = [larguraDia, ...ordem.map((o) => (o === "folga" ? larguraFolga : larguraResto))];
+  const cabecalhos = ["Dia", ...ordem.map((o) => (o === "folga" ? "Folga" : dados.colunas[o]))];
 
   const paginas: PDFPage[] = [];
 
@@ -132,8 +139,9 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
     const feriado = linha.feriado ? quebrar(linha.feriado, regular, 6.5, larguras[0] - PADDING * 2) : [];
     const colunasTexto = [
       [...cabeDia, ...feriado],
-      linha.folga.flatMap((n) => quebrar(n, regular, TAMANHO, larguras[1] - PADDING * 2)),
-      ...linha.celulas.map((nomes, i) => nomes.flatMap((n) => quebrar(n, regular, TAMANHO, larguras[i + 2] - PADDING * 2))),
+      ...ordem.map((o, j) =>
+        (o === "folga" ? linha.folga : linha.celulas[o]).flatMap((n) => quebrar(n, regular, TAMANHO, larguras[j + 1] - PADDING * 2)),
+      ),
     ];
     const linhasNecessarias = Math.max(...colunasTexto.map((c) => c.length), 1);
     const alturaLinha = linhasNecessarias * ENTRELINHA + PADDING * 2 - 2;
@@ -153,7 +161,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
           y: y - PADDING - TAMANHO - k * ENTRELINHA + (ehFeriado ? 1 : 0),
           size: ehFeriado ? 6.5 : TAMANHO,
           font: ehDia && !ehFeriado ? negrito : regular,
-          color: ehFeriado ? MUDO : i === 1 ? VERDE : TEXTO,
+          color: ehFeriado ? MUDO : i === indiceFolga ? VERDE : TEXTO,
         });
       });
       x += larguras[i];
