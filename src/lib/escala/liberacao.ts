@@ -3,7 +3,7 @@
  * escala-liberacao.test.ts).
  *
  * A coordenação libera um ou mais residentes, sempre com prazo, para editar a Escala do mês: escala
- * diária, plantões (diurno e noturno) e folgas. O que o residente liberado altera entra publicado na
+ * diária, rotina de sábado e feriado, noturno e folgas. O que o residente liberado altera entra publicado na
  * hora. Publicar o mês, o quadro de rodízio e as regras de folga continuam só da coordenação.
  */
 

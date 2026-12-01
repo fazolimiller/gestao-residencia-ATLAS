@@ -5,6 +5,7 @@ import { Plus, TriangleAlert, X } from "lucide-react";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { nomeCurto } from "@/lib/nome-curto";
 import type { AnoResidencia } from "@/lib/escala/regras/tipos";
+import { ehColunaFolga } from "@/lib/escala/folga-turno";
 import { adicionarFolga, escalarNaCelula, removerAtribuicao, removerDiaria, removerFolga } from "@/server/escala-acoes";
 
 export type ItemCelula = {
@@ -56,7 +57,7 @@ export function CelulaEscala({
         item.tipo === "diaria"
           ? await removerDiaria(item.id)
           : item.tipo === "folga"
-            ? await removerFolga(item.id)
+            ? await removerFolga(item.id, coluna)
             : await removerAtribuicao(item.id);
       setMensagem(r.erro ?? null);
     });
@@ -64,7 +65,7 @@ export function CelulaEscala({
 
   function adicionar() {
     iniciar(async () => {
-      const r = coluna === "FOLGA" ? await adicionarFolga(data, escolhido) : await escalarNaCelula(coluna, data, escolhido);
+      const r = ehColunaFolga(coluna) ? await adicionarFolga(data, escolhido, coluna) : await escalarNaCelula(coluna, data, escolhido);
       // Mostra o erro, ou o aviso de folga planejada que não foi criada (caiu em férias).
       setMensagem(r.erro ?? (r.ok?.includes("folga") ? r.ok : null));
       if (!r.erro) {

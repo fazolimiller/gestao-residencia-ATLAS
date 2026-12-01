@@ -5,7 +5,6 @@ import {
   estagiosSobrepostos,
   externoEmPlantaoInterno,
   plantoesEmFerias,
-  plantoesEmFolga,
   plantoesSobrepostos,
   type Periodo,
   type PlantaoAtribuido,
@@ -44,7 +43,15 @@ describe("plantoesSobrepostos", () => {
     expect(alertas[0].referencias.sort()).toEqual(["x", "y"]);
   });
 
-  it("diurno (7h às 19h) seguido de noturno (19h às 22h) não se sobrepõe", () => {
+  it("rotina de 7h–13h e de 7h–19h do mesmo residente no mesmo dia se sobrepõem", () => {
+    const alertas = plantoesSobrepostos([
+      plantao({ atribuicaoId: "a1", plantaoId: "x", tipo: "MORNING" }),
+      plantao({ atribuicaoId: "a2", plantaoId: "y", tipo: "DAY" }),
+    ]);
+    expect(alertas).toHaveLength(1);
+  });
+
+  it("rotina (7h às 19h) seguida de noturno (19h às 22h) não se sobrepõe", () => {
     expect(
       plantoesSobrepostos([
         plantao({ atribuicaoId: "a1", tipo: "DAY" }),
@@ -77,25 +84,13 @@ describe("diurnoEmDiaUtil", () => {
     expect(diurnoEmDiaUtil([{ id: "s2", data: "2026-12-08", tipo: "DAY" }], new Set(["2026-12-08"]))).toEqual([]);
   });
 
+  it("avisa também a rotina de 7h–13h em dia útil", () => {
+    expect(diurnoEmDiaUtil([{ id: "m", data: "2026-12-07", tipo: "MORNING" }], new Set())).toHaveLength(1);
+  });
+
   it("não avisa para noturno em dia útil", () => {
     expect(diurnoEmDiaUtil([{ id: "n", data: "2026-12-07", tipo: "NIGHT" }], new Set())).toEqual([]);
   });
-});
-
-describe("plantoesEmFolga", () => {
-  const folga = { id: "f1", residenteId: "r1", inicio: "2026-12-04", fim: "2026-12-06" };
-
-  it("avisa plantão dentro de uma folga do residente", () => {
-    const alertas = plantoesEmFolga([plantao({ atribuicaoId: "a1" })], [folga]);
-    expect(alertas).toHaveLength(1);
-    expect(alertas[0].codigo).toBe("PLANTAO_EM_FOLGA");
-  });
-
-  it("ignora folga de outro residente e a folga gerada pelo próprio plantão", () => {
-    expect(plantoesEmFolga([plantao({ atribuicaoId: "a1" })], [{ ...folga, residenteId: "r2" }])).toEqual([]);
-    expect(plantoesEmFolga([plantao({ atribuicaoId: "a1" })], [{ ...folga, atribuicaoOrigemId: "a1" }])).toEqual([]);
-  });
-
 });
 
 describe("plantoesEmFerias", () => {
@@ -210,35 +205,16 @@ describe("coberturaDiaria", () => {
   });
 });
 
-describe("coberturaDiaria com folgas", () => {
-  const locais = [{ id: "endo", nome: "Endoscopia", exigidos: 1 }];
-
-  it("residente de folga não cobre a escala diária", () => {
+describe("folga não gera alerta", () => {
+  it("residente escalado na diária em dia de folga não gera alerta", () => {
     // 2026-12-07 é segunda-feira.
     const alertas = coberturaDiaria({
       inicio: "2026-12-07",
       fim: "2026-12-07",
-      locais,
+      locais: [{ id: "endo", nome: "Endoscopia", exigidos: 1 }],
       atribuicoes: [{ id: "d1", data: "2026-12-07", localId: "endo", residenteId: "r1" }],
       periodos: [],
       feriados: new Set<string>(),
-      folgas: [{ id: "f1", residenteId: "r1", inicio: "2026-12-07", fim: "2026-12-07" }],
-    });
-    expect(alertas.map((a) => a.codigo).sort()).toEqual(["FALTA_COBERTURA", "RESIDENTE_INDISPONIVEL"]);
-  });
-
-  it("folga de outro residente ou de outro dia não atrapalha", () => {
-    const alertas = coberturaDiaria({
-      inicio: "2026-12-07",
-      fim: "2026-12-07",
-      locais,
-      atribuicoes: [{ id: "d1", data: "2026-12-07", localId: "endo", residenteId: "r1" }],
-      periodos: [],
-      feriados: new Set<string>(),
-      folgas: [
-        { id: "f1", residenteId: "r2", inicio: "2026-12-07", fim: "2026-12-07" },
-        { id: "f2", residenteId: "r1", inicio: "2026-12-08", fim: "2026-12-08" },
-      ],
     });
     expect(alertas).toEqual([]);
   });

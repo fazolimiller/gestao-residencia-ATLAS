@@ -16,9 +16,9 @@ export type DiariaNoPeriodo = {
   escalados: number;
 };
 
-export type PlantaoNoPeriodo = { dia: string; tipo: "DAY" | "NIGHT" };
+export type PlantaoNoPeriodo = { dia: string; tipo: "DAY" | "MORNING" | "NIGHT" };
 
-const NOME_PLANTAO = { DAY: "diurno", NIGHT: "noturno" } as const;
+const NOME_PLANTAO = { DAY: "a rotina (7h–19h)", MORNING: "a rotina (7h–13h)", NIGHT: "o noturno" } as const;
 
 export function avisosAoAprovar(diarias: DiariaNoPeriodo[], plantoes: PlantaoNoPeriodo[]): string[] {
   const avisos: string[] = [];
@@ -34,7 +34,7 @@ export function avisosAoAprovar(diarias: DiariaNoPeriodo[], plantoes: PlantaoNoP
   }
   for (const p of [...plantoes].sort((a, b) => a.dia.localeCompare(b.dia))) {
     avisos.push(
-      `O ${NOME_PLANTAO[p.tipo]} de ${ddmm(p.dia)} continua na escala e passa a aparecer como conflito. Troque o plantão na Escala do mês.`,
+      `${NOME_PLANTAO[p.tipo].replace(/^./, (c) => c.toUpperCase())} de ${ddmm(p.dia)} continua na escala e passa a aparecer como conflito. Troque na Escala do mês.`,
     );
   }
   return avisos;

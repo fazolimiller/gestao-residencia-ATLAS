@@ -195,6 +195,8 @@ model Site {
   uses          SiteUse[]
   // Mínimo de residentes por dia útil (escala diária). 0 = sem exigência.
   dailyCoverage Int       @default(0)
+  // Cor da barra no quadro de rodízio (chave da paleta em src/lib/escala/cores.ts). Vazio = padrão do tipo.
+  color         String?
   active        Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -223,14 +225,24 @@ enum RotationType {
   VACATION
 }
 
+// DAY e MORNING são a rotina de sábado e feriado (7h–19h e 7h–13h), escalada na Escala do mês;
+// NIGHT é o plantão noturno (19h–22h).
 enum ShiftKind {
   DAY
+  MORNING
   NIGHT
 }
 
 enum PublicationStatus {
   DRAFT
   PUBLISHED
+}
+
+// Turno da folga na escala diária: o dia todo, ou só 7h–13h (manhã) ou 13h–19h (tarde).
+enum LeavePeriod {
+  FULL
+  MORNING
+  AFTERNOON
 }
 
 enum LeaveOrigin {
@@ -359,6 +371,7 @@ model LeaveRequest {
   startDate         DateTime         @db.Date
   endDate           DateTime         @db.Date
   origin            LeaveOrigin
+  period            LeavePeriod      @default(FULL)
   status            LeaveStatus
   leaveType         String?
   justification     String?

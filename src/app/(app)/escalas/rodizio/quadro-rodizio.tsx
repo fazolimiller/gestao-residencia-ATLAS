@@ -8,6 +8,7 @@ import { dataCurta } from "@/lib/escala/descricao";
 import { fimPadrao, proximaDataLivre } from "@/lib/escala/regras";
 import { CampoData } from "@/components/ui/campo-data";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
+import { CORES_SERVICO, corDoServico, type CorServico } from "@/lib/escala/cores";
 
 export type ResidenteQuadro = { id: string; nome: string; ano: "R1" | "R2" | "R3" };
 export type ServicoQuadro = { id: string; nome: string; tipo: "INTERNAL" | "EXTERNAL" };
@@ -18,6 +19,8 @@ export type PeriodoQuadro = {
   servicoId: string | null;
   servicoNome: string | null;
   servicoTipo: "INTERNAL" | "EXTERNAL" | null;
+  /** Cor do serviço no quadro (já com o padrão do tipo aplicado). */
+  servicoCor: CorServico | null;
   inicio: string;
   fim: string;
 };
@@ -35,9 +38,7 @@ const DIA_MS = 86_400_000;
 
 function estiloBarra(p: PeriodoQuadro) {
   if (p.tipo === "VACATION") return "bg-gold/20 text-navy shadow-[inset_3px_0_0_var(--atlas-gold)]";
-  return p.servicoTipo === "EXTERNAL"
-    ? "bg-navy text-white"
-    : "bg-active text-petrol-text shadow-[inset_3px_0_0_var(--atlas-petrol)]";
+  return CORES_SERVICO[p.servicoCor ?? corDoServico(null, p.servicoTipo ?? "INTERNAL")].classe;
 }
 
 /** Põe períodos que se sobrepõem em faixas diferentes da mesma linha, para nenhum esconder o outro. */

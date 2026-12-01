@@ -10,6 +10,7 @@ import { estagiosSobrepostos } from "@/lib/escala/regras";
 import { hojeBrasil } from "@/lib/datas";
 import { QuadroRodizio } from "./quadro-rodizio";
 import { Segmentado } from "@/components/ui/segmentado";
+import { CORES_SERVICO, corDoServico } from "@/lib/escala/cores";
 
 export const metadata: Metadata = { title: "Quadro de rodízio" };
 
@@ -36,7 +37,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
         type: true,
         startDate: true,
         endDate: true,
-        site: { select: { id: true, name: true, kind: true } },
+        site: { select: { id: true, name: true, kind: true, color: true } },
       },
     }),
     listarLocais("ROTATION"),
@@ -45,6 +46,10 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
 
   const alertas = coordenacao ? estagiosSobrepostos(periodosDb.map(periodoParaRegra)) : [];
   const conflitos = [...new Set(alertas.flatMap((a) => a.referencias))];
+  // Legenda: cada serviço que aparece no ano, com a cor dele.
+  const servicosNoAno = [...new Map(periodosDb.flatMap((p) => (p.site ? [[p.site.id, p.site] as const] : []))).values()].sort((a, b) =>
+    a.name.localeCompare(b.name, "pt-BR"),
+  );
 
   return (
     <>
@@ -59,14 +64,13 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
       <div className="mb-4 flex flex-col gap-3">
         {coordenacao && <ListaAlertas alertas={alertas} residentes={nomes.residentes} locais={nomes.locais} />}
         <ul aria-label="Legenda" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-secondary">
-          <li className="inline-flex items-center gap-2">
-            <span className="h-3 w-6 rounded bg-active shadow-[inset_3px_0_0_var(--atlas-petrol)]" aria-hidden="true" />
-            Estágio interno
-          </li>
-          <li className="inline-flex items-center gap-2">
-            <span className="h-3 w-6 rounded bg-navy" aria-hidden="true" />
-            Estágio externo
-          </li>
+          {servicosNoAno.map((s) => (
+            <li key={s.id} className="inline-flex items-center gap-2">
+              <span className={`h-3 w-6 rounded ${CORES_SERVICO[corDoServico(s.color, s.kind)].classe}`} aria-hidden="true" />
+              {s.name}
+              {s.kind === "EXTERNAL" && <span className="text-ink-muted">(externo)</span>}
+            </li>
+          ))}
           <li className="inline-flex items-center gap-2">
             <span className="h-3 w-6 rounded bg-gold/20 shadow-[inset_3px_0_0_var(--atlas-gold)]" aria-hidden="true" />
             Férias
@@ -98,6 +102,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
           servicoId: p.site?.id ?? null,
           servicoNome: p.site?.name ?? null,
           servicoTipo: p.site?.kind ?? null,
+          servicoCor: p.site ? corDoServico(p.site.color, p.site.kind) : null,
           inicio: diaIso(p.startDate),
           fim: diaIso(p.endDate),
         }))}

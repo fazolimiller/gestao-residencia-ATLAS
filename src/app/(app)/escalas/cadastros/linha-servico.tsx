@@ -5,6 +5,7 @@ import { alternarServicoAtivo, excluirServico } from "@/server/cadastros-acoes";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { ROTULO_TIPO, ROTULO_USO, type DadosServico } from "./campos-servico";
 import { PainelServico } from "./painel-servico";
+import { CORES_SERVICO, corDoServico } from "@/lib/escala/cores";
 
 /**
  * Uma linha da tabela de serviços. `uso`: residentes com estágio no serviço no ano (null quando o
@@ -40,9 +41,8 @@ export function LinhaServico({
       </td>
       <td className="px-4 py-3">
         <span
-          className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11.5px] font-semibold ${
-            servico.tipo === "EXTERNAL" ? "bg-navy text-white" : "bg-active text-petrol-text"
-          }`}
+          title={`Cor no quadro de rodízio: ${CORES_SERVICO[corDoServico(servico.cor, servico.tipo)].nome}`}
+          className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11.5px] font-semibold ${CORES_SERVICO[corDoServico(servico.cor, servico.tipo)].classe}`}
         >
           {ROTULO_TIPO[servico.tipo]}
         </span>

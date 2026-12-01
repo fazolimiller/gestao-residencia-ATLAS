@@ -5,6 +5,7 @@ import { diaIso, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf } from "@/lib/escala/pdf";
 import { intervaloCalendario, montarCalendario, type EntradaMinha, type PeriodoMinha } from "@/lib/escala/minha";
 import { SEMANA_CURTA, ddmm } from "@/lib/datas";
+import { ROTULO_TURNO_FOLGA } from "@/lib/escala/folga-turno";
 
 const SEMANA = SEMANA_CURTA;
 
@@ -34,7 +35,7 @@ export async function carregarMinhaEscala(residenteId: string, mes: string, hoje
         endDate: { gte: intervalo.gte },
         OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
       },
-      select: { startDate: true, endDate: true },
+      select: { startDate: true, endDate: true, period: true },
     }),
     carregarPeriodos(residenteId, inicio, fim),
     db.holiday.findMany({ where: { date: intervalo }, select: { date: true, name: true } }),
@@ -44,7 +45,7 @@ export async function carregarMinhaEscala(residenteId: string, mes: string, hoje
     hoje,
     diarias: diarias.map((d) => ({ dia: diaIso(d.date), local: d.site.name })),
     plantoes: plantoes.map((p) => ({ dia: diaIso(p.shift.date), tipo: p.shift.kind })),
-    folgas: folgas.map((f) => ({ inicio: diaIso(f.startDate), fim: diaIso(f.endDate) })),
+    folgas: folgas.map((f) => ({ inicio: diaIso(f.startDate), fim: diaIso(f.endDate), turno: f.period })),
     periodos,
     feriados: new Map(feriados.map((f) => [diaIso(f.date), f.name])),
   };
@@ -112,7 +113,7 @@ export async function proximasFolgas(residenteId: string, hoje: string, limite =
     ...aprovadas.map((f) => {
       const turno = f.shiftAssignment?.shift;
       const origem = turno
-        ? `Pelo ${turno.kind === "DAY" ? "diurno" : "noturno"} de ${SEMANA[turno.date.getUTCDay()]} ${ddmm(diaIso(turno.date))}`
+        ? `${turno.kind === "NIGHT" ? "Pelo noturno" : "Pela rotina"} de ${SEMANA[turno.date.getUTCDay()]} ${ddmm(diaIso(turno.date))}`
         : (f.leaveType ?? "Folga aprovada");
       return {
         id: f.id,
@@ -135,6 +136,15 @@ export async function proximasFolgas(residenteId: string, hoje: string, limite =
   return lista.sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, limite);
 }
 
+/** Folga do dia no PDF individual: o dia inteiro entra nas duas colunas; meio turno, só na sua. */
+function folgaPdf(detalhe: string | undefined, temFolga: boolean): { manha: string[]; tarde: string[] } {
+  if (!temFolga) return { manha: [], tarde: [] };
+  return {
+    manha: detalhe === ROTULO_TURNO_FOLGA.AFTERNOON ? [] : ["Folga"],
+    tarde: detalhe === ROTULO_TURNO_FOLGA.MORNING ? [] : ["Folga"],
+  };
+}
+
 /** Dados do PDF individual: uma linha por dia do mês, com escala diária, plantões, folga e estágio. */
 export function montarPdfIndividual(
   entrada: EntradaMinha,
@@ -150,7 +160,7 @@ export function montarPdfIndividual(
       semana: SEMANA[new Date(`${d.dia}T00:00:00Z`).getUTCDay()],
       feriado: d.feriado,
       naoUtil: d.naoUtil,
-      folga: d.eventos.some((e) => e.tipo === "folga") ? ["Folga"] : [],
+      folga: folgaPdf(d.eventos.find((e) => e.tipo === "folga")?.detalhe, d.eventos.some((e) => e.tipo === "folga")),
       celulas: [
         d.eventos.filter((e) => e.tipo === "diaria").map((e) => `${e.rotulo} (7h–19h)`),
         d.eventos
@@ -160,5 +170,5 @@ export function montarPdfIndividual(
       ],
     }));
   const titulo = `Escala de ${nome} (${ano}) · ${nomeDoMes(entrada.mes)}`;
-  return { titulo, colunas: ["Escala diária", "Plantão", "Estágio"], linhas, geradoEm, temRascunho: false };
+  return { titulo, colunas: ["Escala diária", "Rotina e noturno", "Estágio"], linhas, geradoEm, temRascunho: false };
 }

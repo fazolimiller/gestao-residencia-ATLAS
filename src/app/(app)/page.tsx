@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { CORES_SERVICO } from "@/lib/escala/cores";
 import { exigirUsuario } from "@/lib/auth/sessao";
+import { editorDaEscala } from "@/lib/escala/editor-servidor";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { carregarAvisos } from "@/lib/avisos-servidor";
@@ -8,13 +10,13 @@ import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
 import { ddmm, hojeBrasil, isoParaBr, nomeDoDiaCompleto, SEMANA_CURTA } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
 import { contarPendentesFaltas } from "@/lib/desempenho/faltas-consultas";
-import { calcularAlertasDoMes, diaIso, limitesDoMes, mesVizinho, paraDate } from "@/lib/escala/servico";
+import { calcularAlertasDoMes, diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
 import { diaDaSemanaNumero } from "@/lib/escala/regras";
-import { nomeDoMes } from "@/lib/escala/descricao";
+import { nomeDoMes, TURNO_ESCALADO } from "@/lib/escala/descricao";
 import {
   estagiosDoAno,
   hojeNoServico,
-  plantoesDaSemana,
+  estagiosAgora,
   rascunhosDoMes,
   semanaDoResidente,
   type PessoaEscala,
@@ -38,7 +40,7 @@ const TEXTO_NIVEL = { critico: "text-danger", atencao: "text-warning", neutro: "
 
 /**
  * Início: o essencial do dia. Para a coordenação e os preceptores, quem está em cada lugar hoje, o que
- * precisa de ação e os plantões da semana; para o residente, a própria escala, os estágios do ano e
+ * precisa de ação e os estágios do mês; para o residente, a própria escala, os estágios do ano e
  * a semana. Avisos e prazos ficam no painel da direita.
  */
 export default async function Inicio({ searchParams }: PageProps<"/">) {
@@ -53,7 +55,6 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const hoje = hojeBrasil();
   const mesAtual = hoje.slice(0, 7);
-  const proximoMes = mesVizinho(mesAtual, 1);
 
   const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas, faltasPendentes] = await Promise.all([
     carregarAvisos(usuario),
@@ -75,11 +76,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   // Pendências: só o que pede ação de quem está vendo.
   const pendencias: Pendencia[] = [];
-  if (coordenacao) {
-    const [alertas, rascunhoProximo] = await Promise.all([
-      calcularAlertasDoMes(mesAtual),
-      rascunhosDoMes(limitesDoMes(proximoMes).inicio, limitesDoMes(proximoMes).fim),
-    ]);
+  // Os alertas da escala vão para quem edita: a coordenação e o residente liberado (este só vê o publicado).
+  const editaEscala = coordenacao || (ehResidente && (await editorDaEscala(usuario)).liberado);
+  if (editaEscala) {
+    const alertas = await calcularAlertasDoMes(mesAtual, { somentePublicado: !coordenacao });
     if (alertas.length > 0) {
       const faltas = new Set(alertas.filter((a) => a.codigo === "FALTA_COBERTURA").map((a) => a.data)).size;
       pendencias.push({
@@ -91,16 +91,18 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         nivel: "critico",
       });
     }
-    if (rascunhoProximo.rascunhos > 0 || rascunhoProximo.diasComEscala === 0) {
+    // Escala do mês atual ainda não publicada (ou com rascunhos): também para quem edita.
+    const rascunhoDoMes = await rascunhosDoMes(limitesDoMes(mesAtual).inicio, limitesDoMes(mesAtual).fim);
+    if (rascunhoDoMes.rascunhos > 0 || rascunhoDoMes.diasComEscala === 0) {
       pendencias.push({
-        href: `/escalas/mes?mes=${proximoMes}`,
-        titulo: `Escala de ${nomeDoMes(proximoMes).split(" ")[0]} não publicada`,
+        href: `/escalas/mes?mes=${mesAtual}`,
+        titulo: `Escala de ${nomeDoMes(mesAtual).split(" ")[0]} não publicada`,
         texto:
-          rascunhoProximo.diasComEscala === 0
+          rascunhoDoMes.diasComEscala === 0
             ? "Nenhum dia escalado ainda"
-            : `${rascunhoProximo.rascunhos} item(ns) em rascunho, aguardando publicação`,
-        numero: String(rascunhoProximo.diasComEscala),
-        legenda: `de ${rascunhoProximo.totalDias} dias`,
+            : `${rascunhoDoMes.rascunhos} item(ns) em rascunho, aguardando publicação`,
+        numero: String(rascunhoDoMes.diasComEscala),
+        legenda: `de ${rascunhoDoMes.totalDias} dias`,
         nivel: "neutro",
       });
     }
@@ -200,7 +202,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             )}
           </BlocoInicio>
 
-          {ehResidente ? <SuaSemana residenteId={usuario.id} hoje={hoje} /> : <PlantoesDaSemana hoje={hoje} publicados={!coordenacao} />}
+          {ehResidente ? <SuaSemana residenteId={usuario.id} hoje={hoje} /> : <EstagiosDoMes hoje={hoje} />}
         </div>
 
         <div className="order-1 flex flex-col gap-6 lg:order-2">
@@ -274,15 +276,21 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
           pessoas: l.pessoas,
           faltam: Math.max(0, l.cobertura - l.pessoas.length),
         }))
-      : [{ nome: "Diurno", selo: { texto: "7h–19h", tom: "neutro" as const }, pessoas: h.diurno }]),
+      : // Sábado e feriado: a rotina é escalada e vem primeiro. Domingo não tem escala.
+        h.domingo
+        ? []
+        : [{ nome: "Rotina", selo: { texto: String(h.rotina.length), tom: "neutro" as const }, pessoas: h.rotina }]),
     { nome: "Noturno", selo: { texto: "19h–22h", tom: "neutro" }, pessoas: h.noturno },
     { nome: "De folga", selo: { texto: String(h.folga.length), tom: "neutro" }, pessoas: h.folga },
+    { nome: "Em estágio", selo: { texto: String(h.estagio.length), tom: "neutro" }, pessoas: h.estagio },
+    { nome: "Férias", selo: { texto: String(h.ferias.length), tom: "neutro" }, pessoas: h.ferias },
+    ...(h.diaUtil ? [{ nome: "Rotina (7h–19h)", selo: { texto: String(h.rotina.length), tom: "neutro" as const }, pessoas: h.rotina }] : []),
   ];
   return (
     <BlocoInicio titulo={h.feriado ? `Hoje no serviço · ${h.feriado}` : "Hoje no serviço"} link={{ href: "/escalas/mes", rotulo: "Escala do mês" }}>
-      <div className="grid border-t border-line sm:grid-cols-2 xl:grid-cols-4">
+      <div className="-mb-px grid border-t border-line sm:grid-cols-2 xl:grid-cols-4">
         {blocos.map((b) => (
-          <div key={b.nome} className="min-w-0 border-b border-line px-5 py-4 sm:[&:nth-child(odd)]:border-r xl:border-b-0 xl:border-r xl:last:border-r-0">
+          <div key={b.nome} className="min-w-0 border-b border-line px-5 py-4 sm:[&:nth-child(odd)]:border-r xl:border-r xl:[&:nth-child(4n)]:border-r-0">
             <div className="mb-2.5 flex items-baseline justify-between gap-2">
               <span className="truncate text-[13px] font-semibold text-navy">{b.nome}</span>
               {b.selo && <Selo {...b.selo} />}
@@ -303,41 +311,65 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
   );
 }
 
-async function PlantoesDaSemana({ hoje, publicados }: { hoje: string; publicados: boolean }) {
-  const semana = await plantoesDaSemana(hoje, publicados);
+async function EstagiosDoMes({ hoje }: { hoje: string }) {
+  const { grupos, trocas } = await estagiosAgora(hoje);
   return (
-    <BlocoInicio titulo="Plantões dos próximos 7 dias" link={{ href: "/escalas/mes", rotulo: "Ver mês" }}>
-      <div className="overflow-x-auto border-t border-line">
-        <ol className="grid min-w-[38rem] grid-cols-7">
-          {semana.map((d, i) => (
-            <li
-              key={d.dia}
-              className={`min-w-0 border-r border-line px-2.5 pb-4 pt-3 last:border-r-0 ${d.fimDeSemanaOuFeriado ? "bg-bg/70" : ""} ${
-                i === 0 ? "shadow-[inset_0_3px_0_var(--atlas-petrol)]" : ""
-              }`}
-            >
-              <p className="mb-2.5 flex items-baseline gap-1.5">
-                <span className={`text-lg font-semibold tabular-nums tracking-tight ${i === 0 ? "text-petrol-text" : "text-navy"}`}>{d.dia.slice(8)}</span>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{i === 0 ? "hoje" : SEMANA[diaDaSemanaNumero(d.dia)]}</span>
-              </p>
-              {d.fimDeSemanaOuFeriado && <Turno nome="Diurno" pessoas={d.diurno} />}
-              <Turno nome="Noturno" pessoas={d.noturno} />
-            </li>
-          ))}
-        </ol>
+    <BlocoInicio titulo="Estágios do mês" link={{ href: "/escalas/rodizio", rotulo: "Quadro de rodízio" }}>
+      <div className="grid border-t border-line md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 border-b border-line px-5 py-4 md:border-b-0 md:border-r">
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Agora</p>
+          {grupos.length === 0 ? (
+            <p className="text-sm text-ink-secondary">Ninguém em estágio ou de férias hoje.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {grupos.map((g) => (
+                <li key={g.chave} className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-3">
+                  <span
+                    className={`truncate rounded-md px-2 py-1 text-xs font-semibold ${
+                      g.cor === "ferias" ? "bg-gold/20 text-navy shadow-[inset_3px_0_0_var(--atlas-gold)]" : CORES_SERVICO[g.cor].classe
+                    }`}
+                    title={g.externo ? `${g.rotulo} (externo)` : g.rotulo}
+                  >
+                    {g.rotulo}
+                  </span>
+                  <span className="flex flex-wrap gap-x-3 gap-y-1.5">
+                    {g.pessoas.map((p) => (
+                      <span key={p.id} className="inline-flex items-center gap-1.5">
+                        <Pessoa p={p} />
+                        <span className="text-[11px] text-ink-muted">até {diaMes(p.ate)}</span>
+                      </span>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="min-w-0 px-5 py-4">
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Trocas nos próximos 15 dias</p>
+          {trocas.length === 0 ? (
+            <p className="text-sm text-ink-secondary">Nenhuma troca prevista.</p>
+          ) : (
+            <ol className="flex flex-col gap-2.5">
+              {trocas.map((t) => (
+                <li key={t.id} className="text-[13px]">
+                  <span className="flex items-center justify-between gap-2">
+                    <Pessoa p={{ id: t.id, nome: t.nome, ano: t.ano, rascunho: false }} />
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-petrol-text">
+                      {SEMANA[diaDaSemanaNumero(t.inicio)]} {diaMes(t.inicio)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-ink-secondary">
+                    {t.de} <ArrowRight size={11} className="inline align-[-1px]" aria-hidden="true" />
+                    <span className="sr-only"> para </span> {t.para}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
     </BlocoInicio>
-  );
-}
-
-function Turno({ nome, pessoas }: { nome: string; pessoas: PessoaEscala[] }) {
-  return (
-    <div className="mb-2 last:mb-0">
-      <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">{nome}</p>
-      <div className="flex flex-col items-start gap-1">
-        {pessoas.length === 0 ? <span className="text-xs text-ink-muted">—</span> : pessoas.map((p) => <Pessoa key={p.id} p={p} compacta />)}
-      </div>
-    </div>
   );
 }
 
@@ -374,11 +406,11 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
     },
     proximoPlantao
       ? {
-          rotulo: "Próximo plantão",
-          valor: `${proximoPlantao.shift.kind === "DAY" ? "Diurno" : "Noturno"} · ${SEMANA[diaDaSemanaNumero(diaIso(proximoPlantao.shift.date))]} ${diaMes(diaIso(proximoPlantao.shift.date))}`,
-          detalhe: proximoPlantao.shift.kind === "DAY" ? "7h às 19h" : "19h às 22h",
+          rotulo: "Próxima escala",
+          valor: `${TURNO_ESCALADO[proximoPlantao.shift.kind].rotulo} · ${SEMANA[diaDaSemanaNumero(diaIso(proximoPlantao.shift.date))]} ${diaMes(diaIso(proximoPlantao.shift.date))}`,
+          detalhe: TURNO_ESCALADO[proximoPlantao.shift.kind].horario,
         }
-      : { rotulo: "Próximo plantão", valor: "Nenhum publicado", detalhe: "Aguarde a escala do mês" },
+      : { rotulo: "Próxima escala", valor: "Nenhuma publicada", detalhe: "Rotina de sábado e feriado ou noturno" },
     proximaFolga
       ? {
           rotulo: "Próxima folga",

@@ -23,7 +23,7 @@ describe("avisos ao aprovar uma folga", () => {
     ]);
     expect(avisos).toHaveLength(2);
     expect(avisos[0]).toMatch(/^O noturno de 10\/12/);
-    expect(avisos[1]).toMatch(/^O diurno de 11\/12/);
+    expect(avisos[1]).toMatch(/^A rotina \(7h–19h\) de 11\/12/);
   });
 
   it("conta os dias do período, inclusive", () => {

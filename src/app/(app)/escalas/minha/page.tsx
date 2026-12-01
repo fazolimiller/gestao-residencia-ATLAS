@@ -113,7 +113,7 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
         <ul aria-label="Legenda" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary lg:ml-auto">
           {[
             ["Escala diária", COR_EVENTO.diaria],
-            ["Diurno", COR_EVENTO.diurno],
+            ["Rotina (sáb. e feriado)", COR_EVENTO.diurno],
             ["Noturno", COR_EVENTO.noturno],
             ["Folga", COR_EVENTO.folga],
           ].map(([r, c]) => (
@@ -169,7 +169,7 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
             <dl className="grid grid-cols-2 border-t border-line">
               {[
                 [resumo.noturnos, `noturno${resumo.noturnos === 1 ? "" : "s"} (${resumo.horasNoturno}h)`],
-                [resumo.diurnos, `diurno${resumo.diurnos === 1 ? "" : "s"} (${resumo.horasDiurno}h)`],
+                [resumo.diurnos, `rotina${resumo.diurnos === 1 ? "" : "s"} de sáb./feriado (${resumo.horasDiurno}h)`],
                 [resumo.diasEscalaDiaria, "dias de escala diária"],
                 [resumo.diasFolga, `folga${resumo.diasFolga === 1 ? "" : "s"}`],
               ].map(([n, r], i) => (

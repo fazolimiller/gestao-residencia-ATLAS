@@ -2,10 +2,11 @@
 export type Dia = string;
 
 /**
- * O 7h às 19h em dia útil é a rotina e não entra como plantão.
- * DAY (7h às 19h) só existe em sábado, domingo e feriado; NIGHT é o plantão de 19h às 22h.
+ * Em dia útil a rotina (7h às 19h) é de quem não está escalado em outro lugar e não é gravada.
+ * Em sábado e feriado a rotina é escalada: MORNING (7h às 13h) ou DAY (7h às 19h).
+ * NIGHT é o plantão de 19h às 22h. Domingo não tem escala.
  */
-export type TipoPlantao = "DAY" | "NIGHT";
+export type TipoPlantao = "DAY" | "MORNING" | "NIGHT";
 
 export type AnoResidencia = "R1" | "R2" | "R3";
 
@@ -51,7 +52,6 @@ export type AtribuicaoDiaria = {
 export type CodigoAlerta =
   | "PLANTAO_SOBREPOSTO"
   | "DIURNO_EM_DIA_UTIL"
-  | "PLANTAO_EM_FOLGA"
   | "PLANTAO_EM_FERIAS"
   | "EXTERNO_EM_PLANTAO_INTERNO"
   | "ESTAGIOS_SOBREPOSTOS"

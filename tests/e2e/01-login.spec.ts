@@ -42,7 +42,7 @@ test.describe("Login e permissões por perfil", () => {
     await expect(menu.getByRole("link", { name: "Usuários" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Auditoria" })).toBeVisible();
     await menu.getByRole("button", { name: "Escalas" }).click();
-    await expect(menu.getByRole("link", { name: "Regras de folga" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Serviços e feriados" })).toBeVisible();
   });
 
   test("residente faz o primeiro acesso (senha + termo) e não vê a administração", async ({ page }) => {

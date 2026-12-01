@@ -36,11 +36,11 @@ describe("Minha escala", () => {
     expect(semanas[4][2]).toMatchObject({ dia: "2026-12-01", foraDoMes: true });
   });
 
-  it("cada dia traz escala diária, plantões (diurno antes do noturno) e uma folga só", () => {
+  it("cada dia traz escala diária, plantões (rotina antes do noturno) e uma folga só", () => {
     const dias = montarCalendario(base).flat();
     const dia = (d: string) => dias.find((x) => x.dia === d)!;
     expect(dia("2026-11-04").eventos.map((e) => e.rotulo)).toEqual(["Endoscopia", "Noturno"]);
-    expect(dia("2026-11-07").eventos.map((e) => e.rotulo)).toEqual(["Diurno", "Noturno"]);
+    expect(dia("2026-11-07").eventos.map((e) => e.rotulo)).toEqual(["Rotina", "Noturno"]);
     expect(dia("2026-11-10").eventos).toEqual([{ tipo: "folga", rotulo: "Folga" }]);
     expect(dia("2026-11-02")).toMatchObject({ feriado: "Finados", naoUtil: true });
     expect(dia("2026-11-27").hoje).toBe(true);

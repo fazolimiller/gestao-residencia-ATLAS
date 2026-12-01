@@ -55,7 +55,7 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
   const linha = (s: (typeof servicos)[number]) => (
     <LinhaServico
       key={s.id}
-      servico={{ id: s.id, nome: s.name, tipo: s.kind, usos: s.uses, cobertura: s.dailyCoverage, ativo: s.active }}
+      servico={{ id: s.id, nome: s.name, tipo: s.kind, usos: s.uses, cobertura: s.dailyCoverage, cor: s.color, ativo: s.active }}
       uso={s.uses.includes("ROTATION") ? (usoPorServico.get(s.id)?.size ?? 0) : null}
       totalResidentes={totalResidentes}
       usado={usados.has(s.id)}

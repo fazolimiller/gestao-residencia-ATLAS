@@ -2,15 +2,21 @@ import type { Alerta, CodigoAlerta, Dia } from "@/lib/escala/regras";
 
 /** Rótulo curto para as células do calendário. */
 export const ROTULO_ALERTA: Record<CodigoAlerta, string> = {
-  PLANTAO_SOBREPOSTO: "Plantões sobrepostos",
-  DIURNO_EM_DIA_UTIL: "Plantão diurno em dia útil",
-  PLANTAO_EM_FOLGA: "Plantão em dia de folga",
-  PLANTAO_EM_FERIAS: "Plantão durante as férias",
-  EXTERNO_EM_PLANTAO_INTERNO: "Estágio externo com plantão interno",
+  PLANTAO_SOBREPOSTO: "Escalado duas vezes no mesmo horário",
+  DIURNO_EM_DIA_UTIL: "Rotina escalada em dia útil",
+  PLANTAO_EM_FERIAS: "Escalado durante as férias",
+  EXTERNO_EM_PLANTAO_INTERNO: "Estágio externo escalado no hospital",
   ESTAGIOS_SOBREPOSTOS: "Estágios sobrepostos",
   FALTA_COBERTURA: "Falta residente na escala diária",
   RESIDENTE_INDISPONIVEL: "Residente indisponível na escala diária",
 };
+
+/** Rótulo e horário de cada turno gravado como plantão: rotina de sábado/feriado e noturno. */
+export const TURNO_ESCALADO = {
+  DAY: { rotulo: "Rotina", horario: "7h–19h" },
+  MORNING: { rotulo: "Rotina", horario: "7h–13h" },
+  NIGHT: { rotulo: "Noturno", horario: "19h–22h" },
+} as const;
 
 const NOMES_MES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -38,20 +44,18 @@ export function descreverAlerta(a: Alerta, nomes: Nomes): string {
 
   switch (a.codigo) {
     case "PLANTAO_SOBREPOSTO":
-      return `${quem} tem mais de um plantão em ${quando}.`;
+      return `${quem} está escalado(a) duas vezes no mesmo horário em ${quando}.`;
     case "DIURNO_EM_DIA_UTIL":
-      return `Há plantão de 7h às 19h em ${quando}, dia útil. Nesse horário é rotina; confira se o plantão é necessário.`;
-    case "PLANTAO_EM_FOLGA":
-      return `${quem} está escalado(a) em ${quando}, dia de folga.`;
+      return `Há rotina escalada em ${quando}, dia útil. Em dia útil a rotina é de todos os que não estão escalados; confira se é necessária.`;
     case "PLANTAO_EM_FERIAS":
       return `${quem} está escalado(a) em ${quando}, durante as férias.`;
     case "EXTERNO_EM_PLANTAO_INTERNO":
-      return `${quem} está em estágio externo e foi escalado(a) em plantão interno em ${quando}.`;
+      return `${quem} está em estágio externo e foi escalado(a) na rotina ou no noturno em ${quando}.`;
     case "ESTAGIOS_SOBREPOSTOS":
       return `${quem} tem estágios ou férias com datas sobrepostas a partir de ${quando}.`;
     case "FALTA_COBERTURA":
       return `${onde}: falta${(a.faltam ?? 1) > 1 ? "m" : ""} ${a.faltam ?? 1} residente${(a.faltam ?? 1) > 1 ? "s" : ""} em ${quando}.`;
     case "RESIDENTE_INDISPONIVEL":
-      return `${onde}: ${quem} está em estágio, férias ou folga em ${quando} e não pode cobrir.`;
+      return `${onde}: ${quem} está em estágio ou férias em ${quando} e não pode cobrir.`;
   }
 }

@@ -59,7 +59,7 @@ export function FormularioPeriodoEscala({
           ))}
         </div>
         <p className="mt-1 text-xs text-ink-muted">
-          Dias que não valem para a coluna ficam de fora: escalas diárias só em dias úteis; diurno só em fim de semana e feriado. Para Folga vale o período inteiro, em um único registro.
+          Dias que não valem para a coluna ficam de fora: escalas diárias só em dias úteis; rotina só em sábado e feriado; domingo não tem escala. Para Folga vale o período inteiro, em um único registro.
         </p>
       </fieldset>
       <Erro mensagem={estado.erro} />

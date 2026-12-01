@@ -1,3 +1,4 @@
+import { TURNO_ESCALADO } from "@/lib/escala/descricao";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CircleCheck, TriangleAlert } from "lucide-react";
@@ -560,8 +561,8 @@ async function contextoDoPedido(residenteId: string, inicio: Date, fim: Date) {
     })),
     ...plantoes.map((x) => ({
       chave: x.id,
-      rotulo: x.shift.kind === "DAY" ? "Diurno" : "Noturno",
-      texto: `${dia(x.shift.date)}, ${x.shift.kind === "DAY" ? "7h–19h" : "19h–22h"}`,
+      rotulo: TURNO_ESCALADO[x.shift.kind].rotulo,
+      texto: `${dia(x.shift.date)}, ${TURNO_ESCALADO[x.shift.kind].horario}`,
       cor: "bg-navy text-white",
     })),
   ];

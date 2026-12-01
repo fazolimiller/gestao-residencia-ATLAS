@@ -9,12 +9,10 @@ import {
   folgasPlanejadas,
   planoDeRecalculo,
   plantoesEmFerias,
-  plantoesEmFolga,
   plantoesSobrepostos,
   type Alerta,
   type AtribuicaoDiaria,
   type Dia,
-  type Folga,
   type Periodo,
   type PlantaoAtribuido,
   type RegraFolga,
@@ -67,20 +65,24 @@ export function periodoParaRegra(p: PeriodoDb): Periodo {
   };
 }
 
-/** Todos os alertas do mês (visível só à coordenação). */
-export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
+/**
+ * Todos os alertas do mês, para quem edita a escala. A coordenação vê tudo, inclusive rascunhos; o
+ * residente liberado (`somentePublicado`) só o que já foi publicado, que é o que ele enxerga e edita.
+ */
+export async function calcularAlertasDoMes(mes: string, opcoes: { somentePublicado?: boolean } = {}): Promise<Alerta[]> {
   const { inicio, fim } = limitesDoMes(mes);
   const dIni = paraDate(inicio);
   const dFim = paraDate(fim);
+  const publicado = opcoes.somentePublicado ? { status: "PUBLISHED" as const } : {};
 
-  const [plantoes, periodosDb, folgasDb, feriadosDb, locaisDb, diariasDb] = await Promise.all([
+  const [plantoesDb, periodosDb, feriadosDb, locaisDb, diariasDb] = await Promise.all([
     db.shift.findMany({
       where: { date: { gte: dIni, lte: dFim } },
       select: {
         id: true,
         date: true,
         kind: true,
-        assignments: { select: { id: true, residentId: true } },
+        assignments: { where: publicado, select: { id: true, residentId: true } },
       },
     }),
     db.rotation.findMany({
@@ -94,20 +96,18 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
         site: { select: { kind: true } },
       },
     }),
-    db.leaveRequest.findMany({
-      where: { status: "APPROVED", startDate: { lte: dFim }, endDate: { gte: dIni } },
-      select: { id: true, residentId: true, startDate: true, endDate: true, shiftAssignmentId: true },
-    }),
     db.holiday.findMany({ where: { date: { gte: dIni, lte: dFim } }, select: { date: true } }),
     db.site.findMany({
       where: { active: true, uses: { has: "DAILY" } },
       select: { id: true, name: true, dailyCoverage: true },
     }),
     db.dailyAssignment.findMany({
-      where: { date: { gte: dIni, lte: dFim } },
+      where: { date: { gte: dIni, lte: dFim }, ...publicado },
       select: { id: true, date: true, siteId: true, residentId: true },
     }),
   ]);
+  // Plantão sem ninguém visível (só rascunho, para o residente liberado) não conta.
+  const plantoes = opcoes.somentePublicado ? plantoesDb.filter((p) => p.assignments.length > 0) : plantoesDb;
 
   const atribuidos: PlantaoAtribuido[] = plantoes.flatMap((p) =>
     p.assignments.map((a) => ({
@@ -121,13 +121,6 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
     })),
   );
   const periodos = periodosDb.map(periodoParaRegra);
-  const folgas: Folga[] = folgasDb.map((f) => ({
-    id: f.id,
-    residenteId: f.residentId,
-    inicio: diaIso(f.startDate),
-    fim: diaIso(f.endDate),
-    atribuicaoOrigemId: f.shiftAssignmentId,
-  }));
   const feriados = new Set(feriadosDb.map((f) => diaIso(f.date)));
   const diarias: AtribuicaoDiaria[] = diariasDb.map((d) => ({
     id: d.id,
@@ -142,7 +135,6 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
       feriados,
     ),
     ...plantoesSobrepostos(atribuidos),
-    ...plantoesEmFolga(atribuidos, folgas),
     ...plantoesEmFerias(atribuidos, periodos),
     ...externoEmPlantaoInterno(atribuidos, periodos),
     ...estagiosSobrepostos(periodos),
@@ -153,7 +145,6 @@ export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
       atribuicoes: diarias,
       periodos,
       feriados,
-      folgas,
     }),
   ];
 }

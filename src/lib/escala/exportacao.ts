@@ -7,6 +7,7 @@ import { diaDaSemanaNumero, diasEntre, ehDiaUtil } from "@/lib/escala/regras";
 import { diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf, LinhaEscalaPdf } from "@/lib/escala/pdf";
 import { SEMANA_CURTA, ddmm } from "@/lib/datas";
+import { folgaCobreTurno, type MeioTurno } from "@/lib/escala/folga-turno";
 
 const SEMANA = SEMANA_CURTA;
 
@@ -49,7 +50,7 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
         // Folga planejada só entra quando o plantão de origem já foi publicado (para quem não é da coordenação).
         ...(coordenacao ? {} : { OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" as const } }] }),
       },
-      select: { startDate: true, endDate: true, resident: { select: { user: { select: { name: true } } } } },
+      select: { startDate: true, endDate: true, period: true, resident: { select: { user: { select: { name: true } } } } },
     }),
   ]);
 
@@ -62,17 +63,24 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
   const feriados = new Map(feriadosDb.map((f) => [diaIso(f.date), f.name]));
   const feriadosSet = new Set(feriados.keys());
 
+  const folgaNoTurno = (d: string, meio: MeioTurno) => [
+    ...new Set(
+      folgas
+        .filter((f) => diaIso(f.startDate) <= d && diaIso(f.endDate) >= d && folgaCobreTurno(f.period, meio))
+        .map((f) => f.resident.user.name),
+    ),
+  ];
+
   const linhas: LinhaEscalaPdf[] = diasEntre(inicio, fim).map((d) => ({
     dia: ddmm(d),
     semana: SEMANA[diaDaSemanaNumero(d)],
     feriado: feriados.get(d),
     naoUtil: !ehDiaUtil(d, feriadosSet),
     // Duas folgas planejadas do mesmo residente no mesmo dia (de plantões diferentes) saem uma vez só.
-    folga: [
-      ...new Set(
-        folgas.filter((f) => diaIso(f.startDate) <= d && diaIso(f.endDate) >= d).map((f) => f.resident.user.name),
-      ),
-    ],
+    folga: {
+      manha: folgaNoTurno(d, "MORNING"),
+      tarde: folgaNoTurno(d, "AFTERNOON"),
+    },
     celulas: [
       ...locais.map((l) =>
         diarias
@@ -82,16 +90,18 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
       plantoes
         .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "NIGHT")
         .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
-      plantoes
-        .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "DAY")
-        .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
+      ...(["MORNING", "DAY"] as const).map((tipo) =>
+        plantoes
+          .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === tipo)
+          .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
+      ),
     ],
   }));
 
   return {
     titulo: `Escala de ${nomeDoMes(mes)}`,
-    // Mesma ordem da tela: escala diária, Noturno, Folga e, por último, Diurno.
-    colunas: [...locais.map((l) => l.name), "Noturno 19h–22h", "Diurno 7h–19h"],
+    // Mesma ordem da tela: escala diária, Noturno, Folga (7h–13h e 13h–19h) e, por último, Rotina.
+    colunas: [...locais.map((l) => l.name), "Noturno 19h–22h", "Rotina 7h–13h", "Rotina 7h–19h"],
     posicaoFolga: locais.length + 1,
     linhas,
     geradoEm: new Intl.DateTimeFormat("pt-BR", {

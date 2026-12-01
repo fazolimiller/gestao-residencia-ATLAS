@@ -1,3 +1,4 @@
+import { ROTULO_TURNO_FOLGA, type TurnoFolga } from "@/lib/escala/folga-turno";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil, somarDias } from "@/lib/escala/regras";
 
 /**
@@ -5,8 +6,8 @@ import { diaDaSemanaNumero, diasEntre, ehDiaUtil, somarDias } from "@/lib/escala
  * publicado. Funções puras (sem banco), usadas pela tela e pelo PDF individual.
  */
 
-/** Duração de cada tipo de plantão, conforme o glossário da residência (diurno 7h–19h, noturno 19h–22h). */
-export const HORAS_PLANTAO = { DAY: 12, NIGHT: 3 } as const;
+/** Duração de cada turno escalado: rotina de sábado e feriado (7h–19h ou 7h–13h) e noturno (19h–22h). */
+export const HORAS_PLANTAO = { DAY: 12, MORNING: 6, NIGHT: 3 } as const;
 
 export type TipoEvento = "diaria" | "diurno" | "noturno" | "folga";
 export type EventoMinha = { tipo: TipoEvento; rotulo: string; detalhe?: string };
@@ -40,8 +41,9 @@ export type EntradaMinha = {
   /** "aaaa-mm-dd" no fuso da residência. */
   hoje: string;
   diarias: { dia: string; local: string }[];
-  plantoes: { dia: string; tipo: "DAY" | "NIGHT" }[];
-  folgas: { inicio: string; fim: string }[];
+  plantoes: { dia: string; tipo: "DAY" | "MORNING" | "NIGHT" }[];
+  /** `turno` ausente = dia inteiro. */
+  folgas: { inicio: string; fim: string; turno?: TurnoFolga }[];
   periodos: PeriodoMinha[];
   /** Feriados do intervalo exibido: dia -> nome. */
   feriados: ReadonlyMap<string, string>;
@@ -68,15 +70,22 @@ function eventosDoDia(e: EntradaMinha, dia: string): EventoMinha[] {
     ...e.diarias.filter((d) => d.dia === dia).map((d) => ({ tipo: "diaria" as const, rotulo: d.local, detalhe: "7h–19h" })),
     ...e.plantoes
       .filter((p) => p.dia === dia)
-      .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === "DAY" ? -1 : 1))
+      .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === "NIGHT" ? 1 : -1))
       .map((p) =>
-        p.tipo === "DAY"
-          ? { tipo: "diurno" as const, rotulo: "Diurno", detalhe: "7h–19h" }
-          : { tipo: "noturno" as const, rotulo: "Noturno", detalhe: "19h–22h" },
+        p.tipo === "NIGHT"
+          ? { tipo: "noturno" as const, rotulo: "Noturno", detalhe: "19h–22h" }
+          : { tipo: "diurno" as const, rotulo: "Rotina", detalhe: p.tipo === "MORNING" ? "7h–13h" : "7h–19h" },
       ),
-    // Uma folga por dia basta, mesmo que dois registros cubram o mesmo dia.
-    ...(e.folgas.some((f) => f.inicio <= dia && f.fim >= dia) ? [{ tipo: "folga" as const, rotulo: "Folga" }] : []),
+    ...folgaDoDia(e, dia),
   ];
+}
+
+/** Uma folga por dia basta, mesmo que dois registros cubram o mesmo dia; meio turno vai no detalhe. */
+function folgaDoDia(e: EntradaMinha, dia: string): EventoMinha[] {
+  const turnos = new Set(e.folgas.filter((f) => f.inicio <= dia && f.fim >= dia).map((f) => f.turno ?? "FULL"));
+  if (turnos.size === 0) return [];
+  const inteiro = turnos.has("FULL") || (turnos.has("MORNING") && turnos.has("AFTERNOON"));
+  return [{ tipo: "folga", rotulo: "Folga", ...(inteiro ? {} : { detalhe: ROTULO_TURNO_FOLGA[[...turnos][0] as TurnoFolga] }) }];
 }
 
 /** Calendário do mês em semanas (domingo a sábado). */
@@ -107,12 +116,13 @@ export function resumirMes(e: EntradaMinha): ResumoMinha {
   const noMes = (dia: string) => dia >= inicio && dia <= fim;
   const plantoes = e.plantoes.filter((p) => noMes(p.dia));
   const noturnos = plantoes.filter((p) => p.tipo === "NIGHT").length;
-  const diurnos = plantoes.filter((p) => p.tipo === "DAY").length;
+  // "diurnos": rotinas de sábado e feriado (7h–19h ou 7h–13h).
+  const rotinas = plantoes.filter((p) => p.tipo !== "NIGHT");
   return {
     noturnos,
-    diurnos,
+    diurnos: rotinas.length,
     horasNoturno: noturnos * HORAS_PLANTAO.NIGHT,
-    horasDiurno: diurnos * HORAS_PLANTAO.DAY,
+    horasDiurno: rotinas.reduce((t, p) => t + HORAS_PLANTAO[p.tipo], 0),
     diasEscalaDiaria: new Set(e.diarias.filter((d) => noMes(d.dia)).map((d) => d.dia)).size,
     diasFolga: diasEntre(inicio, fim).filter((dia) => e.folgas.some((f) => f.inicio <= dia && f.fim >= dia)).length,
   };

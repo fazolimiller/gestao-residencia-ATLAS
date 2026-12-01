@@ -25,9 +25,9 @@ export const LIMITES_REGISTRO = {
   motivo: { min: 5, max: 500 },
 } as const;
 
-/** Horários de início mais comuns, como atalho no formulário (rotina e diurno às 7h; noturno às 19h). */
+/** Horários de início mais comuns, como atalho no formulário (rotina às 7h; noturno às 19h). */
 export const HORARIOS_PREVISTOS = [
-  { hora: "07:00", rotulo: "07:00 (rotina ou diurno)" },
+  { hora: "07:00", rotulo: "07:00 (rotina)" },
   { hora: "19:00", rotulo: "19:00 (noturno)" },
 ] as const;
 

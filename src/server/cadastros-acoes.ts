@@ -7,6 +7,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import { feriadosNacionais } from "@/lib/escala/feriados";
+import { CHAVES_COR } from "@/lib/escala/cores";
 
 export type EstadoCadastro = { erro?: string; ok?: string };
 
@@ -23,6 +24,8 @@ const esquemaServico = z.object({
     .int("A cobertura deve ser um número inteiro.")
     .min(0, "A cobertura não pode ser negativa.")
     .max(20, "A cobertura máxima é 20 residentes."),
+  // Vazio = cor padrão do tipo.
+  cor: z.enum(CHAVES_COR as [string, ...string[]], { error: "Cor inválida." }).nullable(),
 });
 
 function lerServico(dados: FormData) {
@@ -31,6 +34,7 @@ function lerServico(dados: FormData) {
     tipo: dados.get("tipo"),
     usos: dados.getAll("usos"),
     cobertura: dados.get("cobertura") || 0,
+    cor: (dados.get("cor") as string | null) || null,
   });
 }
 
@@ -44,14 +48,14 @@ export async function criarServico(_: EstadoCadastro, dados: FormData): Promise<
     return { erro: "Já existe um serviço com este nome." };
   }
   const criado = await db.site.create({
-    data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura },
+    data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura, color: v.cor },
   });
   await registrarAuditoria({
     atorId: ator.id,
     acao: "servico.criado",
     entidade: "site",
     entidadeId: criado.id,
-    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura },
+    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura, ...(v.cor ? { cor: v.cor } : {}) },
   });
   revalidatePath(CAMINHO);
   return { ok: "Serviço cadastrado." };
@@ -76,7 +80,7 @@ export async function atualizarServico(
   try {
     await db.site.update({
       where: { id },
-      data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura },
+      data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura, color: v.cor },
     });
   } catch {
     return { erro: "Serviço não encontrado." };
@@ -86,7 +90,7 @@ export async function atualizarServico(
     acao: "servico.editado",
     entidade: "site",
     entidadeId: id,
-    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura },
+    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura, ...(v.cor ? { cor: v.cor } : {}) },
   });
   revalidatePath(CAMINHO);
   return { ok: "Serviço atualizado." };

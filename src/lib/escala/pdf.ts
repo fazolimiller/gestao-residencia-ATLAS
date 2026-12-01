@@ -9,16 +9,17 @@ export type LinhaEscalaPdf = {
   feriado?: string;
   /** Fim de semana ou feriado: a linha sai sombreada. */
   naoUtil: boolean;
+  /** Quem está de folga de 7h às 13h e de 13h às 19h (a folga do dia inteiro entra nas duas). */
+  folga: { manha: string[]; tarde: string[] };
   /** Mesmo tamanho de `colunas` em `DadosEscalaPdf`. Nomes com "*" no fim estão em rascunho. */
-  folga: string[];
   celulas: string[][];
 };
 
 export type DadosEscalaPdf = {
   titulo: string;
-  /** Nomes das colunas depois de "Dia" (a "Folga" entra na posição `posicaoFolga`). */
+  /** Nomes das colunas depois de "Dia" (as duas de folga entram na posição `posicaoFolga`). */
   colunas: string[];
-  /** Quantas colunas de `colunas` vêm antes da "Folga" (0 = logo depois de "Dia"). */
+  /** Quantas colunas de `colunas` vêm antes das de folga (0 = logo depois de "Dia"). */
   posicaoFolga?: number;
   linhas: LinhaEscalaPdf[];
   geradoEm: string;
@@ -82,15 +83,18 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
   const [largura, altura] = A4_PAISAGEM;
   const util = largura - MARGEM * 2;
   const larguraDia = 62;
-  const larguraFolga = 120;
-  const larguraResto = (util - larguraDia - larguraFolga) / Math.max(dados.colunas.length, 1);
-  // Ordem das colunas depois de "Dia": as de `colunas`, com a "Folga" na posição pedida.
+  const larguraFolga = 78;
+  const larguraResto = (util - larguraDia - larguraFolga * 2) / Math.max(dados.colunas.length, 1);
+  // Ordem das colunas depois de "Dia": as de `colunas`, com as duas de folga na posição pedida.
   const antesDaFolga = Math.min(Math.max(dados.posicaoFolga ?? 0, 0), dados.colunas.length);
-  const ordem: ("folga" | number)[] = dados.colunas.map((_, i) => i);
-  ordem.splice(antesDaFolga, 0, "folga");
-  const indiceFolga = antesDaFolga + 1;
-  const larguras = [larguraDia, ...ordem.map((o) => (o === "folga" ? larguraFolga : larguraResto))];
-  const cabecalhos = ["Dia", ...ordem.map((o) => (o === "folga" ? "Folga" : dados.colunas[o]))];
+  const ordem: ("manha" | "tarde" | number)[] = dados.colunas.map((_, i) => i);
+  ordem.splice(antesDaFolga, 0, "manha", "tarde");
+  const ehFolga = (o: "manha" | "tarde" | number): o is "manha" | "tarde" => typeof o !== "number";
+  const larguras = [larguraDia, ...ordem.map((o) => (ehFolga(o) ? larguraFolga : larguraResto))];
+  const cabecalhos = [
+    "Dia",
+    ...ordem.map((o) => (o === "manha" ? "Folga 7h–13h" : o === "tarde" ? "Folga 13h–19h" : dados.colunas[o])),
+  ];
 
   const paginas: PDFPage[] = [];
 
@@ -140,7 +144,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
     const colunasTexto = [
       [...cabeDia, ...feriado],
       ...ordem.map((o, j) =>
-        (o === "folga" ? linha.folga : linha.celulas[o]).flatMap((n) => quebrar(n, regular, TAMANHO, larguras[j + 1] - PADDING * 2)),
+        (ehFolga(o) ? linha.folga[o] : linha.celulas[o]).flatMap((n) => quebrar(n, regular, TAMANHO, larguras[j + 1] - PADDING * 2)),
       ),
     ];
     const linhasNecessarias = Math.max(...colunasTexto.map((c) => c.length), 1);
@@ -161,7 +165,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
           y: y - PADDING - TAMANHO - k * ENTRELINHA + (ehFeriado ? 1 : 0),
           size: ehFeriado ? 6.5 : TAMANHO,
           font: ehDia && !ehFeriado ? negrito : regular,
-          color: ehFeriado ? MUDO : i === indiceFolga ? VERDE : TEXTO,
+          color: ehFeriado ? MUDO : i > 0 && ehFolga(ordem[i - 1]) ? VERDE : TEXTO,
         });
       });
       x += larguras[i];
@@ -182,7 +186,7 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
     });
     const legenda = dados.temRascunho
       ? "* Em rascunho: ainda não publicado (só a coordenação vê). Sombreado: fim de semana ou feriado."
-      : "Sombreado: fim de semana ou feriado. Em dia útil o horário de 7h às 19h é rotina e não aparece como plantão.";
+      : "Sombreado: fim de semana ou feriado. Em dia útil a rotina (7h às 19h) é de quem não está escalado; domingo não tem escala.";
     p.drawText(limpar(legenda), { x: MARGEM, y: MARGEM - 10, size: 7.5, font: regular, color: MUDO });
   });
 

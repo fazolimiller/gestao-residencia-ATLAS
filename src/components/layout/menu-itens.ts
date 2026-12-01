@@ -19,7 +19,6 @@ import {
   Home,
   LayoutGrid,
   MapPin,
-  SlidersHorizontal,
   UserRound,
   Users,
   type LucideIcon,
@@ -50,7 +49,9 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/escalas/mes", rotulo: "Escala do mês", icone: CalendarClock },
       { href: "/escalas/minha", rotulo: "Minha escala", icone: UserRound },
       { href: "/escalas/folgas", rotulo: "Folgas", icone: CalendarOff },
-      { href: "/escalas/regras-folga", rotulo: "Regras de folga", icone: SlidersHorizontal, admin: true },
+      // Regras de folga: fora do menu por enquanto (as folgas estão sendo lançadas à mão). A página
+      // /escalas/regras-folga continua existindo; decisão definitiva pendente em docs/PLANO.md.
+      // { href: "/escalas/regras-folga", rotulo: "Regras de folga", icone: SlidersHorizontal, admin: true },
       { href: "/escalas/cadastros", rotulo: "Serviços e feriados", icone: MapPin, admin: true },
     ],
   },

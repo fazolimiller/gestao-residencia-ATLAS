@@ -8,6 +8,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeDia, paraDiaCalendario } from "@/lib/datas";
 import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
+import { COLUNAS_FOLGA, ROTULO_TURNO_FOLGA, ehColunaFolga, turnoAoRemover, turnosConflitam, type TurnoFolga } from "@/lib/escala/folga-turno";
 import { idsPorPerfil, notificar } from "@/lib/notificacoes";
 import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } from "@/lib/escala/regras";
 import {
@@ -229,11 +230,16 @@ async function avisarAlteracao(e: EditorDaEscala, residenteId: string, texto: st
 }
 
 const liberacao = (e: EditorDaEscala) => (e.liberado ? { liberacao: true } : {});
-const tipoTexto = (tipo: string) => (tipo === "LOCAL" ? "escala diária" : "plantão");
+const tipoTexto = (tipo: string) =>
+  ({ LOCAL: "escala diária", DAY: "rotina 7h–19h", MORNING: "rotina 7h–13h", NIGHT: "escala do noturno" })[tipo] ?? "escala";
 
+const ROTINA_INAPLICAVEL =
+  "A rotina só é escalada em sábado e feriado. Em dia útil ela é de todos os que não estão escalados; domingo não tem escala.";
 const MENSAGEM_INAPLICAVEL: Record<string, string> = {
   LOCAL: "Escalas diárias valem só em dias úteis (sem fim de semana e feriado).",
-  DAY: "Em dia útil o horário de 7h às 19h é rotina e não precisa de plantão.",
+  DAY: ROTINA_INAPLICAVEL,
+  MORNING: ROTINA_INAPLICAVEL,
+  NIGHT: "Domingo não tem escala.",
 };
 
 /** Atribuição direta em uma célula da tabela (um dia, uma coluna, um residente). */
@@ -301,7 +307,7 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   const todos = diasEntre(v.inicio, fim);
   if (todos.length > 93) return { erro: "O período pode ter no máximo 93 dias." };
 
-  if (v.coluna === "FOLGA") return registrarFolga(editor, v.residente, v.inicio, fim);
+  if (ehColunaFolga(v.coluna)) return registrarFolga(editor, v.residente, v.inicio, fim, COLUNAS_FOLGA[v.coluna]);
 
   const validado = await validarColunaEResidente(v.coluna, v.residente);
   if ("erro" in validado) return { erro: validado.erro };
@@ -337,8 +343,17 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   return { ok: `${partes.join("; ")}.` };
 }
 
-/** Registra uma folga (um dia ou um período) definida pela coordenação, já aprovada. */
-async function registrarFolga(editor: EditorDaEscala, residenteId: string, inicio: string, fim: string): Promise<EstadoEscala> {
+/**
+ * Registra uma folga (um dia ou um período) definida por quem edita a escala, já aprovada. O turno
+ * pode ser o dia inteiro ou meio período (7h–13h ou 13h–19h).
+ */
+async function registrarFolga(
+  editor: EditorDaEscala,
+  residenteId: string,
+  inicio: string,
+  fim: string,
+  turno: TurnoFolga = "FULL",
+): Promise<EstadoEscala> {
   const atorId = editor.usuario.id;
   const residente = await db.residentProfile.findUnique({
     where: { userId: residenteId },
@@ -346,15 +361,18 @@ async function registrarFolga(editor: EditorDaEscala, residenteId: string, inici
   });
   if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") return { erro: "Residente não encontrado, desativado ou egresso." };
 
-  const sobreposta = await db.leaveRequest.count({
+  const sobrepostas = await db.leaveRequest.findMany({
     where: {
       residentId: residenteId,
       status: "APPROVED",
       startDate: { lte: paraDate(fim) },
       endDate: { gte: paraDate(inicio) },
     },
+    select: { period: true },
   });
-  if (sobreposta > 0) return { erro: "Este residente já está de folga em parte deste período." };
+  if (sobrepostas.some((f) => turnosConflitam(f.period, turno))) {
+    return { erro: "Este residente já está de folga neste turno em parte deste período." };
+  }
 
   const criada = await db.leaveRequest.create({
     data: {
@@ -362,6 +380,7 @@ async function registrarFolga(editor: EditorDaEscala, residenteId: string, inici
       startDate: paraDate(inicio),
       endDate: paraDate(fim),
       origin: "MANUAL",
+      period: turno,
       status: "APPROVED",
       leaveType: editor.coordenacao ? "Folga (definida pela coordenação)" : `Folga (definida por ${editor.usuario.nome})`,
       decidedById: atorId,
@@ -369,7 +388,9 @@ async function registrarFolga(editor: EditorDaEscala, residenteId: string, inici
     },
     select: { id: true },
   });
-  const periodo = fim === inicio ? dataCurta(inicio) : `${dataCurta(inicio)} a ${dataCurta(fim)}`;
+  const periodo = `${fim === inicio ? dataCurta(inicio) : `${dataCurta(inicio)} a ${dataCurta(fim)}`}${
+    turno === "FULL" ? "" : ` (${ROTULO_TURNO_FOLGA[turno]})`
+  }`;
   await notificar([residenteId], {
     tipo: "LEAVE_DECIDED",
     mensagem: `${quemAlterou(editor)} registrou uma folga para você em ${periodo}.`,
@@ -380,25 +401,27 @@ async function registrarFolga(editor: EditorDaEscala, residenteId: string, inici
     acao: "folga.registrada",
     entidade: "leave_request",
     entidadeId: criada.id,
-    resumo: { inicio, fim, ...liberacao(editor) },
+    resumo: { inicio, fim, ...(turno === "FULL" ? {} : { turno: ROTULO_TURNO_FOLGA[turno] }), ...liberacao(editor) },
   });
   revalidarEscalas();
   return { ok: "Folga registrada." };
 }
 
-/** Adiciona uma folga de um dia na célula da tabela. */
-export async function adicionarFolga(data: string, residenteId: string): Promise<EstadoEscala> {
+/** Adiciona uma folga de um dia na célula da tabela (coluna 7h–13h, 13h–19h ou dia inteiro). */
+export async function adicionarFolga(data: string, residenteId: string, coluna: string = "FOLGA"): Promise<EstadoEscala> {
   const editor = await exigirEditorDaEscala();
   if (paraDiaCalendario(data) === null) return { erro: "Data inválida." };
   if (!residenteId) return { erro: "Escolha o residente." };
-  return registrarFolga(editor, residenteId, data, data);
+  if (!ehColunaFolga(coluna)) return { erro: "Coluna inválida." };
+  return registrarFolga(editor, residenteId, data, data, COLUNAS_FOLGA[coluna]);
 }
 
 /**
  * Remove uma folga. Folga definida pela coordenação é apagada; folga planejada fica cancelada (para o
  * recálculo das regras não a recriar); pedido aprovado do residente fica cancelado e ele é avisado.
+ * Tirada de uma coluna de meio turno (`coluna`), a folga de um dia inteiro só perde aquele turno.
  */
-export async function removerFolga(id: string): Promise<EstadoEscala> {
+export async function removerFolga(id: string, coluna?: string): Promise<EstadoEscala> {
   const editor = await exigirEditorDaEscala();
   const ator = editor.usuario;
   const folga = await db.leaveRequest.findUnique({
@@ -410,12 +433,36 @@ export async function removerFolga(id: string): Promise<EstadoEscala> {
       residentId: true,
       startDate: true,
       endDate: true,
+      period: true,
       shiftAssignment: { select: { status: true } },
     },
   });
   if (!folga || folga.status !== "APPROVED") return { erro: "Folga não encontrada." };
   // O residente liberado só mexe no que está publicado (rascunhos são da coordenação).
   if (editor.liberado && folga.shiftAssignment?.status === "DRAFT") return { erro: "Esta folga ainda é rascunho da coordenação." };
+
+  const meio = coluna && ehColunaFolga(coluna) ? COLUNAS_FOLGA[coluna] : "FULL";
+  const resto = meio === "FULL" ? null : turnoAoRemover(folga.period, meio);
+  // Folga de um dia só: tirar um meio turno deixa o outro. Folga de vários dias sai inteira.
+  if (resto && diaIso(folga.startDate) === diaIso(folga.endDate)) {
+    await db.leaveRequest.update({ where: { id }, data: { period: resto } });
+    const dia = dataCurta(diaIso(folga.startDate));
+    const texto = `mudou a sua folga de ${dia} para ${ROTULO_TURNO_FOLGA[resto]}.`;
+    if (folga.origin === "REQUESTED") {
+      await notificar([folga.residentId], { tipo: "LEAVE_DECIDED", mensagem: `${quemAlterou(editor)} ${texto}`, link: "/escalas/folgas" });
+    } else {
+      await avisarAlteracao(editor, folga.residentId, texto);
+    }
+    await registrarAuditoria({
+      atorId: ator.id,
+      acao: "folga.removida",
+      entidade: "leave_request",
+      entidadeId: id,
+      resumo: { turno: `ficou ${ROTULO_TURNO_FOLGA[resto]}`, ...liberacao(editor) },
+    });
+    revalidarEscalas();
+    return { ok: `Folga mantida só de ${ROTULO_TURNO_FOLGA[resto]}.` };
+  }
 
   if (folga.origin === "REQUESTED") {
     await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });
@@ -448,10 +495,10 @@ export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
   const ator = editor.usuario;
   const atribuicao = await db.shiftAssignment.findUnique({
     where: { id },
-    select: { shiftId: true, residentId: true, status: true, shift: { select: { date: true } } },
+    select: { shiftId: true, residentId: true, status: true, shift: { select: { date: true, kind: true } } },
   });
   if (!atribuicao) return { erro: "Atribuição não encontrada." };
-  if (editor.liberado && atribuicao.status === "DRAFT") return { erro: "Este plantão ainda é rascunho da coordenação." };
+  if (editor.liberado && atribuicao.status === "DRAFT") return { erro: "Esta escala ainda é rascunho da coordenação." };
 
   await db.shiftAssignment.delete({ where: { id } });
   const restantes = await db.shiftAssignment.count({ where: { shiftId: atribuicao.shiftId } });
@@ -464,7 +511,7 @@ export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
     entidadeId: id,
     ...(editor.liberado ? { resumo: liberacao(editor) } : {}),
   });
-  await avisarAlteracao(editor, atribuicao.residentId, `tirou você do plantão de ${dataCurta(diaIso(atribuicao.shift.date))}.`);
+  await avisarAlteracao(editor, atribuicao.residentId, `tirou você da ${tipoTexto(atribuicao.shift.kind)} de ${dataCurta(diaIso(atribuicao.shift.date))}.`);
   revalidarEscalas();
   return { ok: "Residente removido." };
 }

@@ -158,7 +158,7 @@ Há ainda dois subitens só da coordenação: **Formulários** (`/desempenho/for
 **Auditoria:** lançamento e ajuste de notas, criação e finalização de quadrimestres e formulários, edição de formulários, identificação de autor de feedback e resposta a ocorrência.
 
 ### 3.6 Dashboard (Passo 4)
-**Implementado.** A tela Início é um painel que consolida as demais seções: "Precisa da sua atenção" (pendências por perfil), "Hoje no serviço", "Plantões dos próximos 7 dias", "Sua escala" (para residentes: hoje, próximo plantão, próxima folga e estágio atual), o painel de Avisos com prazos vencidos e próximos, e o acesso rápido.
+**Implementado.** A tela Início é um painel que consolida as demais seções: "Precisa da sua atenção" (pendências por perfil), "Hoje no serviço" (escala diária, plantões, folga, estágio, férias e rotina), "Estágios do mês" (quem está em cada estágio e as trocas dos próximos 15 dias), "Sua escala" (para residentes: hoje, próximo plantão, próxima folga e estágio atual), o painel de Avisos com prazos vencidos e próximos, e o acesso rápido.
 
 ### 3.7 Fora do plano por enquanto
 Escala automática com otimização (OR-Tools), pontos de equidade, trocas de plantão entre residentes, exportação de calendário (iCal), e-mail e WhatsApp, logbook de procedimentos, PWA com notificações push e autenticação em dois fatores. Ficam registrados aqui para uma avaliação futura; a revisão de segurança (`docs/SEGURANCA.md`) recomenda 2FA antes do uso em produção.
@@ -235,6 +235,7 @@ Escala inteligente e demais itens: veja 3.7 (fora do plano por enquanto).
 - **[decidir]** Serviços, locais e estágios reais da residência; número de residentes por ano; quem aprova folgas.
 - **[decidir]** Hospedagem e responsável pelos dados (LGPD).
 - **[decidir]** Canal de notificação preferido (e-mail, WhatsApp, ambos).
+- **[decidir]** Regras de folga (Escalas › Regras de folga): desde 01/12/2026 o subitem está fora do menu, porque as folgas estão sendo lançadas à mão na Escala do mês. A página (`/escalas/regras-folga`) e a geração de folgas planejadas continuam no código. Decidir de vez: voltar com o subitem, ajustar as regras (ex.: folga de meio período) ou retirar a funcionalidade.
 - Risco de adoção: começar pela escala, que é a dor mais sentida, e testar com poucos usuários.
 - Risco de regras complexas: manter regras parametrizáveis e testadas.
 - Risco de dependência de uma pessoa: documentar e manter o repositório organizado.

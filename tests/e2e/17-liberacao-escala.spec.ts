@@ -9,6 +9,13 @@ function mesAlvo() {
   return hoje.toISOString().slice(0, 7);
 }
 
+/** dd/mm do primeiro dia do mês com o dia da semana pedido (0 = domingo, 6 = sábado). */
+function primeiroDiaDaSemana(mes: string, semana: number) {
+  const d = new Date(`${mes}-01T00:00:00Z`);
+  while (d.getUTCDay() !== semana) d.setUTCDate(d.getUTCDate() + 1);
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${mes.slice(5)}`;
+}
+
 test("a coordenação libera um residente para editar a escala com prazo; o que ele altera entra publicado", async ({ browser }) => {
   const mes = mesAlvo();
   const dia = `12/${mes.slice(5)}`;
@@ -40,6 +47,25 @@ test("a coordenação libera um residente para editar a escala com prazo; o que 
   const linhaDia = (p: typeof liberado) => p.getByRole("row").filter({ has: p.getByRole("rowheader", { name: new RegExp(`^${dia}`) }) });
   await expect(linhaDia(liberado)).toContainText("Residente R3 1");
   await expect(linhaDia(liberado).getByText("(rascunho)")).toHaveCount(0);
+
+  // Folga de meio período: entra só na coluna 7h–13h; tirada dali, some.
+  await liberado.getByRole("button", { name: `Adicionar residente em Folga 7h–13h em ${dia}` }).click();
+  await liberado.getByLabel(`Escolher residente para Folga 7h–13h em ${dia}`).selectOption({ label: "Residente R1 2 (R1)" });
+  await liberado.getByRole("button", { name: `Confirmar residente em Folga 7h–13h em ${dia}` }).click();
+  await expect(liberado.getByRole("button", { name: `Remover Residente R1 2 de Folga 7h–13h em ${dia}` })).toBeVisible();
+  await expect(liberado.getByRole("button", { name: `Remover Residente R1 2 de Folga 13h–19h em ${dia}` })).toHaveCount(0);
+  await liberado.getByRole("button", { name: `Remover Residente R1 2 de Folga 7h–13h em ${dia}` }).click();
+  await expect(liberado.getByRole("button", { name: `Remover Residente R1 2 de Folga 7h–13h em ${dia}` })).toHaveCount(0);
+
+  // Rotina de sábado: escalada em 7h–13h; no domingo não há onde escalar.
+  const sabado = primeiroDiaDaSemana(mes, 6);
+  const domingo = primeiroDiaDaSemana(mes, 0);
+  await liberado.getByRole("button", { name: `Adicionar residente em Rotina 7h–13h em ${sabado}` }).click();
+  await liberado.getByLabel(`Escolher residente para Rotina 7h–13h em ${sabado}`).selectOption({ label: "Residente R3 1 (R3)" });
+  await liberado.getByRole("button", { name: `Confirmar residente em Rotina 7h–13h em ${sabado}` }).click();
+  await expect(liberado.getByRole("button", { name: `Remover Residente R3 1 de Rotina 7h–13h em ${sabado}` })).toBeVisible();
+  await expect(liberado.getByRole("button", { name: new RegExp(`em ${domingo}$`) })).toHaveCount(0);
+
   await irPara(liberado, "/escalas/rodizio");
   await expect(liberado.getByRole("button", { name: /Adicionar estágio|Novo período/ })).toHaveCount(0);
 
@@ -48,7 +74,7 @@ test("a coordenação libera um residente para editar a escala com prazo; o que 
   await irPara(afetado, `/escalas/mes?mes=${mes}`);
   await expect(linhaDia(afetado)).toContainText("Residente R3 1");
   await afetado.getByRole("button", { name: /Notificações/ }).first().click();
-  await expect(afetado.getByText(/Residente R2 2 escalou você em/)).toBeVisible();
+  await expect(afetado.getByText(/Residente R2 2 escalou você em .*(escala do noturno)/)).toBeVisible();
 
   await entrarComoResidente(outro, "r1.2@atlas.test");
   await irPara(outro, `/escalas/mes?mes=${mes}`);

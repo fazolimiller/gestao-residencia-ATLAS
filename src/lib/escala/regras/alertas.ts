@@ -3,7 +3,6 @@ import type {
   Alerta,
   AtribuicaoDiaria,
   Dia,
-  Folga,
   LocalDiario,
   Periodo,
   PlantaoAtribuido,
@@ -14,13 +13,13 @@ import type {
  */
 
 /**
- * Mesmo residente em dois plantões do mesmo tipo no mesmo dia (mesmo horário).
- * Diurno (7h às 19h) seguido de noturno (19h às 22h) não se sobrepõe.
+ * Mesmo residente duas vezes no mesmo horário do dia: duas rotinas (7h–13h e 7h–19h se cruzam) ou
+ * dois noturnos. Rotina seguida de noturno (19h às 22h) não se sobrepõe.
  */
 export function plantoesSobrepostos(atribuicoes: PlantaoAtribuido[]): Alerta[] {
   const porChave = new Map<string, PlantaoAtribuido[]>();
   for (const a of atribuicoes) {
-    const chave = `${a.residenteId}|${a.data}|${a.tipo}`;
+    const chave = `${a.residenteId}|${a.data}|${a.tipo === "NIGHT" ? "NIGHT" : "ROTINA"}`;
     porChave.set(chave, [...(porChave.get(chave) ?? []), a]);
   }
   const alertas: Alerta[] = [];
@@ -37,38 +36,16 @@ export function plantoesSobrepostos(atribuicoes: PlantaoAtribuido[]): Alerta[] {
 }
 
 /**
- * Plantão diurno (7h às 19h) cadastrado em dia útil: nesses dias esse horário é rotina,
- * então o plantão provavelmente é um engano. Só avisa; não bloqueia.
+ * Rotina escalada (7h–13h ou 7h–19h) em dia útil: nesses dias a rotina é de todos os que não estão
+ * escalados em outro lugar, então a escala provavelmente é um engano. Só avisa; não bloqueia.
  */
 export function diurnoEmDiaUtil(
   plantoes: { id: string; data: Dia; tipo: PlantaoAtribuido["tipo"] }[],
   feriados: ReadonlySet<Dia>,
 ): Alerta[] {
   return plantoes
-    .filter((p) => p.tipo === "DAY" && ehDiaUtil(p.data, feriados))
+    .filter((p) => p.tipo !== "NIGHT" && ehDiaUtil(p.data, feriados))
     .map((p) => ({ codigo: "DIURNO_EM_DIA_UTIL" as const, data: p.data, referencias: [p.id] }));
-}
-
-/** Plantão presencial em dia de folga (aprovada ou planejada) do residente. */
-export function plantoesEmFolga(atribuicoes: PlantaoAtribuido[], folgas: Folga[]): Alerta[] {
-  const alertas: Alerta[] = [];
-  for (const a of atribuicoes) {
-    const folga = folgas.find(
-      (f) =>
-        f.residenteId === a.residenteId &&
-        f.atribuicaoOrigemId !== a.atribuicaoId &&
-        dentroDoPeriodo(a.data, f),
-    );
-    if (folga) {
-      alertas.push({
-        codigo: "PLANTAO_EM_FOLGA",
-        residenteId: a.residenteId,
-        data: a.data,
-        referencias: [a.plantaoId, folga.id],
-      });
-    }
-  }
-  return alertas;
 }
 
 /** Plantão presencial durante as férias do residente. */
@@ -140,7 +117,8 @@ export function estagiosSobrepostos(periodos: Periodo[]): Alerta[] {
 
 /**
  * Escalas diárias: em todo dia útil, cada local com exigência precisa do mínimo de residentes,
- * e quem cobre não pode estar em estágio (interno ou externo), de férias ou de folga.
+ * e quem cobre não pode estar em estágio (interno ou externo) nem de férias. Folga não gera alerta:
+ * pode ser de meio período (7h–13h ou 13h–19h) e a coordenação decide.
  */
 export function coberturaDiaria(args: {
   inicio: Dia;
@@ -149,10 +127,8 @@ export function coberturaDiaria(args: {
   atribuicoes: AtribuicaoDiaria[];
   periodos: Periodo[];
   feriados: ReadonlySet<Dia>;
-  /** Folgas aprovadas ou planejadas: quem está de folga também não cobre. */
-  folgas?: Folga[];
 }): Alerta[] {
-  const { inicio, fim, locais, atribuicoes, periodos, feriados, folgas = [] } = args;
+  const { inicio, fim, locais, atribuicoes, periodos, feriados } = args;
   const alertas: Alerta[] = [];
 
   for (const dia of diasEntre(inicio, fim)) {
@@ -160,10 +136,8 @@ export function coberturaDiaria(args: {
 
     for (const local of locais) {
       const doDia = atribuicoes.filter((a) => a.data === dia && a.localId === local.id);
-      const indisponiveis = doDia.filter(
-        (a) =>
-          periodos.some((p) => p.residenteId === a.residenteId && dentroDoPeriodo(dia, p)) ||
-          folgas.some((fo) => fo.residenteId === a.residenteId && dentroDoPeriodo(dia, fo)),
+      const indisponiveis = doDia.filter((a) =>
+        periodos.some((p) => p.residenteId === a.residenteId && dentroDoPeriodo(dia, p)),
       );
 
       for (const a of indisponiveis) {
