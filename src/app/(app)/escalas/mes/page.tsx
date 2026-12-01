@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CircleHelp, FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { editorDaEscala } from "@/lib/escala/editor-servidor";
@@ -19,10 +19,12 @@ import { publicarMes } from "@/server/escala-acoes";
 import { folgaCobreTurno, type MeioTurno } from "@/lib/escala/folga-turno";
 import { CelulaEscala, type ItemCelula } from "./celula-escala";
 import { FormularioPeriodoEscala } from "./formulario-periodo";
+import { EscalaCelular, type DiaFaixa } from "./escala-celular";
 
 export const metadata: Metadata = { title: "Escala do mês" };
 
 const SEMANA = SEMANA_CURTA;
+const SEMANA_LONGA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 type Coluna = {
   id: string;
@@ -193,23 +195,115 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     return `Semana de ${ddmm(inicioSemana < inicio ? inicio : inicioSemana)} a ${ddmm(fimSemana)}`;
   }
 
+  const coberturaDe = (c: Coluna) => (c.tipo === "LOCAL" ? (locais.find((l) => l.id === c.localId)?.dailyCoverage ?? 0) : 0);
+
+  function conteudoCelula(c: Coluna, d: string, aplicavel: boolean, grande = false) {
+    return (
+      <CelulaEscala
+        coluna={c.id}
+        rotuloColuna={c.rotulo}
+        data={d}
+        itens={itensDaCelula(c, d)}
+        residentes={residentesLista}
+        editavel={podeEditar && aplicavel}
+        cobertura={podeEditar && aplicavel ? coberturaDe(c) : 0}
+        grande={grande}
+      />
+    );
+  }
+
   function celula(c: Coluna, d: string, aplicavel: boolean) {
-    const itens = itensDaCelula(c, d);
-    const cobertura = c.tipo === "LOCAL" ? (locais.find((l) => l.id === c.localId)?.dailyCoverage ?? 0) : 0;
     return (
       <td key={c.id} className={`relative px-2.5 py-2 ${c.id === colunas[0]?.id || c.tipo !== "LOCAL" ? "border-l border-line" : ""}`}>
-        <CelulaEscala
-          coluna={c.id}
-          rotuloColuna={c.rotulo}
-          data={d}
-          itens={itens}
-          residentes={residentesLista}
-          editavel={podeEditar && aplicavel}
-          cobertura={podeEditar && aplicavel ? cobertura : 0}
-        />
+        {conteudoCelula(c, d, aplicavel)}
       </td>
     );
   }
+
+  const FOLGAS = [
+    { coluna: "FOLGA_MANHA", rotulo: "Folga 7h–13h", meio: "MORNING", horario: "7h–13h" },
+    { coluna: "FOLGA_TARDE", rotulo: "Folga 13h–19h", meio: "AFTERNOON", horario: "13h–19h" },
+  ] as const;
+
+  function domingoSemNada(d: string) {
+    return (
+      ehDomingo(d) &&
+      colunas.every((c) => itensDaCelula(c, d).length === 0) &&
+      folgasDoDia(d, "MORNING").length === 0 &&
+      folgasDoDia(d, "AFTERNOON").length === 0
+    );
+  }
+
+  // Celular: uma faixa com os dias e, embaixo, o dia escolhido em blocos (um por coluna que vale no dia).
+  function blocoCelular(chave: string, titulo: string, horario: string | undefined, conteudo: ReactNode) {
+    return (
+      <div key={chave} className="relative rounded-xl border border-line bg-surface px-3.5 py-3">
+        <p className="mb-2 pr-12 text-[13px] font-semibold text-navy">
+          {titulo}
+          {horario && <span className="ml-1.5 font-normal text-ink-muted">{horario}</span>}
+        </p>
+        {conteudo}
+      </div>
+    );
+  }
+
+  function painelCelular(d: string) {
+    if (domingoSemNada(d)) {
+      return (
+        <p className="rounded-xl border border-line bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--atlas-border)_6px_7px)] px-3.5 py-4 text-sm text-ink-muted">
+          Domingo: sem escala
+        </p>
+      );
+    }
+    const blocos: ReactNode[] = [];
+    const vale = (c: Coluna) => colunaAplicavel(c.tipo, d, feriadosSet);
+    for (const c of colunasLocais) {
+      if (vale(c) || itensDaCelula(c, d).length > 0) blocos.push(blocoCelular(c.id, c.rotulo, undefined, conteudoCelula(c, d, vale(c), true)));
+    }
+    // Sábado e feriado: a rotina escalada vem primeiro.
+    const rotinas = colunasRotina.filter((c) => vale(c) || itensDaCelula(c, d).length > 0);
+    if (!ehDiaUtil(d, feriadosSet)) {
+      for (const c of rotinas) blocos.push(blocoCelular(c.id, "Rotina", c.tipo === "MORNING" ? "7h–13h" : "7h–19h", conteudoCelula(c, d, vale(c), true)));
+    }
+    if (vale(colunaNoturno) || itensDaCelula(colunaNoturno, d).length > 0) {
+      blocos.push(blocoCelular(colunaNoturno.id, "Noturno", "19h–22h", conteudoCelula(colunaNoturno, d, vale(colunaNoturno), true)));
+    }
+    for (const f of FOLGAS) {
+      blocos.push(
+        blocoCelular(
+          f.coluna,
+          "Folga",
+          f.horario,
+          <CelulaEscala coluna={f.coluna} rotuloColuna={f.rotulo} data={d} itens={folgasDoDia(d, f.meio)} residentes={residentesLista} editavel={podeEditar} grande />,
+        ),
+      );
+    }
+    if (ehDiaUtil(d, feriadosSet)) {
+      for (const c of rotinas) blocos.push(blocoCelular(c.id, "Rotina", c.tipo === "MORNING" ? "7h–13h" : "7h–19h", conteudoCelula(c, d, vale(c), true)));
+    }
+    return blocos;
+  }
+
+  function estadoDoDia(d: string): DiaFaixa["estado"] {
+    const falta =
+      podeEditar &&
+      colunasLocais.some((c) => colunaAplicavel(c.tipo, d, feriadosSet) && coberturaDe(c) > itensDaCelula(c, d).length);
+    if (falta) return "falta";
+    const tem = colunas.some((c) => itensDaCelula(c, d).length > 0) || folgasDoDia(d, "MORNING").length + folgasDoDia(d, "AFTERNOON").length > 0;
+    return tem ? "tem" : "vazio";
+  }
+
+  const diasCelular: DiaFaixa[] = dias.map((d) => ({
+    dia: d,
+    semana: SEMANA[diaDaSemanaNumero(d)],
+    titulo: `${SEMANA_LONGA[diaDaSemanaNumero(d)]}, ${ddmm(d)}`,
+    feriado: feriados.get(d),
+    hoje: d === hoje,
+    apagado: domingoSemNada(d),
+    estado: estadoDoDia(d),
+  }));
+  const paineisCelular = Object.fromEntries(dias.map((d) => [d, painelCelular(d)]));
+  const diaInicialCelular = dias.includes(hoje) ? hoje : (dias[0] ?? inicio);
 
   /** Célula de Noturno ou Rotina: hachurada quando o dia não vale e está vazia. */
   function plantao(c: Coluna, d: string) {
@@ -344,7 +438,11 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         </div>
       )}
 
-      <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
+      <div className="md:hidden">
+        <EscalaCelular dias={diasCelular} inicial={diaInicialCelular} paineis={paineisCelular} />
+      </div>
+
+      <div className="relative hidden overflow-x-auto rounded-2xl border border-line bg-surface shadow-card md:block">
         <table className="w-full min-w-[1060px] table-fixed border-separate border-spacing-0 text-left text-xs">
           <caption className="sr-only">Escala de {mes}</caption>
           <colgroup>
@@ -408,11 +506,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               // Em fim de semana e feriado, as colunas da escala diária viram uma faixa única, se estiverem vazias.
               const locaisVazios = colunasLocais.every((c) => !colunaAplicavel(c.tipo, d, feriadosSet) && itensDaCelula(c, d).length === 0);
               // Domingo sem nada escalado vira uma faixa única.
-              const domingoVazio =
-                ehDomingo(d) &&
-                colunas.every((c) => itensDaCelula(c, d).length === 0) &&
-                folgasDoDia(d, "MORNING").length === 0 &&
-                folgasDoDia(d, "AFTERNOON").length === 0;
+              const domingoVazio = domingoSemNada(d);
               return (
                 <Fragment key={d}>
                   {novaSemana && (
@@ -446,12 +540,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                           return celula(c, d, aplicavel);
                         })}
                     {plantao(colunaNoturno, d)}
-                    {(
-                      [
-                        { coluna: "FOLGA_MANHA", rotulo: "Folga 7h–13h", meio: "MORNING" },
-                        { coluna: "FOLGA_TARDE", rotulo: "Folga 13h–19h", meio: "AFTERNOON" },
-                      ] as const
-                    ).map((f) => (
+                    {FOLGAS.map((f) => (
                       <td key={f.coluna} className="border-l border-line px-2.5 py-2">
                         <CelulaEscala
                           coluna={f.coluna}

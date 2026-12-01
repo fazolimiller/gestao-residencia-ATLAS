@@ -19,26 +19,17 @@ import {
 } from "@/lib/escala/minha";
 import { carregarMinhaEscala, carregarPeriodos, proximasFolgas, type FolgaLista } from "@/lib/escala/minha-servidor";
 import { Segmentado } from "@/components/ui/segmentado";
+import { COR_EVENTO, COR_PERIODO } from "./cores";
+import { CalendarioCelular } from "./calendario-celular";
 
 export const metadata: Metadata = { title: "Minha escala" };
 
 const SEMANA = SEMANA_CURTA;
 
-const COR_EVENTO: Record<EventoMinha["tipo"], string> = {
-  diaria: "bg-active text-petrol-text",
-  diurno: "bg-[#2e4a66] text-white",
-  noturno: "bg-navy text-white",
-  folga: "bg-success/10 text-success",
-};
-const COR_PERIODO: Record<TipoPeriodo, string> = {
-  INTERNAL: "bg-petrol/55",
-  EXTERNAL: "bg-navy",
-  FERIAS: "bg-gold",
-};
 const ROTULO_PERIODO: Record<TipoPeriodo, string> = { INTERNAL: "Interno", EXTERNAL: "Externo", FERIAS: "Férias" };
 
 /**
- * Minha escala (residente): o mês em calendário (ou em lista, e sempre em lista no celular),
+ * Minha escala (residente): o mês em calendário ou em lista (no celular, calendário compacto com o dia tocado embaixo),
  * o estágio atual com o progresso, o resumo do mês e as folgas. Só o que já foi publicado.
  */
 export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/minha">) {
@@ -110,7 +101,7 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
             { chave: "lista", href: href(mes, "lista"), rotulo: "Lista", ativo: emLista },
           ]}
         />
-        <ul aria-label="Legenda" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary lg:ml-auto">
+        <ul aria-label="Legenda" className="hidden flex-wrap md:flex gap-x-4 gap-y-1 text-xs text-ink-secondary lg:ml-auto">
           {[
             ["Escala diária", COR_EVENTO.diaria],
             ["Rotina (sáb. e feriado)", COR_EVENTO.diurno],
@@ -128,7 +119,8 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-label={`Escala de ${nomeDoMes(mes)}`} className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
           {!emLista && <Calendario semanas={semanas} />}
-          <Agenda semanas={semanas} sempre={emLista} />
+          {emLista && <Agenda semanas={semanas} />}
+          <CalendarioCelular semanas={semanas} hoje={hoje} />
         </section>
 
         <aside className="flex flex-col gap-6">
@@ -268,10 +260,10 @@ function Calendario({ semanas }: { semanas: DiaMinha[][] }) {
   );
 }
 
-/** O mês como agenda, semana a semana. No celular aparece sempre; no computador, só no modo Lista. */
-function Agenda({ semanas, sempre }: { semanas: DiaMinha[][]; sempre: boolean }) {
+/** O mês como agenda, semana a semana (computador, modo Lista). */
+function Agenda({ semanas }: { semanas: DiaMinha[][] }) {
   return (
-    <div className={sempre ? "" : "md:hidden"}>
+    <div className="hidden md:block">
       {semanas.map((semana) => {
         const doMes = semana.filter((d) => !d.foraDoMes);
         if (doMes.length === 0) return null;

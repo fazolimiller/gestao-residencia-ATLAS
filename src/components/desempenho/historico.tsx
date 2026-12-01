@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   DIMENSOES,
@@ -78,7 +79,48 @@ export function HistoricoNotas({
         {vazia ? (
           <p className="mt-3 text-sm text-ink-muted">Ainda não há notas lançadas neste ano.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <>
+          {/* Celular: um cartão por quadrimestre (provas, depois as três dimensões) e a média do ano no fim. */}
+          <ul className="mt-4 flex flex-col gap-3 md:hidden">
+            {aba.linhas.map((l) => (
+              <li key={l.quadrimestre} className="overflow-hidden rounded-xl border border-line">
+                <h3 className="border-b border-line bg-bg/60 px-4 py-2.5 text-sm font-semibold text-navy">{rotuloQuadrimestre(l.quadrimestre)}</h3>
+                {l.notas === null ? (
+                  <p className="px-4 py-3 text-sm text-ink-muted">Notas ainda não lançadas.</p>
+                ) : (
+                  <dl className="text-sm">
+                    <LinhaNota rotulo="Prova do Coordenador" secundaria>
+                      <Nota valor={l.notas.provaCoordenador ?? null} minima={notaMinima} />
+                    </LinhaNota>
+                    <LinhaNota rotulo="Prova da SBA" secundaria>
+                      <Nota valor={l.notas.provaSba ?? null} minima={notaMinima} />
+                    </LinhaNota>
+                    {DIMENSOES.map((d) => (
+                      <LinhaNota key={d} rotulo={ROTULO_DIMENSAO[d]}>
+                        <Nota valor={l.dimensoes[d]} minima={notaMinima} forte />
+                      </LinhaNota>
+                    ))}
+                  </dl>
+                )}
+              </li>
+            ))}
+            <li className="overflow-hidden rounded-xl border border-line bg-bg">
+              <h3 className="border-b border-line px-4 py-2.5 text-sm font-semibold text-navy">Média anual</h3>
+              <dl className="text-sm">
+                {DIMENSOES.map((d) => {
+                  const m = aba.medias[d];
+                  return (
+                    <LinhaNota key={d} rotulo={ROTULO_DIMENSAO[d]}>
+                      <Nota valor={m.media} minima={notaMinima} forte />
+                      {m.quantidade > 0 && m.quantidade < 3 && <span className="ml-2 text-[11px] text-ink-muted">parcial: {m.quantidade} de 3</span>}
+                    </LinhaNota>
+                  );
+                })}
+              </dl>
+            </li>
+          </ul>
+
+          <div className="mt-4 hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-left text-sm">
               <caption className="sr-only">
                 Notas de {aba.anoResidente} por quadrimestre e média anual de cada dimensão
@@ -137,13 +179,24 @@ export function HistoricoNotas({
               </tfoot>
             </table>
           </div>
+          </>
         )}
 
         <p className="mt-4 text-xs text-ink-muted">
-          A Teórica é a média da Prova do Coordenador e da Prova da SBA. Notas abaixo de {formatarNota(notaMinima)}{" "}
+          <span className="hidden md:inline">A Teórica é a média da Prova do Coordenador e da Prova da SBA. </span>Notas abaixo de {formatarNota(notaMinima)}{" "}
           aparecem em <span className="font-semibold text-danger">vermelho</span>.
         </p>
       </div>
     </section>
+  );
+}
+
+/** Uma linha do cartão de notas no celular: rótulo à esquerda, nota à direita. */
+function LinhaNota({ rotulo, secundaria = false, children }: { rotulo: string; secundaria?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-t border-line px-4 py-2.5 first:border-t-0">
+      <dt className={secundaria ? "text-ink-secondary" : "font-medium text-navy"}>{rotulo}</dt>
+      <dd className="text-right">{children}</dd>
+    </div>
   );
 }

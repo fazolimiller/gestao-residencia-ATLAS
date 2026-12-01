@@ -35,6 +35,7 @@ export function CelulaEscala({
   residentes,
   editavel,
   cobertura = 0,
+  grande = false,
 }: {
   coluna: string;
   rotuloColuna: string;
@@ -44,6 +45,8 @@ export function CelulaEscala({
   editavel: boolean;
   /** Quantos residentes a célula precisa (0 = sem mínimo). */
   cobertura?: number;
+  /** Versão do celular: nome inteiro, etiquetas e botões maiores (alvo de toque). */
+  grande?: boolean;
 }) {
   const [adicionando, setAdicionando] = useState(false);
   const [escolhido, setEscolhido] = useState("");
@@ -97,14 +100,14 @@ export function CelulaEscala({
           {itens.map((item) => (
             <li
               key={item.id}
-              className={`group/item inline-flex max-w-full items-center gap-1.5 rounded-md border py-0.5 pl-1 pr-1.5 text-xs font-medium ${
+              className={`group/item inline-flex max-w-full items-center gap-1.5 rounded-md border pl-1 font-medium ${grande ? "py-1 pr-1 text-[13px]" : "py-0.5 pr-1.5 text-xs"} ${
                 item.rascunho ? "border-dashed border-ink-muted/50 bg-bg text-ink-secondary" : "border-line bg-surface text-ink"
               } ${item.alerta ? "border-warning/60" : ""}`}
               title={`${item.nome}${item.rascunho ? " (rascunho)" : ""}${item.detalhe ? ` · ${item.detalhe}` : ""}`}
             >
               {item.ano && <EtiquetaAno ano={item.ano} />}
               {item.alerta && <TriangleAlert size={12} className="shrink-0 text-warning" aria-label="Com alerta" />}
-              <span aria-hidden="true" className="truncate">{nomeCurto(item.nome)}</span>
+              <span aria-hidden="true" className="truncate">{grande ? item.nome : nomeCurto(item.nome)}</span>
               <span className="sr-only">{item.nome}</span>
               {item.rascunho && <span className="sr-only">(rascunho)</span>}
               {item.detalhe && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
@@ -114,9 +117,9 @@ export function CelulaEscala({
                   disabled={pendente}
                   onClick={() => remover(item)}
                   aria-label={`Remover ${item.nome} de ${rotuloColuna} em ${dataBr}`}
-                  className="-mr-0.5 shrink-0 rounded p-0.5 text-ink-muted opacity-60 hover:bg-danger/10 hover:text-danger hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50"
+                  className={`-mr-0.5 shrink-0 rounded text-ink-muted opacity-60 hover:bg-danger/10 hover:text-danger hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 ${grande ? "p-1.5" : "p-0.5"}`}
                 >
-                  <X size={12} aria-hidden="true" />
+                  <X size={grande ? 14 : 12} aria-hidden="true" />
                 </button>
               )}
             </li>
@@ -131,7 +134,7 @@ export function CelulaEscala({
               aria-label={`Escolher residente para ${rotuloColuna} em ${dataBr}`}
               value={escolhido}
               onChange={(e) => setEscolhido(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-line bg-surface px-1 py-1 text-xs"
+              className={`w-full min-w-0 rounded-lg border border-line bg-surface ${grande ? "px-2 py-2 text-sm" : "px-1 py-1 text-xs"}`}
             >
               <option value="">Escolha...</option>
               {residentes
@@ -147,7 +150,7 @@ export function CelulaEscala({
               disabled={pendente || !escolhido}
               onClick={adicionar}
               aria-label={`Confirmar residente em ${rotuloColuna} em ${dataBr}`}
-              className="rounded-lg bg-navy px-2 py-1 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-50"
+              className={`rounded-lg bg-navy font-medium text-white hover:bg-navy/90 disabled:opacity-50 ${grande ? "px-3 py-2 text-sm" : "px-2 py-1 text-xs"}`}
             >
               {pendente ? "..." : "OK"}
             </button>
@@ -158,9 +161,9 @@ export function CelulaEscala({
                 setEscolhido("");
               }}
               aria-label="Cancelar"
-              className="rounded p-0.5 text-ink-muted hover:bg-bg"
+              className={`rounded text-ink-muted hover:bg-bg ${grande ? "p-2" : "p-0.5"}`}
             >
-              <X size={14} aria-hidden="true" />
+              <X size={grande ? 16 : 14} aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -172,14 +175,14 @@ export function CelulaEscala({
             }}
             aria-label={`Adicionar residente em ${rotuloColuna} em ${dataBr}`}
             title={itens.length === 0 ? "Adicionar residente" : "Adicionar mais um"}
-            className={`flex w-fit items-center gap-0.5 rounded-md border border-dashed px-1.5 py-0.5 text-[11px] font-medium ${
+            className={`flex w-fit items-center gap-0.5 rounded-md border border-dashed font-medium ${grande ? "px-2.5 py-1.5 text-xs" : "px-1.5 py-0.5 text-[11px]"} ${
               faltando
                 ? "border-warning/50 bg-warning/5 text-warning hover:bg-warning/10"
                 : "border-line text-ink-muted hover:border-petrol hover:text-petrol-text"
             }`}
           >
             <Plus size={12} aria-hidden="true" />
-            {faltando ? "Adicionar" : ""}
+            {faltando || grande ? "Adicionar" : ""}
           </button>
         ))}
 
