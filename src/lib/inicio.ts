@@ -12,7 +12,8 @@ import { TURNO_ESCALADO } from "@/lib/escala/descricao";
  * `publicados` = true restringe a escala ao que já foi publicado (residentes e preceptores).
  */
 
-export type PessoaEscala = { id: string; nome: string; ano?: AnoResidencia; rascunho: boolean };
+/** `horario`: turno mostrado ao lado do nome (folga e rotina de sábado e feriado), ex.: "7h–13h". */
+export type PessoaEscala = { id: string; nome: string; ano?: AnoResidencia; rascunho: boolean; horario?: string };
 
 export type LocalHoje = { id: string; nome: string; cobertura: number; pessoas: PessoaEscala[] };
 
@@ -66,7 +67,7 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
         endDate: { gte: data },
         ...(publicados ? { OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" as const } }] } : {}),
       },
-      select: { id: true, residentId: true, resident: { select: { user: { select: { name: true } } } } },
+      select: { id: true, residentId: true, period: true, resident: { select: { user: { select: { name: true } } } } },
     }),
     db.holiday.findFirst({ where: { date: data }, select: { name: true } }),
     anos(),
@@ -93,7 +94,18 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
   const ocupados = new Set([...diarias, ...folgas, ...foraDaRotina].map((x) => x.residentId));
   const rotina = diaUtil
     ? residentes.filter((r) => !ocupados.has(r.id)).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano, rascunho: false }))
-    : plantoes.filter((p) => p.shift.kind !== "NIGHT").map(pessoa);
+    : plantoes
+        .filter((p) => p.shift.kind !== "NIGHT")
+        .map((p) => ({ ...pessoa(p), horario: p.shift.kind === "MORNING" ? "7h–13h" : "7h–19h" }));
+
+  // Folga: um residente por linha, com o turno somado (manhã + tarde = dia inteiro).
+  const folga = folgas
+    .filter((f, i) => folgas.findIndex((g) => g.residentId === f.residentId) === i)
+    .map((f) => {
+      const turnos = new Set(folgas.filter((g) => g.residentId === f.residentId).map((g) => g.period));
+      const inteiro = turnos.has("FULL") || (turnos.has("MORNING") && turnos.has("AFTERNOON"));
+      return { ...pessoa(f), horario: inteiro ? "7h–19h" : turnos.has("MORNING") ? "7h–13h" : "13h–19h" };
+    });
 
   return {
     diaUtil,
@@ -106,8 +118,7 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
       pessoas: diarias.filter((d) => d.siteId === l.id).map(pessoa),
     })),
     noturno: plantoes.filter((p) => p.shift.kind === "NIGHT").map(pessoa),
-    // Duas folgas do mesmo residente no dia (manhã e tarde, por exemplo) aparecem uma vez só.
-    folga: folgas.filter((f, i) => folgas.findIndex((g) => g.residentId === f.residentId) === i).map(pessoa),
+    folga,
     rotina,
   };
 }
