@@ -291,12 +291,8 @@ export function AppShell({
       </a>
 
       {/* Barra superior (celular) */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-surface/80 px-4 py-3 backdrop-blur-md lg:hidden">
-        <LinkInicio>
-          <Logo />
-        </LinkInicio>
-        <div className="flex items-center gap-2">
-          <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} pendencias={notificacoes.pendencias} />
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-surface/80 py-3 pl-2 pr-4 backdrop-blur-md lg:hidden">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label="Abrir menu"
@@ -306,7 +302,11 @@ export function AppShell({
           >
             <Menu aria-hidden="true" />
           </button>
+          <LinkInicio>
+            <Logo />
+          </LinkInicio>
         </div>
+        <Sino itens={notificacoes.itens} naoLidas={notificacoes.naoLidas} pendencias={notificacoes.pendencias} />
       </header>
 
       {/* Menu em gaveta (celular) */}
