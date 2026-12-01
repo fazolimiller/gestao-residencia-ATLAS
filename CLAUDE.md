@@ -25,7 +25,7 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 - **Preceptor:** médico supervisor.
 - **Coordenação / COREME:** quem gerencia a residência.
 - **Estágio (rodízio):** período em que o residente fica em um serviço. Pode ser **interno** (no hospital da residência) ou **externo** (em outra instituição conveniada).
-- **Rotina:** em dia útil, todos os que não estão escalados em outro lugar (escala diária, noturno, folga, estágio, férias) trabalham 7h às 19h; não é gravada. Em **sábado e feriado** a rotina é **escalada** na Escala do mês, de 7h às 13h (`ShiftKind.MORNING`) ou de 7h às 19h (`ShiftKind.DAY`). **Domingo não tem escala.**
+- **Rotina:** em dia útil, todos os que não estão na escala diária, de folga, em estágio (salvo estágio marcado "Rotina") ou de férias trabalham 7h às 19h, inclusive quem faz o noturno depois; não é gravada. Em **sábado e feriado** a rotina é **escalada** na Escala do mês, de 7h às 13h (`ShiftKind.MORNING`) ou de 7h às 19h (`ShiftKind.DAY`). **Domingo não tem escala.**
 - **Plantão:** só o **noturno (19h às 22h)**, de segunda a sábado e feriado. O antigo plantão diurno virou a rotina de sábado e feriado. Rotina escalada em dia útil gera alerta. O transplante é um **estágio** (não há sobreaviso na escala).
 - **Folga / pedido de folga:** existem folgas já planejadas, ligadas aos plantões (noturno, fim de semana, feriado) por regras editáveis pela coordenação (ex.: R1 que trabalha no sábado folga na segunda) - elas podem ser trocadas, mediante a aprovação solicitação de ausência, com fluxo de aprovação.
 - **Escala de feriado:** distribuição dos plantões em feriados.
