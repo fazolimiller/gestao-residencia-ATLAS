@@ -177,10 +177,20 @@ describe("coberturaDiaria", () => {
     expect(coberturaDiaria({ ...base, atribuicoes })).toEqual([]);
   });
 
-  it("residente em estágio (interno ou externo) ou férias não cobre", () => {
+  it("residente em estágio interno cobre normalmente", () => {
+    const alertas = coberturaDiaria({
+      ...base,
+      inicio: "2026-12-07",
+      fim: "2026-12-07",
+      atribuicoes: [{ id: "d1", data: "2026-12-07", localId: "endo", residenteId: "r1" }],
+      periodos: [periodo({ id: "e1", externo: false })],
+    });
+    expect(alertas).toEqual([]);
+  });
+
+  it("residente em estágio externo ou de férias não cobre", () => {
     const atribuicoes = [{ id: "d1", data: "2026-12-07", localId: "endo", residenteId: "r1" }];
     for (const periodoImpeditivo of [
-      periodo({ id: "e1", externo: false }),
       periodo({ id: "e2", externo: true }),
       periodo({ id: "v1", tipo: "FERIAS" }),
     ]) {

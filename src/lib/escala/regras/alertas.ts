@@ -117,8 +117,8 @@ export function estagiosSobrepostos(periodos: Periodo[]): Alerta[] {
 
 /**
  * Escalas diárias: em todo dia útil, cada local com exigência precisa do mínimo de residentes,
- * e quem cobre não pode estar em estágio (interno ou externo) nem de férias. Folga não gera alerta:
- * pode ser de meio período (7h–13h ou 13h–19h) e a coordenação decide.
+ * e quem cobre não pode estar de férias nem em estágio externo (fora do hospital). Estágio interno e
+ * folga não geram alerta: o residente está no hospital, a folga pode ser de meio período e a coordenação decide.
  */
 export function coberturaDiaria(args: {
   inicio: Dia;
@@ -137,7 +137,9 @@ export function coberturaDiaria(args: {
     for (const local of locais) {
       const doDia = atribuicoes.filter((a) => a.data === dia && a.localId === local.id);
       const indisponiveis = doDia.filter((a) =>
-        periodos.some((p) => p.residenteId === a.residenteId && dentroDoPeriodo(dia, p)),
+        periodos.some(
+          (p) => p.residenteId === a.residenteId && (p.tipo === "FERIAS" || p.externo) && dentroDoPeriodo(dia, p),
+        ),
       );
 
       for (const a of indisponiveis) {
