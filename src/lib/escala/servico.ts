@@ -154,6 +154,13 @@ export async function carregarRegrasFolga(): Promise<RegraFolga[]> {
   return regras.map((r) => ({ ano: r.year, tipoDia: r.dayType, dias: r.offsetDays, ativa: r.active }));
 }
 
+/**
+ * Geração automática de folgas planejadas (regras de folga). Desligada desde 01/12/2026: as folgas
+ * são lançadas à mão na Escala do mês e a aba Regras de folga está fora do menu. Decisão definitiva
+ * pendente em docs/PLANO.md §10. Com `false`, escalar alguém não cria nem apaga folga planejada.
+ */
+export const FOLGAS_PLANEJADAS_ATIVAS = false;
+
 /** Regras e feriados para recalcular várias atribuições de uma vez (carregados uma só vez). */
 export type ContextoFolgas = { regras: RegraFolga[]; feriados: ReadonlySet<Dia> };
 
@@ -166,6 +173,7 @@ export async function gerarFolgasPlanejadas(
   atribuicaoId: string,
   contexto?: ContextoFolgas,
 ): Promise<{ criadas: Dia[]; puladas: Dia[] }> {
+  if (!FOLGAS_PLANEJADAS_ATIVAS) return { criadas: [], puladas: [] };
   const atribuicao = await db.shiftAssignment.findUnique({
     where: { id: atribuicaoId },
     select: {

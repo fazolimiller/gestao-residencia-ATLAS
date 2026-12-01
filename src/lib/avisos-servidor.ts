@@ -5,7 +5,7 @@ import type { UsuarioSessao } from "@/lib/auth/sessao";
 import { avisoExpirado, rotuloPublico, type PublicoAviso } from "@/lib/avisos";
 import { formatarData, formatarDiaCalendario, hojeBrasil, hojeDia } from "@/lib/datas";
 import { diaIso } from "@/lib/escala/servico";
-import type { ItemAviso } from "@/components/avisos/aviso-item";
+import type { ItemAviso } from "@/lib/avisos";
 
 /** Filtro do banco: avisos destinados ao usuário e ainda não expirados (a coordenação vê todos). */
 export async function filtroDeAvisosVisiveis(usuario: UsuarioSessao): Promise<Prisma.AnnouncementWhereInput> {

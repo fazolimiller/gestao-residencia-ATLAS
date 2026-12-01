@@ -4,24 +4,9 @@ import { useState } from "react";
 import { CalendarDays, ChevronDown, Pin } from "lucide-react";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { alternarFixado, excluirAviso, marcarAvisoLido } from "@/server/avisos-acoes";
-import { FormularioAviso, type ValoresAviso } from "./formulario-aviso";
+import { FormularioAviso } from "./formulario-aviso";
+import type { ItemAviso } from "@/lib/avisos";
 
-export type ItemAviso = {
-  id: string;
-  titulo: string;
-  texto: string;
-  categoria: string;
-  publicoRotulo: string;
-  publicadoEm: string;
-  autor: string;
-  dataEvento: string | null;
-  fixado: boolean;
-  expirado: boolean;
-  expiraEm: string | null;
-  lido: boolean;
-  /** Só para a coordenação. */
-  gestao?: { lidos: number; total: number; faltam: string[]; valores: ValoresAviso };
-};
 
 const COR_CATEGORIA: Record<string, string> = {
   Prova: "bg-warning/10 text-warning",

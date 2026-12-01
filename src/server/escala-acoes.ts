@@ -14,6 +14,7 @@ import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } f
 import {
   carregarRegrasFolga,
   diaIso,
+  FOLGAS_PLANEJADAS_ATIVAS,
   gerarFolgasPlanejadas,
   limitesDoMes,
   paraDate,
@@ -641,6 +642,7 @@ export async function confirmarRegrasExemplo(): Promise<EstadoEscala> {
 /** Recalcula as folgas planejadas de todos os plantões atribuídos de hoje em diante. */
 export async function recalcularFolgas(): Promise<EstadoEscala> {
   const ator = await exigirPermissao("configuracoes.gerenciar");
+  if (!FOLGAS_PLANEJADAS_ATIVAS) return { erro: "A geração automática de folgas está desligada. Lance as folgas na Escala do mês." };
   // "Hoje" no fuso da residência (em UTC, entre 21h e meia-noite já seria amanhã).
   const hoje = hojeDia();
   const [atribuicoes, regras, feriados] = await Promise.all([

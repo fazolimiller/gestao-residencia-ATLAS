@@ -47,3 +47,35 @@ export function rotuloPublico(aviso: PublicoAviso): string {
       return aviso.targetRole ? ROTULO_PERFIL_PLURAL[aviso.targetRole] : "Perfil";
   }
 }
+
+/** Campos do formulário de aviso (criar e editar). */
+export type ValoresAviso = {
+  id?: string;
+  titulo: string;
+  texto: string;
+  categoria: string;
+  dataEvento: string;
+  publico: "ALL" | "YEAR" | "ROLE";
+  ano: string;
+  perfil: string;
+  fixado: boolean;
+  expiraEm: string;
+};
+
+/** Um aviso como a lista o mostra (montado no servidor, desenhado em `AvisoItem`). */
+export type ItemAviso = {
+  id: string;
+  titulo: string;
+  texto: string;
+  categoria: string;
+  publicoRotulo: string;
+  publicadoEm: string;
+  autor: string;
+  dataEvento: string | null;
+  fixado: boolean;
+  expirado: boolean;
+  expiraEm: string | null;
+  lido: boolean;
+  /** Só para a coordenação. */
+  gestao?: { lidos: number; total: number; faltam: string[]; valores: ValoresAviso };
+};

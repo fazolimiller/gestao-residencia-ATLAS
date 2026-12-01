@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Bell, BellRing, CalendarClock, Plus, X } from "lucide-react";
-import { AvisoItem, type ItemAviso } from "./aviso-item";
+import { AvisoItem } from "./aviso-item";
+import type { ItemAviso } from "@/lib/avisos";
 import { FormularioAviso } from "./formulario-aviso";
 
 /**

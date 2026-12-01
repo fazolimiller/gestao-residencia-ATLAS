@@ -39,9 +39,9 @@ const COR_NIVEL = { critico: "bg-danger", atencao: "bg-warning", neutro: "bg-lin
 const TEXTO_NIVEL = { critico: "text-danger", atencao: "text-warning", neutro: "text-navy" } as const;
 
 /**
- * Início: o essencial do dia. Para a coordenação e os preceptores, quem está em cada lugar hoje, o que
- * precisa de ação e os estágios do mês; para o residente, a própria escala, os estágios do ano e
- * a semana. Avisos e prazos ficam no painel da direita.
+ * Início: o essencial do dia. Para todos, quem está em cada lugar hoje, os estágios do mês e o que
+ * precisa de ação. O residente vê também a própria escala (antes) e a semana (depois). Avisos e
+ * prazos ficam no painel da direita.
  */
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const { acesso } = await searchParams;
@@ -170,11 +170,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
         {/* No celular os avisos vêm primeiro; no computador ficam num painel à direita. */}
         <div className="order-2 flex min-w-0 flex-col gap-6 lg:order-1">
-          {ehResidente ? (
-            <SuaEscala residenteId={usuario.id} hoje={hoje} />
-          ) : (
-            <HojeNoServicoCartao hoje={hoje} publicados={!coordenacao} />
-          )}
+          {/* Mesma ordem para todos: Hoje no serviço, Estágios do mês e pendências. O residente vê antes a própria escala. */}
+          {ehResidente && <SuaEscala residenteId={usuario.id} hoje={hoje} />}
+          <HojeNoServicoCartao hoje={hoje} publicados={!coordenacao} />
+          <EstagiosDoMes hoje={hoje} />
 
           <BlocoInicio titulo="Precisa da sua atenção">
             {pendencias.length === 0 ? (
@@ -202,7 +201,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             )}
           </BlocoInicio>
 
-          {ehResidente ? <SuaSemana residenteId={usuario.id} hoje={hoje} /> : <EstagiosDoMes hoje={hoje} />}
+          {ehResidente && <SuaSemana residenteId={usuario.id} hoje={hoje} />}
         </div>
 
         <div className="order-1 flex flex-col gap-6 lg:order-2">

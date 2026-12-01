@@ -5,15 +5,15 @@ Documento de referência. Ele resume o que foi decidido na conversa de concepç�
 ## 0. Decisões tomadas durante o MVP (substituem o que estiver em conflito abaixo)
 
 - **Perfis:** o admin foi fundido na coordenação. Perfis: Coordenador (inclui administração), Preceptor e Residente. Anos: R1, R2, R3.
-- **Rotina e plantões:** todos trabalham 7h às 19h em dia útil; isso é rotina e não entra como plantão. Plantões: **noturno (19h às 22h)** e **diurno (7h às 19h) só em sábado, domingo e feriado**. Não há sobreaviso na escala (o transplante é um estágio). Os plantões não têm local nem vagas: quantos residentes forem necessários.
+- **Rotina e plantões:** em dia útil, quem não está escalado em outro lugar está na rotina (7h às 19h), que não é gravada. Em **sábado e feriado** a rotina é **escalada**, de 7h às 13h ou de 7h às 19h (dezembro de 2026: substituiu o antigo plantão diurno). Plantão é só o **noturno (19h às 22h)**. **Domingo não tem escala.** Não há sobreaviso na escala (o transplante é um estágio). Rotina e noturno não têm local nem vagas: quantos residentes forem necessários.
 - **Estágios:** 30 dias cada, mais 1 mês de férias por residente. Internos: Intensiva, UTI Neonatal, Transplante. Externos: Optativo, Trauma, Obstetrícia.
-- **Escala do mês:** uma tela única (uma linha por dia) com Endoscopia e Ambulatório (escalas diárias, só em dia útil, mínimo de 1 residente configurável), Diurno, Noturno e Folga. Substitui as telas separadas de plantões e escalas diárias.
+- **Escala do mês:** uma tela única (uma linha por dia) com Endoscopia e Ambulatório (escalas diárias, só em dia útil, mínimo de 1 residente configurável), Noturno, Folga (7h–13h e 13h–19h) e Rotina de sábado e feriado (7h–13h e 7h–19h). Substitui as telas separadas de plantões e escalas diárias.
 - **Folga planejada:** gerada ao escalar o plantão, por regras editáveis pela coordenação (ano de residência × tipo de plantão/dia → dias depois). A coordenação também adiciona e remove folgas na escala.
 - **Pedidos de folga:** o residente pede folga ou a troca de uma folga planejada; a coordenação decide (recusar exige motivo); há notificação dentro do sistema (sino).
 - **Avisos:** só a coordenação publica; público: todos, residentes de um ano ou um perfil; categorias Geral, Prova, Obrigação e Evento; confirmação de leitura com contador.
-- **Exportação:** a Escala do mês pode ser exportada em PDF por qualquer usuário (folgas, Endoscopia, Ambulatório, Diurno e Noturno), com a mesma visibilidade da tela.
+- **Exportação:** a Escala do mês pode ser exportada em PDF por qualquer usuário (Endoscopia, Ambulatório, Noturno, Folga e Rotina), com a mesma visibilidade da tela.
 - **Menu:** grupos com subitens são recolhíveis e começam recolhidos (abrem sozinhos se a página atual estiver dentro deles); a escolha fica lembrada no navegador.
-- **Início:** painel (Passo 4) com o que precisa de atenção, hoje no serviço, plantões dos próximos 7 dias, a escala do residente, avisos e prazos, e acesso rápido.
+- **Início:** painel (Passo 4) com os estágios do mês, o que precisa de atenção, hoje no serviço, a escala do residente, avisos e prazos, e acesso rápido.
 - **Andamento:** Passos 0 a 4 concluídos (Fundação, MVP, Científico, Desempenho e Dashboard). Falta só a Avaliação Prática, que aguarda o formulário da coordenação. A escala inteligente foi abandonada por enquanto.
 - **Segurança:** limite de tentativas de login no banco (por IP e por IP + e-mail), cabeçalhos HTTP e CSP em produção, auditoria das ações administrativas. Veja `docs/SEGURANCA.md`.
 
@@ -158,7 +158,7 @@ Há ainda dois subitens só da coordenação: **Formulários** (`/desempenho/for
 **Auditoria:** lançamento e ajuste de notas, criação e finalização de quadrimestres e formulários, edição de formulários, identificação de autor de feedback e resposta a ocorrência.
 
 ### 3.6 Dashboard (Passo 4)
-**Implementado.** A tela Início é um painel que consolida as demais seções: "Precisa da sua atenção" (pendências por perfil), "Hoje no serviço" (escala diária, plantões, folga, estágio, férias e rotina), "Estágios do mês" (quem está em cada estágio e as trocas dos próximos 15 dias), "Sua escala" (para residentes: hoje, próximo plantão, próxima folga e estágio atual), o painel de Avisos com prazos vencidos e próximos, e o acesso rápido.
+**Implementado.** A tela Início é um painel que consolida as demais seções: "Hoje no serviço" (para todos os perfis; escala diária, noturno, folga e rotina: em dia útil, quem não está escalado, contando como rotina quem está em estágio marcado "Rotina"; em sábado e feriado, quem foi escalado na rotina), "Estágios do mês" (quem está em cada estágio e as trocas dos próximos 15 dias), "Precisa da sua atenção" (pendências por perfil), "Sua escala" (para residentes: hoje, próxima escala, próxima folga e estágio atual), o painel de Avisos com prazos vencidos e próximos, e o acesso rápido.
 
 ### 3.7 Fora do plano por enquanto
 Escala automática com otimização (OR-Tools), pontos de equidade, trocas de plantão entre residentes, exportação de calendário (iCal), e-mail e WhatsApp, logbook de procedimentos, PWA com notificações push e autenticação em dois fatores. Ficam registrados aqui para uma avaliação futura; a revisão de segurança (`docs/SEGURANCA.md`) recomenda 2FA antes do uso em produção.
@@ -231,6 +231,8 @@ Ver `brand/README.md`. Resumo: bússola em rosa dos ventos, azul-marinho #17324D
 Escala inteligente e demais itens: veja 3.7 (fora do plano por enquanto).
 
 ## 10. Riscos e decisões em aberto
+
+> **Nomes antigos no código (para quem for editar).** A rotina de sábado e feriado é gravada na tabela de plantões (`Shift`/`ShiftAssignment`), com `ShiftKind.DAY` = rotina 7h–19h e `ShiftKind.MORNING` = rotina 7h–13h; `NIGHT` é o único plantão de fato (noturno 19h–22h). Os códigos de alerta mantêm os nomes antigos: `DIURNO_EM_DIA_UTIL` = rotina escalada em dia útil e `PLANTAO_SOBREPOSTO` = mesmo residente duas vezes no mesmo horário. Nomes como `plantoes`, `diurnos` e `horasDiurno` no código também se referem à rotina. A página escondida `/escalas/regras-folga` ainda fala em "diurno de sábado/domingo". Ficou assim de propósito (renomear exigiria migração de dados); os textos da interface já dizem "Rotina" e "Noturno".
 
 - **[decidir]** Serviços, locais e estágios reais da residência; número de residentes por ano; quem aprova folgas.
 - **[decidir]** Hospedagem e responsável pelos dados (LGPD).

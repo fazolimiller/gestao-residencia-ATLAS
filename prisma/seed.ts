@@ -13,7 +13,6 @@ import { PrismaClient, type ResidentYear, type Role } from "../src/generated/pri
 
 import { TERMO_VERSAO } from "../src/lib/termo";
 import { feriadosNacionais } from "../src/lib/escala/feriados";
-import { folgasPlanejadas } from "../src/lib/escala/regras";
 import { ETAPAS } from "../src/lib/cientifico/regras";
 
 if (process.env.NODE_ENV === "production") {
@@ -59,10 +58,10 @@ const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** Dados de demonstração das escalas (fictícios). Só roda se ainda não houver rodízio. */
 async function semearEscalas() {
-  // Regra de exemplo, marcada como exemplo até a coordenação confirmar.
+  // Regra de exemplo, desativada: a geração automática de folgas está desligada (FOLGAS_PLANEJADAS_ATIVAS).
   await db.leaveRule.upsert({
     where: { year_dayType: { year: "R1", dayType: "SATURDAY" } },
-    create: { year: "R1", dayType: "SATURDAY", offsetDays: 2, active: true, isExample: true },
+    create: { year: "R1", dayType: "SATURDAY", offsetDays: 2, active: false, isExample: true },
     update: {},
   });
 
@@ -95,12 +94,6 @@ async function semearEscalas() {
     periodos.some((p) => p.residentId === residentId && p.ini <= d && p.fim >= d);
   const livres = (d: Date) => residentes.filter((r) => !ocupado(r.userId, d));
   const feriadosSet = new Set((await db.holiday.findMany()).map((h) => h.date.toISOString().slice(0, 10)));
-  const regras = (await db.leaveRule.findMany()).map((r) => ({
-    ano: r.year,
-    tipoDia: r.dayType,
-    dias: r.offsetDays,
-    ativa: r.active,
-  }));
 
   let rodada = 0;
   // 24 a 30/11 publicados; dezembro em rascunho.
@@ -113,38 +106,27 @@ async function semearEscalas() {
       const iso = d.toISOString().slice(0, 10);
       const semana = d.getUTCDay();
       const util = semana >= 1 && semana <= 5 && !feriadosSet.has(iso);
-      // O 7h às 19h em dia útil é rotina e não vira plantão. Fim de semana e feriado têm diurno e noturno.
-      const tiposDoDia: { tipo: "DAY" | "NIGHT"; vagas: number }[] = [
-        ...(util ? [] : [{ tipo: "DAY" as const, vagas: 2 }]),
-        { tipo: "NIGHT", vagas: 1 },
-      ];
+      // Dia útil: só o noturno (a rotina é de quem sobra). Sábado e feriado: rotina escalada (7h–13h e
+      // 7h–19h) e noturno. Domingo não tem escala.
+      const domingo = semana === 0;
+      const tiposDoDia: { tipo: "DAY" | "MORNING" | "NIGHT"; vagas: number }[] = domingo
+        ? []
+        : [
+            ...(util ? [] : [{ tipo: "MORNING" as const, vagas: 1 }, { tipo: "DAY" as const, vagas: 1 }]),
+            { tipo: "NIGHT", vagas: 1 },
+          ];
 
+      // Um residente por turno no dia: quem entra numa rotina não vai para a outra nem para o noturno.
+      const candidatos = livres(d);
       for (const { tipo, vagas } of tiposDoDia) {
         const plantao = await db.shift.create({
           data: { date: d, kind: tipo },
         });
-        const candidatos = livres(d);
         for (let n = 0; n < vagas && candidatos.length > 0; n++) {
-          // Escolha determinística, mas espalhada entre os anos, sem repetir o residente no plantão.
+          // Escolha determinística, mas espalhada entre os anos, sem repetir o residente no dia.
           rodada += 7;
           const r = candidatos.splice((rodada + d.getUTCDate()) % candidatos.length, 1)[0];
-          const atribuicao = await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId, status } });
-          for (const f of folgasPlanejadas({ regras, ano: r.year, data: iso, tipo, feriados: feriadosSet })) {
-            const df = dia(f);
-            if (!ocupado(r.userId, df)) {
-              await db.leaveRequest.create({
-                data: {
-                  residentId: r.userId,
-                  startDate: df,
-                  endDate: df,
-                  origin: "PLANNED",
-                  status: "APPROVED",
-                  leaveType: "Folga planejada",
-                  shiftAssignmentId: atribuicao.id,
-                },
-              });
-            }
-          }
+          await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId, status } });
         }
       }
 
