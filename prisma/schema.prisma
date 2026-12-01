@@ -197,6 +197,8 @@ model Site {
   dailyCoverage Int       @default(0)
   // Cor da barra no quadro de rodízio (chave da paleta em src/lib/escala/cores.ts). Vazio = padrão do tipo.
   color         String?
+  // Estágio que conta como rotina: em dia útil, quem está nele aparece na Rotina do Início.
+  inRoutine     Boolean   @default(false)
   active        Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt

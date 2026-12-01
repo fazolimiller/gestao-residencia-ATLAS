@@ -14,6 +14,8 @@ export type DadosServico = {
   cobertura: number;
   /** Chave da cor no quadro de rodízio; vazio = padrão do tipo. */
   cor?: string | null;
+  /** Estágio que conta como rotina no Início. */
+  rotina?: boolean;
   ativo?: boolean;
 };
 
@@ -122,6 +124,18 @@ export function CamposServico({ prefixo, inicial }: { prefixo: string; inicial?:
           ))}
         </div>
       </fieldset>
+
+      <div>
+        <label className="flex items-start gap-2 text-sm text-ink">
+          <input type="checkbox" name="rotina" value="1" defaultChecked={inicial?.rotina} className="mt-0.5 h-4 w-4" />
+          <span>
+            <span className="font-medium text-navy">Rotina</span>
+            <span className="block text-xs text-ink-muted">
+              Quem está neste estágio aparece na Rotina do Início, nos dias úteis.
+            </span>
+          </span>
+        </label>
+      </div>
 
       <div>
         <p id={`${prefixo}-cob-rotulo`} className="text-sm font-medium text-navy">

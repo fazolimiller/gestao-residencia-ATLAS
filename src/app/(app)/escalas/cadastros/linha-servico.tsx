@@ -54,6 +54,9 @@ export function LinhaServico({
               {ROTULO_USO[u]}
             </span>
           ))}
+          {servico.rotina && (
+            <span className="whitespace-nowrap rounded-md border border-petrol/40 bg-active px-1.5 text-[11.5px] text-petrol-text">Rotina</span>
+          )}
         </span>
       </td>
       <td className="px-4 py-3 tabular-nums">

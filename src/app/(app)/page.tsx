@@ -282,8 +282,6 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
         : [{ nome: "Rotina", selo: { texto: String(h.rotina.length), tom: "neutro" as const }, pessoas: h.rotina }]),
     { nome: "Noturno", selo: { texto: "19h–22h", tom: "neutro" }, pessoas: h.noturno },
     { nome: "De folga", selo: { texto: String(h.folga.length), tom: "neutro" }, pessoas: h.folga },
-    { nome: "Em estágio", selo: { texto: String(h.estagio.length), tom: "neutro" }, pessoas: h.estagio },
-    { nome: "Férias", selo: { texto: String(h.ferias.length), tom: "neutro" }, pessoas: h.ferias },
     ...(h.diaUtil ? [{ nome: "Rotina (7h–19h)", selo: { texto: String(h.rotina.length), tom: "neutro" as const }, pessoas: h.rotina }] : []),
   ];
   return (

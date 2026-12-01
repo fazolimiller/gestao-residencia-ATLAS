@@ -26,6 +26,7 @@ const esquemaServico = z.object({
     .max(20, "A cobertura máxima é 20 residentes."),
   // Vazio = cor padrão do tipo.
   cor: z.enum(CHAVES_COR as [string, ...string[]], { error: "Cor inválida." }).nullable(),
+  rotina: z.boolean(),
 });
 
 function lerServico(dados: FormData) {
@@ -35,6 +36,7 @@ function lerServico(dados: FormData) {
     usos: dados.getAll("usos"),
     cobertura: dados.get("cobertura") || 0,
     cor: (dados.get("cor") as string | null) || null,
+    rotina: dados.get("rotina") === "1",
   });
 }
 
@@ -48,14 +50,14 @@ export async function criarServico(_: EstadoCadastro, dados: FormData): Promise<
     return { erro: "Já existe um serviço com este nome." };
   }
   const criado = await db.site.create({
-    data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura, color: v.cor },
+    data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura, color: v.cor, inRoutine: v.rotina },
   });
   await registrarAuditoria({
     atorId: ator.id,
     acao: "servico.criado",
     entidade: "site",
     entidadeId: criado.id,
-    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura, ...(v.cor ? { cor: v.cor } : {}) },
+    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura, ...(v.cor ? { cor: v.cor } : {}), ...(v.rotina ? { rotina: true } : {}) },
   });
   revalidatePath(CAMINHO);
   return { ok: "Serviço cadastrado." };
@@ -80,7 +82,7 @@ export async function atualizarServico(
   try {
     await db.site.update({
       where: { id },
-      data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura, color: v.cor },
+      data: { name: v.nome, kind: v.tipo, uses: v.usos, dailyCoverage: v.cobertura, color: v.cor, inRoutine: v.rotina },
     });
   } catch {
     return { erro: "Serviço não encontrado." };
@@ -90,7 +92,7 @@ export async function atualizarServico(
     acao: "servico.editado",
     entidade: "site",
     entidadeId: id,
-    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura, ...(v.cor ? { cor: v.cor } : {}) },
+    resumo: { tipo: v.tipo, usos: v.usos, cobertura: v.cobertura, ...(v.cor ? { cor: v.cor } : {}), ...(v.rotina ? { rotina: true } : {}) },
   });
   revalidatePath(CAMINHO);
   return { ok: "Serviço atualizado." };

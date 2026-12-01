@@ -24,9 +24,6 @@ export type HojeNoServico = {
   locais: LocalHoje[];
   noturno: PessoaEscala[];
   folga: PessoaEscala[];
-  /** Em estágio (interno ou externo) hoje. */
-  estagio: PessoaEscala[];
-  ferias: PessoaEscala[];
   /**
    * Rotina: em dia útil, os residentes ativos que não estão em nenhum outro grupo; em sábado e
    * feriado, quem foi escalado na Rotina (7h–13h ou 7h–19h).
@@ -40,7 +37,7 @@ const anos = cache(async () => {
   return new Map(residentes.map((r) => [r.id, r.ano]));
 });
 
-/** Quem está em cada lugar num dia: escala diária, plantões, folgas, estágios, férias e rotina. */
+/** Quem está em cada lugar num dia: escala diária, noturno, folgas e rotina (estágios ficam em `estagiosAgora`). */
 export async function hojeNoServico(hoje: string, publicados: boolean): Promise<HojeNoServico> {
   const data = paraDate(hoje);
   const status = publicados ? { status: "PUBLISHED" as const } : {};
@@ -75,8 +72,7 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
     anos(),
     db.rotation.findMany({
       where: { startDate: { lte: data }, endDate: { gte: data }, resident: { user: { active: true, role: "RESIDENT" } } },
-      select: { id: true, type: true, residentId: true, resident: { select: { user: { select: { name: true } } } } },
-      orderBy: { startDate: "asc" },
+      select: { residentId: true, site: { select: { inRoutine: true } } },
     }),
     listarResidentes(),
   ]);
@@ -90,8 +86,10 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
 
   const diaUtil = ehDiaUtil(hoje, new Set(feriado ? [hoje] : []));
   const domingo = diaDaSemanaNumero(hoje) === 0;
-  // Dia útil: rotina é quem não aparece em nenhum outro grupo. Sábado e feriado: quem foi escalado nela.
-  const ocupados = new Set([...diarias, ...plantoes, ...folgas, ...periodos].map((x) => x.residentId));
+  // Dia útil: rotina é quem não aparece em nenhum outro grupo; estágio marcado "Rotina" no cadastro
+  // do serviço não tira o residente da rotina. Sábado e feriado: quem foi escalado nela.
+  const foraDaRotina = periodos.filter((p) => !p.site?.inRoutine);
+  const ocupados = new Set([...diarias, ...plantoes, ...folgas, ...foraDaRotina].map((x) => x.residentId));
   const rotina = diaUtil
     ? residentes.filter((r) => !ocupados.has(r.id)).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano, rascunho: false }))
     : plantoes.filter((p) => p.shift.kind !== "NIGHT").map(pessoa);
@@ -109,8 +107,6 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
     noturno: plantoes.filter((p) => p.shift.kind === "NIGHT").map(pessoa),
     // Duas folgas do mesmo residente no dia (manhã e tarde, por exemplo) aparecem uma vez só.
     folga: folgas.filter((f, i) => folgas.findIndex((g) => g.residentId === f.residentId) === i).map(pessoa),
-    estagio: periodos.filter((p) => p.type === "STAGE").map(pessoa),
-    ferias: periodos.filter((p) => p.type === "VACATION").map(pessoa),
     rotina,
   };
 }
