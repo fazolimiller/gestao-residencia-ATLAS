@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { CircleHelp, FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
@@ -20,10 +21,19 @@ import { folgaCobreTurno, type MeioTurno } from "@/lib/escala/folga-turno";
 import { CelulaEscala, type ItemCelula } from "./celula-escala";
 import { FormularioPeriodoEscala } from "./formulario-periodo";
 import { EscalaCelular, type DiaFaixa } from "./escala-celular";
+import { QuadroEscala } from "./quadro-escala";
+import { Segmentado } from "@/components/ui/segmentado";
 
 export const metadata: Metadata = { title: "Escala do mês" };
 
 const SEMANA = SEMANA_CURTA;
+// Tabela do computador: todas as colunas com a mesma largura (a confortável cabe o nome inteiro).
+const LARGURA_DIA = 96;
+const LARGURA_CONFORTAVEL = 184;
+const LARGURA_COMPACTA = 150;
+// Cabeçalho preso no alto do quadro (o canto "Dia" também fica preso à esquerda).
+const CAB = "sticky z-20 border-b border-line bg-surface px-3 py-2.5 align-top";
+const CAB_CANTO = "left-0 z-30 shadow-[1px_0_0_var(--atlas-border)]";
 const SEMANA_LONGA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 type Coluna = {
@@ -46,6 +56,17 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
   const p = await searchParams;
   const mes = normalizarMes(p.mes);
   const filtroResidente = typeof p.residente === "string" ? p.residente : "";
+  // Tabela do computador: densidade (confortável mostra o nome inteiro) e fins de semana vazios recolhidos.
+  const compacta = p.densidade === "compacta";
+  const mostrarFdsVazio = p.fds === "mostrar";
+  const hrefCom = (mudar: Record<string, string | null>) => {
+    const q = new URLSearchParams({ mes, ...(filtroResidente ? { residente: filtroResidente } : {}), ...(compacta ? { densidade: "compacta" } : {}), ...(mostrarFdsVazio ? { fds: "mostrar" } : {}) });
+    for (const [k, v] of Object.entries(mudar)) {
+      if (v === null) q.delete(k);
+      else q.set(k, v);
+    }
+    return `/escalas/mes?${q}`;
+  };
   const { inicio, fim } = limitesDoMes(mes);
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
   const somentePublicado = coordenacao ? {} : { status: "PUBLISHED" as const };
@@ -130,6 +151,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           tipo: "diaria" as const,
           nome: x.resident.user.name,
           ano: anoPorResidente.get(x.residentId),
+          residenteId: x.residentId,
           rascunho: x.status === "DRAFT",
           alerta: alertaPorResidenteDia.has(`${x.residentId}|${d}`),
         }));
@@ -141,6 +163,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         tipo: "plantao" as const,
         nome: x.resident.user.name,
         ano: anoPorResidente.get(x.residentId),
+        residenteId: x.residentId,
         rascunho: x.status === "DRAFT",
         alerta: alertaPorResidenteDia.has(`${x.residentId}|${d}`),
       }));
@@ -156,6 +179,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         tipo: "folga" as const,
         nome: f.resident.user.name,
         ano: anoPorResidente.get(f.residentId),
+        residenteId: f.residentId,
         rascunho: false,
         alerta: false,
         detalhe:
@@ -186,6 +210,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
   const hoje = hojeBrasil();
   // Dia + colunas (as duas de rotina inclusive) + as duas de folga (7h–13h e 13h–19h).
   const totalColunas = colunas.length + 3;
+  const larguraColuna = compacta ? LARGURA_COMPACTA : LARGURA_CONFORTAVEL;
 
   // Separadores de semana: uma linha antes do primeiro dia listado e antes de cada domingo.
   function semanaDe(d: string) {
@@ -208,13 +233,15 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         editavel={podeEditar && aplicavel}
         cobertura={podeEditar && aplicavel ? coberturaDe(c) : 0}
         grande={grande}
+        nomeInteiro={!compacta}
+        contador={grande}
       />
     );
   }
 
   function celula(c: Coluna, d: string, aplicavel: boolean) {
     return (
-      <td key={c.id} className={`relative px-2.5 py-2 ${c.id === colunas[0]?.id || c.tipo !== "LOCAL" ? "border-l border-line" : ""}`}>
+      <td key={c.id} className="relative border-l border-line px-2.5 py-2">
         {conteudoCelula(c, d, aplicavel)}
       </td>
     );
@@ -225,13 +252,16 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     { coluna: "FOLGA_TARDE", rotulo: "Folga 13h–19h", meio: "AFTERNOON", horario: "13h–19h" },
   ] as const;
 
-  function domingoSemNada(d: string) {
+  function diaSemNada(d: string) {
     return (
-      ehDomingo(d) &&
       colunas.every((c) => itensDaCelula(c, d).length === 0) &&
       folgasDoDia(d, "MORNING").length === 0 &&
       folgasDoDia(d, "AFTERNOON").length === 0
     );
+  }
+
+  function domingoSemNada(d: string) {
+    return ehDomingo(d) && diaSemNada(d);
   }
 
   // Celular: uma faixa com os dias e, embaixo, o dia escolhido em blocos (um por coluna que vale no dia).
@@ -385,10 +415,12 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <NavegadorMes
           mes={mes}
-          montarHref={(m) => `/escalas/mes?mes=${m}${filtroResidente ? `&residente=${filtroResidente}` : ""}`}
+          montarHref={(m) => hrefCom({ mes: m })}
         />
         <form method="get" className="flex items-center gap-2">
           <input type="hidden" name="mes" value={mes} />
+          {compacta && <input type="hidden" name="densidade" value="compacta" />}
+          {mostrarFdsVazio && <input type="hidden" name="fds" value="mostrar" />}
           <label htmlFor="f-res" className="sr-only">Ver só os dias de</label>
           <select
             id="f-res"
@@ -405,6 +437,29 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
             Filtrar
           </button>
         </form>
+        <Segmentado
+          rotulo="Densidade da tabela"
+          exibicao="hidden md:inline-flex"
+          opcoes={[
+            { chave: "confortavel", href: hrefCom({ densidade: null }), rotulo: "Confortável", ativo: !compacta },
+            { chave: "compacta", href: hrefCom({ densidade: "compacta" }), rotulo: "Compacta", ativo: compacta },
+          ]}
+        />
+        <Link
+          href={hrefCom({ fds: mostrarFdsVazio ? null : "mostrar" })}
+          aria-pressed={!mostrarFdsVazio}
+          className={`hidden items-center gap-2 rounded-xl border px-3 py-2 text-[13px] font-medium md:inline-flex ${
+            mostrarFdsVazio ? "border-line bg-surface text-ink-secondary hover:border-ink-muted/40" : "border-petrol bg-active text-petrol-text"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`grid h-4 w-4 place-items-center rounded border text-[10px] ${mostrarFdsVazio ? "border-ink-muted/50" : "border-petrol bg-petrol text-white"}`}
+          >
+            {mostrarFdsVazio ? "" : "✓"}
+          </span>
+          Recolher fins de semana vazios
+        </Link>
         {coordenacao && (
           <span className="ml-auto inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink-secondary">
             <span className={`h-2 w-2 rounded-full ${rascunhos > 0 ? "bg-gold" : "bg-success"}`} aria-hidden="true" />
@@ -442,56 +497,51 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         <EscalaCelular dias={diasCelular} inicial={diaInicialCelular} paineis={paineisCelular} />
       </div>
 
-      <div className="relative hidden overflow-x-auto rounded-2xl border border-line bg-surface shadow-card md:block">
-        <table className="w-full min-w-[1060px] table-fixed border-separate border-spacing-0 text-left text-xs">
+      <QuadroEscala>
+        <table className="table-fixed border-separate border-spacing-0 text-left text-xs" style={{ width: LARGURA_DIA + larguraColuna * (totalColunas - 1) }}>
           <caption className="sr-only">Escala de {mes}</caption>
           <colgroup>
-            <col className="w-24" />
-            {colunasLocais.map((c) => <col key={c.id} />)}
-            <col />
-            <col className="w-36" />
-            <col className="w-36" />
-            <col />
-            <col />
+            <col style={{ width: LARGURA_DIA }} />
+            {Array.from({ length: totalColunas - 1 }, (_, i) => (
+              <col key={i} style={{ width: larguraColuna }} />
+            ))}
           </colgroup>
           <thead className="text-ink-muted">
             <tr>
-              <th scope="col" rowSpan={2} className="border-b border-line px-3 py-2.5 align-top text-[11px] font-semibold uppercase tracking-wider">Dia</th>
-              {colunas.map((c, i) => {
+              <th scope="col" rowSpan={2} className={`${CAB} ${CAB_CANTO} top-0 align-top text-[11px] font-semibold uppercase tracking-wider`}>Dia</th>
+              {colunas.map((c) => {
                 // Folga e Rotina têm um cabeçalho sobre duas colunas cada; a Rotina 7h–19h não repete.
                 if (c.tipo === "DAY") return null;
                 if (c.tipo === "MORNING") {
                   return (
                     <Fragment key={c.id}>
-                      <th scope="colgroup" colSpan={2} className="border-b border-l border-line px-3 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wider">
+                      <th scope="colgroup" colSpan={2} className={`${CAB} top-0 h-12 border-l text-[11px] font-semibold uppercase tracking-wider`}>
                         Folga
                       </th>
-                      <th scope="colgroup" colSpan={2} className="border-b border-l border-line px-3 pb-1.5 pt-2.5 align-top">
+                      <th scope="colgroup" colSpan={2} className={`${CAB} top-0 h-12 border-l`}>
                         <span className="block text-[11px] font-semibold uppercase tracking-wider">Rotina</span>
                         <span className="block text-[11px] font-normal">sábado e feriado</span>
                       </th>
                     </Fragment>
                   );
                 }
-                const [nome, horario] = c.tipo === "LOCAL" ? [c.rotulo, "dia útil"] : ["Noturno", "19h–22h · menos domingo"];
+                const minimo = coberturaDe(c);
+                const [nome, horario] =
+                  c.tipo === "LOCAL" ? [c.rotulo, `dia útil${minimo > 0 ? ` · mín. ${minimo}` : ""}`] : ["Noturno", "19h–22h · menos domingo"];
                 return (
-                  <th
-                    key={c.id}
-                    scope="col"
-                    rowSpan={2}
-                    className={`border-b border-line px-3 py-2.5 align-top ${i === 0 || c.tipo !== "LOCAL" ? "border-l" : ""}`}
-                  >
-                    <span className="block text-[11px] font-semibold uppercase tracking-wider">{nome}</span>
+                  <th key={c.id} scope="col" rowSpan={2} className={`${CAB} top-0 border-l align-top`}>
+                    <span className="block truncate text-[11px] font-semibold uppercase tracking-wider" title={nome}>{nome}</span>
                     <span className="block text-[11px] font-normal">{horario}</span>
                   </th>
                 );
               })}
             </tr>
             <tr>
-              <th scope="col" className="border-b border-l border-line px-3 pb-2 text-[11px] font-normal">7h–13h</th>
-              <th scope="col" className="border-b border-l border-line px-3 pb-2 text-[11px] font-normal">13h–19h</th>
-              <th scope="col" className="border-b border-l border-line px-3 pb-2 text-[11px] font-normal">7h–13h</th>
-              <th scope="col" className="border-b border-l border-line px-3 pb-2 text-[11px] font-normal">7h–19h</th>
+              {["7h–13h", "13h–19h", "7h–13h", "7h–19h"].map((h, i) => (
+                <th key={i} scope="col" className={`${CAB} top-12 border-l !pb-2 !pt-0 text-[11px] font-normal`}>
+                  {h}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -507,28 +557,40 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               const locaisVazios = colunasLocais.every((c) => !colunaAplicavel(c.tipo, d, feriadosSet) && itensDaCelula(c, d).length === 0);
               // Domingo sem nada escalado vira uma faixa única.
               const domingoVazio = domingoSemNada(d);
+              // Fim de semana ou feriado sem nada: linha fina (a não ser que peçam para mostrar). Quem edita
+              // precisa dos botões da rotina de sábado e feriado, então para ele só o domingo recolhe.
+              const recolhido = !util && !mostrarFdsVazio && diaSemNada(d) && (!podeEditar || ehDomingo(d));
+              const fundoDia = util ? "bg-surface" : "bg-bg";
               return (
                 <Fragment key={d}>
                   {novaSemana && (
                     <tr>
                       <th colSpan={totalColunas} scope="colgroup" className="border-b border-line bg-bg px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-                        {semanaDe(d)}
+                        <span className="sticky left-3">{semanaDe(d)}</span>
                       </th>
                     </tr>
                   )}
                   <tr className={`align-top ${util ? "" : "bg-bg/60"} [&>*]:border-b [&>*]:border-line`}>
                     <th
                       scope="row"
-                      className={`px-3 py-2 text-left font-medium text-navy ${ehHoje ? "shadow-[inset_3px_0_0_var(--atlas-petrol)]" : ""}`}
+                      className={`sticky left-0 z-10 px-3 text-left font-medium text-navy ${fundoDia} ${recolhido ? "py-1" : "py-2"} ${
+                        ehHoje ? "shadow-[inset_3px_0_0_var(--atlas-petrol),1px_0_0_var(--atlas-border)]" : "shadow-[1px_0_0_var(--atlas-border)]"
+                      }`}
                     >
                       {/* Leitores de tela ouvem a data completa; na tela, só o dia e a semana. */}
                       <span className="sr-only">{dataCurta(d)} </span>
-                      <span aria-hidden="true" className="text-base font-semibold tabular-nums tracking-tight">{d.slice(8)}</span>
+                      <span aria-hidden="true" className={`${recolhido ? "text-sm" : "text-base"} font-semibold tabular-nums tracking-tight`}>{d.slice(8)}</span>
                       <span className="ml-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{SEMANA[diaDaSemanaNumero(d)]}</span>
                       {feriado && <span className="mt-1 block text-[11px] font-semibold leading-tight text-danger">{feriado}</span>}
                       {ehHoje && <span className="mt-1 block w-fit rounded bg-petrol px-1.5 text-[10px] font-bold text-white">Hoje</span>}
                     </th>
-                    {domingoVazio ? (
+                    {recolhido ? (
+                      <td colSpan={totalColunas - 1} className="border-l border-line px-3 py-1 text-[11px] text-ink-muted">
+                        <span className="sticky left-28">
+                          {domingoVazio ? "Domingo: sem escala" : `Sem escala (${feriado ? "feriado" : "fim de semana"})`}
+                        </span>
+                      </td>
+                    ) : domingoVazio ? (
                       naoSeAplica("domingo", "Domingo: sem escala", totalColunas - 1)
                     ) : (
                       <>
@@ -536,7 +598,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                       ? naoSeAplica("locais", `Sem escala diária (${feriado ? "feriado" : "fim de semana"})`, colunasLocais.length)
                       : colunasLocais.map((c) => {
                           const aplicavel = colunaAplicavel(c.tipo, d, feriadosSet);
-                          if (!aplicavel && itensDaCelula(c, d).length === 0) return naoSeAplica(c.id, "Não se aplica", 1, c.id === colunas[0]?.id);
+                          if (!aplicavel && itensDaCelula(c, d).length === 0) return naoSeAplica(c.id, "Não se aplica");
                           return celula(c, d, aplicavel);
                         })}
                     {plantao(colunaNoturno, d)}
@@ -549,6 +611,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                           itens={folgasDoDia(d, f.meio)}
                           residentes={residentesLista}
                           editavel={podeEditar}
+                          nomeInteiro={!compacta}
                         />
                       </td>
                     ))}
@@ -561,7 +624,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
             })}
           </tbody>
         </table>
-      </div>
+      </QuadroEscala>
 
       {podeEditar && (
         <div className="mt-6 grid gap-6 xl:grid-cols-2">

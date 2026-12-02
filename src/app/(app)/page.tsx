@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { lerDiaNoServico, podeIrPara } from "@/lib/dia-no-servico";
 import { CORES_SERVICO } from "@/lib/escala/cores";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { editorDaEscala } from "@/lib/escala/editor-servidor";
@@ -11,7 +12,7 @@ import { ddmm, hojeBrasil, isoParaBr, nomeDoDiaCompleto, SEMANA_CURTA } from "@/
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
 import { contarPendentesFaltas } from "@/lib/desempenho/faltas-consultas";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
-import { diaDaSemanaNumero } from "@/lib/escala/regras";
+import { diaDaSemanaNumero, somarDias } from "@/lib/escala/regras";
 import { nomeDoMes, TURNO_ESCALADO } from "@/lib/escala/descricao";
 import {
   estagiosDoAno,
@@ -44,7 +45,7 @@ const TEXTO_NIVEL = { critico: "text-danger", atencao: "text-warning", neutro: "
  * prazos ficam no painel da direita.
  */
 export default async function Inicio({ searchParams }: PageProps<"/">) {
-  const { acesso } = await searchParams;
+  const { acesso, dia: diaPedido } = await searchParams;
   const usuario = await exigirUsuario();
   if (usuario.perfil === "GRADUATE") return <InicioEgresso nome={usuario.nome} />;
   const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
@@ -54,6 +55,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const apreciarFaltas = podeFazer(usuario.perfil, "faltas.apreciar");
 
   const hoje = hojeBrasil();
+  // Dia mostrado em "Hoje no serviço" (setas do cartão); o resto do Início é sempre de hoje.
+  const diaNoServico = lerDiaNoServico(diaPedido, hoje);
   const mesAtual = hoje.slice(0, 7);
 
   const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas, faltasPendentes] = await Promise.all([
@@ -172,7 +175,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         <div className="order-2 flex min-w-0 flex-col gap-6 lg:order-1">
           {/* Mesma ordem para todos: Hoje no serviço, Estágios do mês e pendências. O residente vê antes a própria escala. */}
           {ehResidente && <SuaEscala residenteId={usuario.id} hoje={hoje} />}
-          <HojeNoServicoCartao hoje={hoje} publicados={!coordenacao} />
+          <HojeNoServicoCartao dia={diaNoServico} hoje={hoje} publicados={!coordenacao} />
           <EstagiosDoMes hoje={hoje} />
 
           <BlocoInicio titulo="Precisa da sua atenção">
@@ -227,17 +230,33 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   );
 }
 
-function BlocoInicio({ titulo, link, children }: { titulo: string; link?: { href: string; rotulo: string }; children: React.ReactNode }) {
+function BlocoInicio({
+  titulo,
+  link,
+  extra,
+  id,
+  children,
+}: {
+  titulo: React.ReactNode;
+  link?: { href: string; rotulo: string };
+  /** Controles no canto do cabeçalho, antes do link (ex.: seletor de dia). */
+  extra?: React.ReactNode;
+  id?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-      <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
+    <section id={id} className="scroll-mt-20 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
         <h2 className="text-sm font-semibold text-navy">{titulo}</h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {extra}
         {link && (
           <Link href={link.href} className="inline-flex items-center gap-1 text-[13px] font-medium text-petrol-text hover:underline">
             {link.rotulo}
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         )}
+        </div>
       </div>
       {children}
     </section>
@@ -266,8 +285,57 @@ function Selo({ texto, tom }: { texto: string; tom: "ok" | "falta" | "neutro" })
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${cor}`}>{texto}</span>;
 }
 
-async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publicados: boolean }) {
-  const h = await hojeNoServico(hoje, publicados);
+/** Setas para ver outro dia no cartão "Hoje no serviço", com o número do dia do mês no meio. */
+function SeletorDia({ dia, hoje }: { dia: string; hoje: string }) {
+  const href = (d: string) => (d === hoje ? "/#no-servico" : `/?dia=${d}#no-servico`);
+  const seta = (direcao: -1 | 1) => {
+    const alvo = somarDias(dia, direcao);
+    const rotulo = `${direcao < 0 ? "Dia anterior" : "Próximo dia"}, ${ddmm(alvo)}`;
+    const Icone = direcao < 0 ? ChevronLeft : ChevronRight;
+    const classe = "grid h-11 w-11 place-items-center text-ink-secondary sm:h-9 sm:w-9";
+    return podeIrPara(dia, hoje, direcao) ? (
+      <Link href={href(alvo)} scroll={false} aria-label={rotulo} className={`${classe} hover:bg-bg hover:text-navy`}>
+        <Icone size={18} aria-hidden="true" />
+      </Link>
+    ) : (
+      <span aria-hidden="true" className={`${classe} opacity-30`}>
+        <Icone size={18} />
+      </span>
+    );
+  };
+  const ehHoje = dia === hoje;
+  return (
+    <>
+      {!ehHoje && (
+        <Link
+          href="/#no-servico"
+          scroll={false}
+          className="rounded-full border border-petrol/30 bg-active px-3 py-1 text-[12.5px] font-semibold text-petrol-text hover:bg-petrol/15"
+        >
+          Voltar para hoje
+        </Link>
+      )}
+      <nav aria-label="Escolher o dia" className="inline-flex items-center overflow-hidden rounded-xl border border-line bg-surface">
+        {seta(-1)}
+        <span
+          aria-current={ehHoje ? "date" : undefined}
+          className={`flex h-11 min-w-20 items-center justify-center gap-1.5 border-x border-line px-2.5 sm:h-9 ${ehHoje ? "bg-active" : ""}`}
+        >
+          <span className="sr-only">{ehHoje ? "Hoje, " : ""}{isoParaBr(dia)}</span>
+          <span aria-hidden="true" className="text-base font-bold tabular-nums text-navy">{dia.slice(8)}</span>
+          <span aria-hidden="true" className={`text-[11px] font-semibold uppercase tracking-wide ${ehHoje ? "text-petrol-text" : "text-ink-muted"}`}>
+            {SEMANA_CURTA[diaDaSemanaNumero(dia)]}
+          </span>
+        </span>
+        {seta(1)}
+      </nav>
+    </>
+  );
+}
+
+async function HojeNoServicoCartao({ dia, hoje, publicados }: { dia: string; hoje: string; publicados: boolean }) {
+  const h = await hojeNoServico(dia, publicados);
+  const ehHoje = dia === hoje;
   const blocos: { nome: string; selo?: { texto: string; tom: "ok" | "falta" | "neutro" }; pessoas: PessoaEscala[]; faltam?: number }[] = [
     ...(h.diaUtil
       ? h.locais.map((l) => ({
@@ -285,10 +353,27 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
     ...(h.diaUtil ? [{ nome: "Rotina (7h–19h)", selo: { texto: String(h.rotina.length), tom: "neutro" as const }, pessoas: h.rotina }] : []),
   ];
   return (
-    <BlocoInicio titulo={h.feriado ? `Hoje no serviço · ${h.feriado}` : "Hoje no serviço"} link={{ href: "/escalas/mes", rotulo: "Escala do mês" }}>
-      <div className="-mb-px grid border-t border-line sm:grid-cols-2 xl:grid-cols-4">
+    <BlocoInicio
+      id="no-servico"
+      titulo={
+        <>
+          {ehHoje ? "Hoje no serviço" : "No serviço"}
+          {!ehHoje && (
+            <span className="font-medium text-ink-secondary">
+              {" "}· {nomeDoDiaCompleto(diaDaSemanaNumero(dia)).toLocaleLowerCase("pt-BR")}, {ddmm(dia)}
+            </span>
+          )}
+          {h.feriado && <span className="font-medium text-ink-secondary"> · {h.feriado}</span>}
+        </>
+      }
+      extra={<SeletorDia dia={dia} hoje={hoje} />}
+      link={{ href: `/escalas/mes?mes=${dia.slice(0, 7)}`, rotulo: "Escala do mês" }}
+    >
+      {/* Colunas pela largura do próprio cartão (não da tela), para os nomes não ficarem cortados. */}
+      <div className="@container">
+      <div className="-mb-px grid border-t border-line @lg:grid-cols-2 @4xl:grid-cols-4">
         {blocos.map((b) => (
-          <div key={b.nome} className="min-w-0 border-b border-line px-5 py-4 sm:[&:nth-child(odd)]:border-r xl:border-r xl:[&:nth-child(4n)]:border-r-0">
+          <div key={b.nome} className="min-w-0 border-b border-line px-5 py-4 @lg:[&:nth-child(odd)]:border-r @4xl:border-r @4xl:[&:nth-child(4n)]:border-r-0">
             <div className="mb-2.5 flex items-baseline justify-between gap-2">
               <span className="truncate text-[13px] font-semibold text-navy">{b.nome}</span>
               {b.selo && <Selo {...b.selo} />}
@@ -304,6 +389,7 @@ async function HojeNoServicoCartao({ hoje, publicados }: { hoje: string; publica
             </div>
           </div>
         ))}
+      </div>
       </div>
     </BlocoInicio>
   );

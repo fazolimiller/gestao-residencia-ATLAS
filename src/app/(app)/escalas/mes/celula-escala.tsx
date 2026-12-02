@@ -18,6 +18,8 @@ export type ItemCelula = {
   detalhe?: string;
   /** Ano do residente (R1, R2, R3), para a etiqueta colorida. */
   ano?: AnoResidencia;
+  /** Id do residente: realça as outras aparições dele no mês ao passar o mouse. */
+  residenteId?: string;
 };
 
 type Residente = { id: string; nome: string; ano: string };
@@ -36,6 +38,8 @@ export function CelulaEscala({
   editavel,
   cobertura = 0,
   grande = false,
+  nomeInteiro = false,
+  contador = true,
 }: {
   coluna: string;
   rotuloColuna: string;
@@ -47,6 +51,10 @@ export function CelulaEscala({
   cobertura?: number;
   /** Versão do celular: nome inteiro, etiquetas e botões maiores (alvo de toque). */
   grande?: boolean;
+  /** Mostra o nome inteiro (sem abreviar) mesmo fora da versão do celular. */
+  nomeInteiro?: boolean;
+  /** Mostra "n/mín" no canto. Sem ele (tabela do computador), a célula só avisa quando falta gente. */
+  contador?: boolean;
 }) {
   const [adicionando, setAdicionando] = useState(false);
   const [escolhido, setEscolhido] = useState("");
@@ -83,8 +91,8 @@ export function CelulaEscala({
   const faltando = cobertura > 0 && itens.length < cobertura;
 
   return (
-    <div className={`flex flex-col gap-1.5 ${cobertura > 0 ? "pr-9" : ""}`}>
-      {cobertura > 0 && (
+    <div className={`flex flex-col gap-1.5 ${cobertura > 0 && contador ? "pr-9" : ""}`}>
+      {cobertura > 0 && contador && (
         <span
           className={`absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
             faltando ? "bg-warning/10 text-warning" : "bg-success/10 text-success"
@@ -100,14 +108,15 @@ export function CelulaEscala({
           {itens.map((item) => (
             <li
               key={item.id}
-              className={`group/item inline-flex max-w-full items-center gap-1.5 rounded-md border pl-1 font-medium ${grande ? "py-1 pr-1 text-[13px]" : "py-0.5 pr-1.5 text-xs"} ${
+              data-residente={item.residenteId}
+              className={`group/item inline-flex transition-shadow data-[realce]:bg-gold/15 data-[realce]:ring-2 data-[realce]:ring-gold max-w-full items-center gap-1.5 rounded-md border pl-1 font-medium ${grande ? "py-1 pr-1 text-[13px]" : "py-0.5 pr-1.5 text-xs"} ${
                 item.rascunho ? "border-dashed border-ink-muted/50 bg-bg text-ink-secondary" : "border-line bg-surface text-ink"
               } ${item.alerta ? "border-warning/60" : ""}`}
               title={`${item.nome}${item.rascunho ? " (rascunho)" : ""}${item.detalhe ? ` · ${item.detalhe}` : ""}`}
             >
               {item.ano && <EtiquetaAno ano={item.ano} />}
               {item.alerta && <TriangleAlert size={12} className="shrink-0 text-warning" aria-label="Com alerta" />}
-              <span aria-hidden="true" className="truncate">{grande ? item.nome : nomeCurto(item.nome)}</span>
+              <span aria-hidden="true" className="truncate">{grande || nomeInteiro ? item.nome : nomeCurto(item.nome)}</span>
               <span className="sr-only">{item.nome}</span>
               {item.rascunho && <span className="sr-only">(rascunho)</span>}
               {item.detalhe && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
@@ -182,7 +191,7 @@ export function CelulaEscala({
             }`}
           >
             <Plus size={12} aria-hidden="true" />
-            {faltando || grande ? "Adicionar" : ""}
+            {faltando && !contador ? `Adicionar · falta ${cobertura - itens.length}` : faltando || grande ? "Adicionar" : ""}
           </button>
         ))}
 
