@@ -14,3 +14,11 @@ test("residente Externo não entra na escala diária, mas entra no noturno", asy
   const noturno = page.getByLabel(`Escolher residente para Noturno 19h–22h em ${dia}`);
   await expect(noturno.locator("option", { hasText: "Residente Externo 1" })).toHaveCount(1);
 });
+
+test("residente Externo não entra na rotina automática do Início", async ({ page }) => {
+  await entrarComoAdmin(page);
+  await irPara(page, "/");
+  await expect(page.getByRole("heading", { name: /no serviço/i }).first()).toBeVisible();
+  await expect(page.locator('[title="Residente Externo 1"]')).toHaveCount(0);
+  await expect(page.locator('[title="Residente R1 1"], [title^="Residente R"]').first()).toBeAttached();
+});

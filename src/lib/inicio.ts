@@ -83,10 +83,11 @@ export async function hojeNoServico(hoje: string): Promise<HojeNoServico> {
   // Dia útil: rotina é quem não está na escala diária, de folga ou em estágio. O noturno (19h–22h)
   // vem depois da rotina, então quem está nele aparece nos dois. Estágio marcado "Rotina" no cadastro
   // do serviço também não tira o residente da rotina. Sábado e feriado: quem foi escalado nela.
+  // Externos (ano "E") não entram na rotina automática do dia útil.
   const foraDaRotina = periodos.filter((p) => !p.site?.inRoutine);
   const ocupados = new Set([...diarias, ...folgas, ...foraDaRotina].map((x) => x.residentId));
   const rotina = diaUtil
-    ? residentes.filter((r) => !ocupados.has(r.id)).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }))
+    ? residentes.filter((r) => r.ano !== "E" && !ocupados.has(r.id)).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }))
     : plantoes
         .filter((p) => p.shift.kind !== "NIGHT")
         .map((p) => ({ ...pessoa(p), horario: p.shift.kind === "MORNING" ? "7h–13h" : "7h–19h" }));
