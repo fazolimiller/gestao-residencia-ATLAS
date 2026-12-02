@@ -306,15 +306,6 @@ function SeletorDia({ dia, hoje }: { dia: string; hoje: string }) {
   const ehHoje = dia === hoje;
   return (
     <>
-      {!ehHoje && (
-        <Link
-          href="/#no-servico"
-          scroll={false}
-          className="rounded-full border border-petrol/30 bg-active px-3 py-1 text-[12.5px] font-semibold text-petrol-text hover:bg-petrol/15"
-        >
-          Voltar para hoje
-        </Link>
-      )}
       <nav aria-label="Escolher o dia" className="inline-flex items-center overflow-hidden rounded-xl border border-line bg-surface">
         {seta(-1)}
         <span
@@ -329,6 +320,16 @@ function SeletorDia({ dia, hoje }: { dia: string; hoje: string }) {
         </span>
         {seta(1)}
       </nav>
+      {/* Sempre ocupa o mesmo espaço (invisível em hoje), para o seletor não mudar de lugar ao trocar de dia. */}
+      <Link
+        href="/#no-servico"
+        scroll={false}
+        aria-hidden={ehHoje || undefined}
+        tabIndex={ehHoje ? -1 : undefined}
+        className={`rounded-full border border-petrol/30 bg-active px-3 py-1 text-[12.5px] font-semibold text-petrol-text hover:bg-petrol/15 ${ehHoje ? "invisible" : ""}`}
+      >
+        Voltar para hoje
+      </Link>
     </>
   );
 }
