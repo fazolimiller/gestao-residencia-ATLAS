@@ -9,8 +9,13 @@ import { fimPadrao, proximaDataLivre } from "@/lib/escala/regras";
 import { CampoData } from "@/components/ui/campo-data";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { CORES_SERVICO, corDoServico, type CorServico } from "@/lib/escala/cores";
+import { rotuloQueCabe } from "@/lib/escala/rotulo-barra";
 
-export type ResidenteQuadro = { id: string; nome: string; ano: "R1" | "R2" | "R3" };
+/** Mede a largura de um texto em px (antes de medir de verdade no navegador, uma estimativa). */
+type Medidor = (texto: string, tamanho: number) => number;
+const MEDIDOR_ESTIMADO: Medidor = (t, tamanho) => t.length * tamanho * 0.58;
+
+export type ResidenteQuadro = { id: string; nome: string; ano: "R1" | "R2" | "R3" | "E" };
 export type ServicoQuadro = { id: string; nome: string; tipo: "INTERNAL" | "EXTERNAL" };
 export type PeriodoQuadro = {
   id: string;
@@ -88,6 +93,28 @@ export function QuadroRodizio({
   const [mensagem, setMensagem] = useState<{ ok?: string; aviso?: string } | null>(null);
   const [pendente, iniciar] = useTransition();
   const dialogoRef = useRef<HTMLDialogElement>(null);
+  // Largura real da trilha dos meses e medidor de texto, para escolher nome inteiro ou sigla nas barras.
+  const trilhaRef = useRef<HTMLTableCellElement>(null);
+  const [larguraTrilha, setLarguraTrilha] = useState(908);
+  const [medir, setMedir] = useState<Medidor>(() => MEDIDOR_ESTIMADO);
+  useEffect(() => {
+    const el = trilhaRef.current;
+    if (!el) return;
+    const observador = new ResizeObserver(([e]) => setLarguraTrilha(e.contentRect.width));
+    observador.observe(el);
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (ctx) {
+      const familia = getComputedStyle(el).fontFamily;
+      const real: Medidor = (t, tamanho) => {
+        ctx.font = `500 ${tamanho}px ${familia}`;
+        return ctx.measureText(t).width;
+      };
+      setMedir(() => real);
+      // A fonte Inter pode chegar depois: mede de novo quando ela carregar.
+      document.fonts?.ready.then(() => setMedir(() => (t: string, tamanho: number) => real(t, tamanho)));
+    }
+    return () => observador.disconnect();
+  }, []);
   const conflitosSet = new Set(conflitos);
 
   useEffect(() => {
@@ -169,10 +196,10 @@ export function QuadroRodizio({
   }
 
   const nomeResidente = residentes.find((r) => r.id === edicao?.residenteId)?.nome ?? "";
-  const grupos = (["R1", "R2", "R3"] as const).map((a) => ({
-    ano: a,
-    residentes: residentes.filter((r) => r.ano === a),
-  }));
+  // Externos por último, e o grupo só aparece se houver algum.
+  const grupos = (["R1", "R2", "R3", "E"] as const)
+    .map((a) => ({ ano: a, residentes: residentes.filter((r) => r.ano === a) }))
+    .filter((g) => g.ano !== "E" || g.residentes.length > 0);
 
   // Escala horizontal: cada dia do ano é uma fração da largura da trilha.
   const inicioAno = Date.UTC(ano, 0, 1);
@@ -228,7 +255,7 @@ export function QuadroRodizio({
               <th scope="col" className="sticky left-0 z-20 bg-surface px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 Residente
               </th>
-              <th scope="col" className="p-0">
+              <th scope="col" ref={trilhaRef} className="p-0">
                 <div className="grid grid-cols-12">
                   {MESES.map((m, i) => (
                     <span
@@ -310,13 +337,19 @@ export function QuadroRodizio({
                           top: 5 + faixa * (alturaFaixa + 4),
                           height: alturaFaixa,
                         };
-                        const classes = `absolute z-[1] flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-2 text-left font-medium ${
-                          nFaixas > 1 ? "text-[10.5px]" : "text-xs"
-                        } ${estiloBarra(p)} ${emConflito ? "ring-2 ring-inset ring-danger" : ""}`;
+                        // Nome inteiro se couber; senão a sigla ("Fér", "HCN"); nunca "F…". Nome e datas no balão.
+                        const tamanho = nFaixas > 1 ? 10.5 : 11;
+                        const larguraPx = (largura / diasNoAno) * larguraTrilha - 2;
+                        const texto = rotuloQueCabe(rotulo, larguraPx - 12 - (emConflito ? 15 : 0), (t) => medir(t, tamanho));
+                        const sigla = texto !== "" && texto !== rotulo;
+                        const classes = `absolute z-[1] flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-left ${
+                          nFaixas > 1 ? "text-[10.5px]" : "text-[11px]"
+                        } ${sigla ? "justify-center font-semibold" : "font-medium"} ${estiloBarra(p)} ${emConflito ? "ring-2 ring-inset ring-danger" : ""}`;
                         const conteudo = (
                           <>
                             {emConflito && <TriangleAlert size={11} className="shrink-0 text-danger" aria-hidden="true" />}
-                            <span className="truncate">{rotulo}</span>
+                            <span aria-hidden="true" className="overflow-hidden">{texto}</span>
+                            <span className="sr-only">{rotulo}</span>
                           </>
                         );
                         return editavel ? (

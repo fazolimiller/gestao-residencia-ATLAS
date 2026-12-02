@@ -7,13 +7,10 @@ import { diaIso, paraDate } from "@/lib/escala/servico";
 import { corDoServico, type CorServico } from "@/lib/escala/cores";
 import { TURNO_ESCALADO } from "@/lib/escala/descricao";
 
-/**
- * Consultas do Início (painel). Tudo aqui é leitura; quem chama decide o que cada perfil vê:
- * `publicados` = true restringe a escala ao que já foi publicado (residentes e preceptores).
- */
+/** Consultas do Início (painel). Tudo aqui é leitura; quem chama decide o que cada perfil vê. */
 
 /** `horario`: turno mostrado ao lado do nome (folga e rotina de sábado e feriado), ex.: "7h–13h". */
-export type PessoaEscala = { id: string; nome: string; ano?: AnoResidencia; rascunho: boolean; horario?: string };
+export type PessoaEscala = { id: string; nome: string; ano?: AnoResidencia; horario?: string };
 
 export type LocalHoje = { id: string; nome: string; cobertura: number; pessoas: PessoaEscala[] };
 
@@ -39,21 +36,19 @@ const anos = cache(async () => {
 });
 
 /** Quem está em cada lugar num dia: escala diária, noturno, folgas e rotina (estágios ficam em `estagiosAgora`). */
-export async function hojeNoServico(hoje: string, publicados: boolean): Promise<HojeNoServico> {
+export async function hojeNoServico(hoje: string): Promise<HojeNoServico> {
   const data = paraDate(hoje);
-  const status = publicados ? { status: "PUBLISHED" as const } : {};
   const [locais, diarias, plantoes, folgas, feriado, anoPor, periodos, residentes] = await Promise.all([
     listarLocais("DAILY"),
     db.dailyAssignment.findMany({
-      where: { date: data, ...status },
-      select: { id: true, siteId: true, status: true, residentId: true, resident: { select: { user: { select: { name: true } } } } },
+      where: { date: data },
+      select: { id: true, siteId: true, residentId: true, resident: { select: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "asc" },
     }),
     db.shiftAssignment.findMany({
-      where: { shift: { date: data }, ...status },
+      where: { shift: { date: data } },
       select: {
         id: true,
-        status: true,
         residentId: true,
         shift: { select: { kind: true } },
         resident: { select: { user: { select: { name: true } } } },
@@ -65,7 +60,6 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
         status: "APPROVED",
         startDate: { lte: data },
         endDate: { gte: data },
-        ...(publicados ? { OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" as const } }] } : {}),
       },
       select: { id: true, residentId: true, period: true, resident: { select: { user: { select: { name: true } } } } },
     }),
@@ -78,11 +72,10 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
     listarResidentes(),
   ]);
 
-  const pessoa = (x: { id: string; residentId: string; status?: string; resident: { user: { name: string } } }): PessoaEscala => ({
+  const pessoa = (x: { id: string; residentId: string; resident: { user: { name: string } } }): PessoaEscala => ({
     id: x.id,
     nome: x.resident.user.name,
     ano: anoPor.get(x.residentId),
-    rascunho: x.status === "DRAFT",
   });
 
   const diaUtil = ehDiaUtil(hoje, new Set(feriado ? [hoje] : []));
@@ -93,7 +86,7 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
   const foraDaRotina = periodos.filter((p) => !p.site?.inRoutine);
   const ocupados = new Set([...diarias, ...folgas, ...foraDaRotina].map((x) => x.residentId));
   const rotina = diaUtil
-    ? residentes.filter((r) => !ocupados.has(r.id)).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano, rascunho: false }))
+    ? residentes.filter((r) => !ocupados.has(r.id)).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }))
     : plantoes
         .filter((p) => p.shift.kind !== "NIGHT")
         .map((p) => ({ ...pessoa(p), horario: p.shift.kind === "MORNING" ? "7h–13h" : "7h–19h" }));
@@ -125,17 +118,17 @@ export async function hojeNoServico(hoje: string, publicados: boolean): Promise<
 
 export type CompromissoDoDia = { dia: string; fimDeSemanaOuFeriado: boolean; itens: { rotulo: string; detalhe?: string; tipo: "diaria" | "plantao" | "folga" }[] };
 
-/** A semana de um residente (só o que já foi publicado). */
+/** A semana de um residente. */
 export async function semanaDoResidente(residenteId: string, inicio: string): Promise<CompromissoDoDia[]> {
   const fim = somarDias(inicio, 6);
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
   const [plantoes, diarias, folgas, feriados] = await Promise.all([
     db.shiftAssignment.findMany({
-      where: { residentId: residenteId, status: "PUBLISHED", shift: { date: intervalo } },
+      where: { residentId: residenteId, shift: { date: intervalo } },
       select: { shift: { select: { date: true, kind: true } } },
     }),
     db.dailyAssignment.findMany({
-      where: { residentId: residenteId, status: "PUBLISHED", date: intervalo },
+      where: { residentId: residenteId, date: intervalo },
       select: { date: true, site: { select: { name: true } } },
     }),
     db.leaveRequest.findMany({
@@ -144,7 +137,6 @@ export async function semanaDoResidente(residenteId: string, inicio: string): Pr
         status: "APPROVED",
         startDate: { lte: intervalo.lte },
         endDate: { gte: intervalo.gte },
-        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
       },
       select: { startDate: true, endDate: true },
     }),
@@ -185,16 +177,15 @@ export async function estagiosDoAno(residenteId: string, ano: number): Promise<P
   }));
 }
 
-/** Quantos itens do mês ainda estão em rascunho e em quantos dias há algo escalado. */
-export async function rascunhosDoMes(inicio: string, fim: string) {
+/** Em quantos dias do mês há algo escalado. */
+export async function diasEscaladosDoMes(inicio: string, fim: string) {
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
   const [plantoes, diarias] = await Promise.all([
-    db.shiftAssignment.findMany({ where: { shift: { date: intervalo } }, select: { status: true, shift: { select: { date: true } } } }),
-    db.dailyAssignment.findMany({ where: { date: intervalo }, select: { status: true, date: true } }),
+    db.shiftAssignment.findMany({ where: { shift: { date: intervalo } }, select: { shift: { select: { date: true } } } }),
+    db.dailyAssignment.findMany({ where: { date: intervalo }, select: { date: true } }),
   ]);
-  const rascunhos = plantoes.filter((p) => p.status === "DRAFT").length + diarias.filter((d) => d.status === "DRAFT").length;
   const dias = new Set([...plantoes.map((p) => diaIso(p.shift.date)), ...diarias.map((d) => diaIso(d.date))]);
-  return { rascunhos, diasComEscala: dias.size, totalDias: diasEntre(inicio, fim).length };
+  return { diasComEscala: dias.size, totalDias: diasEntre(inicio, fim).length };
 }
 
 export { diaDaSemanaNumero };
@@ -248,7 +239,7 @@ export async function estagiosAgora(hoje: string, dias = 15): Promise<{ grupos: 
       externo: p.site?.kind === "EXTERNAL",
       pessoas: [],
     };
-    grupo.pessoas.push({ id: p.id, nome: p.resident.user.name, ano: anoPor.get(p.residentId), rascunho: false, ate: diaIso(p.endDate) });
+    grupo.pessoas.push({ id: p.id, nome: p.resident.user.name, ano: anoPor.get(p.residentId), ate: diaIso(p.endDate) });
     grupos.set(chave, grupo);
   }
 

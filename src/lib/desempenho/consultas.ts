@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { db } from "@/lib/db";
+import { anoDaCasa } from "@/lib/virada-ano";
 import type { ConteudoFormulario, TipoFormulario } from "./formularios";
 import {
   anoDoResidenteEm,
@@ -32,7 +33,8 @@ export const obterParametros = cache(async (): Promise<ParametrosDesempenho> => 
 /** Residentes ativos com o ano de cadastro (lidos uma vez por carregamento da página). */
 const perfisDeResidentesAtivos = cache(() =>
   db.residentProfile.findMany({
-    where: { user: { active: true, role: "RESIDENT" } },
+    // Externos (ano "E") ficam fora do Desempenho.
+    where: { user: { active: true, role: "RESIDENT" }, year: { not: "E" } },
     select: { userId: true, year: true, user: { select: { name: true } } },
   }),
 );
@@ -67,9 +69,9 @@ export async function lancamentosDoResidente(residenteId: string): Promise<Lanca
     include: { term: { select: { academicYear: true, number: true } } },
   });
   return registros
-    .filter((r) => ehNumeroQuadrimestre(r.term.number))
+    .filter((r) => ehNumeroQuadrimestre(r.term.number) && anoDaCasa(r.residentYear))
     .map((r) => ({
-      anoResidente: r.residentYear,
+      anoResidente: anoDaCasa(r.residentYear)!,
       anoResidencia: r.term.academicYear,
       quadrimestre: r.term.number as NumeroQuadrimestre,
       notas: notasDoRegistro(r),
@@ -106,7 +108,9 @@ export async function residentesDoQuadrimestre(
   const lista: ResidenteLancamento[] = [];
   for (const p of perfis) {
     const lancado = porResidente.get(p.userId);
-    const anoResidente = lancado?.residentYear ?? anoDoResidenteEm(p.year, anoAtual, anoResidencia);
+    const anoCadastro = anoDaCasa(p.year);
+    if (!anoCadastro) continue;
+    const anoResidente = (lancado && anoDaCasa(lancado.residentYear)) ?? anoDoResidenteEm(anoCadastro, anoAtual, anoResidencia);
     if (!anoResidente) continue;
     lista.push({
       id: p.userId,
@@ -176,10 +180,11 @@ export async function lancamentosDaTurma(anoResidencia: number): Promise<Map<str
   });
   const porResidente = new Map<string, LancamentoHistorico[]>();
   for (const r of registros) {
-    if (!ehNumeroQuadrimestre(r.term.number)) continue;
+    const anoResidente = anoDaCasa(r.residentYear);
+    if (!ehNumeroQuadrimestre(r.term.number) || !anoResidente) continue;
     const lista = porResidente.get(r.residentId) ?? [];
     lista.push({
-      anoResidente: r.residentYear,
+      anoResidente,
       anoResidencia: r.term.academicYear,
       quadrimestre: r.term.number as NumeroQuadrimestre,
       notas: notasDoRegistro(r),

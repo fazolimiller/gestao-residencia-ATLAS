@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
+import { anoDaCasa } from "@/lib/virada-ano";
 import { formatarData } from "@/lib/datas";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { formatarDuracao, podeEditarRegistro, podeExcluirRegistro, ROTULO_TIPO, totaisPorResidente } from "@/lib/desempenho/faltas";
@@ -46,7 +47,7 @@ export default async function FaltasDoResidente({ params, searchParams }: PagePr
     orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }],
     select: SELECAO_REGISTRO,
   });
-  const totais = totaisPorResidente(registros.map((r) => ({ ...r, residentId: id }))).get(id) ?? { faltas: 0, atrasos: 0, minutosAtraso: 0 };
+  const totais = totaisPorResidente(registros.map((r) => ({ ...r, residentId: id, residentYear: anoDaCasa(r.residentYear) ?? "R1" }))).get(id) ?? { faltas: 0, atrasos: 0, minutosAtraso: 0 };
   const justificados = registros.filter((r) => r.justified).length;
   const quem = { id: usuario.id, coordenacao };
   const base = `${BASE_FALTAS}/residente/${id}`;

@@ -22,7 +22,7 @@ export default async function EditarRegistro({ params }: PageProps<"/desempenho/
   if (!registro || !podeEditarRegistro({ id: usuario.id, coordenacao }, registro)) notFound();
 
   const aceito = registro.status === "ACCEPTED";
-  const residentes = await listarResidentes();
+  const residentes = (await listarResidentes()).filter((r) => r.ano !== "E");
   const voltar = aceito ? `${BASE_FALTAS}/residente/${registro.residentId}` : coordenacao ? `${BASE_FALTAS}/apreciacao` : `${BASE_FALTAS}/registros`;
 
   return (

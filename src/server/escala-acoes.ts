@@ -7,16 +7,15 @@ import { exigirEditorDaEscala, type EditorDaEscala } from "@/lib/escala/editor-s
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeDia, paraDiaCalendario } from "@/lib/datas";
-import { dataCurta, nomeDoMes } from "@/lib/escala/descricao";
+import { dataCurta } from "@/lib/escala/descricao";
 import { COLUNAS_FOLGA, ROTULO_TURNO_FOLGA, ehColunaFolga, turnoAoRemover, turnosConflitam, type TurnoFolga } from "@/lib/escala/folga-turno";
-import { idsPorPerfil, notificar } from "@/lib/notificacoes";
+import { notificar } from "@/lib/notificacoes";
 import { colunaAplicavel, diasEntre, diaDaSemanaNumero, fimPadrao, lerColuna } from "@/lib/escala/regras";
 import {
   carregarRegrasFolga,
   diaIso,
   FOLGAS_PLANEJADAS_ATIVAS,
   gerarFolgasPlanejadas,
-  limitesDoMes,
   paraDate,
 } from "@/lib/escala/servico";
 
@@ -155,15 +154,12 @@ async function escalarUmDia(
   data: string,
   residenteId: string,
   feriados: ReadonlySet<string>,
-  publicar = false,
 ): Promise<{ resultado: Resultado; folgasPuladas: number }> {
-  // Residente liberado: entra publicado na hora. Coordenação: rascunho, até publicar o mês.
-  const status = publicar ? ("PUBLISHED" as const) : ("DRAFT" as const);
   if (!colunaAplicavel(coluna.tipo, data, feriados)) return { resultado: "inaplicavel", folgasPuladas: 0 };
 
   if (coluna.tipo === "LOCAL") {
     const criada = await db.dailyAssignment.createMany({
-      data: [{ date: paraDate(data), siteId: coluna.localId, residentId: residenteId, status }],
+      data: [{ date: paraDate(data), siteId: coluna.localId, residentId: residenteId }],
       skipDuplicates: true,
     });
     return { resultado: criada.count > 0 ? "criado" : "duplicado", folgasPuladas: 0 };
@@ -178,7 +174,7 @@ async function escalarUmDia(
   let atribuicaoId: string;
   try {
     const criada = await db.shiftAssignment.create({
-      data: { shiftId: plantao.id, residentId: residenteId, createdById: atorId, status },
+      data: { shiftId: plantao.id, residentId: residenteId, createdById: atorId },
       select: { id: true },
     });
     atribuicaoId = criada.id;
@@ -221,13 +217,10 @@ async function feriadosEntre(inicio: string, fim: string): Promise<Set<string>> 
 /** Rótulo de quem alterou, nas mensagens ao residente afetado. */
 const quemAlterou = (e: EditorDaEscala) => (e.coordenacao ? "A coordenação" : e.usuario.nome);
 
-/**
- * Alteração feita por residente liberado entra publicada na hora: o residente afetado (se não for o
- * próprio) é avisado, porque não haverá o aviso de publicação do mês.
- */
+/** Toda alteração da escala vale na hora: o residente afetado (se não for quem alterou) é avisado. */
 async function avisarAlteracao(e: EditorDaEscala, residenteId: string, texto: string) {
-  if (!e.liberado || residenteId === e.usuario.id) return;
-  await notificar([residenteId], { tipo: "SCHEDULE_CHANGED", mensagem: `${e.usuario.nome} ${texto}`, link: "/escalas/minha" });
+  if (residenteId === e.usuario.id) return;
+  await notificar([residenteId], { tipo: "SCHEDULE_CHANGED", mensagem: `${quemAlterou(e)} ${texto}`, link: "/escalas/minha" });
 }
 
 const liberacao = (e: EditorDaEscala) => (e.liberado ? { liberacao: true } : {});
@@ -262,7 +255,6 @@ export async function escalarNaCelula(
     data,
     residenteId,
     await feriadosEntre(data, data),
-    editor.liberado,
   );
   if (resultado === "inaplicavel") return { erro: MENSAGEM_INAPLICAVEL[validado.coluna.tipo] ?? "Dia não vale para esta coluna." };
   if (resultado === "duplicado") return { erro: "Este residente já está nesta célula." };
@@ -321,7 +313,7 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
   let repetidos = 0;
   let folgasPuladas = 0;
   for (const d of dias) {
-    const r = await escalarUmDia(ator.id, validado.coluna, d, v.residente, feriados, editor.liberado);
+    const r = await escalarUmDia(ator.id, validado.coluna, d, v.residente, feriados);
     if (r.resultado === "criado") criados++;
     else repetidos++;
     folgasPuladas += r.folgasPuladas;
@@ -338,7 +330,7 @@ export async function escalarEmPeriodo(_: EstadoEscala, dados: FormData): Promis
     await avisarAlteracao(editor, v.residente, `escalou você em ${criados} dia(s) entre ${periodo} (${tipoTexto(validado.coluna.tipo)}).`);
   }
   revalidarEscalas();
-  const partes = [`${criados} dia(s) escalado(s) ${editor.liberado ? "e publicado(s)" : "em rascunho"}`];
+  const partes = [`${criados} dia(s) escalado(s)`];
   if (repetidos) partes.push(`${repetidos} já estava(m) escalado(s)`);
   if (folgasPuladas) partes.push(`${folgasPuladas} folga(s) planejada(s) em férias não criada(s)`);
   return { ok: `${partes.join("; ")}.` };
@@ -435,12 +427,9 @@ export async function removerFolga(id: string, coluna?: string): Promise<EstadoE
       startDate: true,
       endDate: true,
       period: true,
-      shiftAssignment: { select: { status: true } },
     },
   });
   if (!folga || folga.status !== "APPROVED") return { erro: "Folga não encontrada." };
-  // O residente liberado só mexe no que está publicado (rascunhos são da coordenação).
-  if (editor.liberado && folga.shiftAssignment?.status === "DRAFT") return { erro: "Esta folga ainda é rascunho da coordenação." };
 
   const meio = coluna && ehColunaFolga(coluna) ? COLUNAS_FOLGA[coluna] : "FULL";
   const resto = meio === "FULL" ? null : turnoAoRemover(folga.period, meio);
@@ -496,10 +485,9 @@ export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
   const ator = editor.usuario;
   const atribuicao = await db.shiftAssignment.findUnique({
     where: { id },
-    select: { shiftId: true, residentId: true, status: true, shift: { select: { date: true, kind: true } } },
+    select: { shiftId: true, residentId: true, shift: { select: { date: true, kind: true } } },
   });
   if (!atribuicao) return { erro: "Atribuição não encontrada." };
-  if (editor.liberado && atribuicao.status === "DRAFT") return { erro: "Esta escala ainda é rascunho da coordenação." };
 
   await db.shiftAssignment.delete({ where: { id } });
   const restantes = await db.shiftAssignment.count({ where: { shiftId: atribuicao.shiftId } });
@@ -520,9 +508,8 @@ export async function removerAtribuicao(id: string): Promise<EstadoEscala> {
 export async function removerDiaria(id: string): Promise<EstadoEscala> {
   const editor = await exigirEditorDaEscala();
   const ator = editor.usuario;
-  const removida = await db.dailyAssignment.findUnique({ where: { id }, select: { residentId: true, date: true, status: true } });
+  const removida = await db.dailyAssignment.findUnique({ where: { id }, select: { residentId: true, date: true } });
   if (!removida) return { erro: "Escala não encontrada." };
-  if (editor.liberado && removida.status === "DRAFT") return { erro: "Esta escala ainda é rascunho da coordenação." };
   const apagadas = await db.dailyAssignment.deleteMany({ where: { id } });
   if (apagadas.count === 0) return { erro: "Escala não encontrada." };
   await registrarAuditoria({
@@ -535,48 +522,6 @@ export async function removerDiaria(id: string): Promise<EstadoEscala> {
   await avisarAlteracao(editor, removida.residentId, `tirou você da escala diária de ${dataCurta(diaIso(removida.date))}.`);
   revalidarEscalas();
   return { ok: "Removido da escala diária." };
-}
-
-// ---------------------------------------------------------------------------
-// Publicação
-// ---------------------------------------------------------------------------
-
-/** Publica todos os plantões e escalas diárias em rascunho do mês e registra no histórico. */
-export async function publicarMes(mes: string): Promise<EstadoEscala> {
-  const ator = await exigirPermissao("escala.gerenciar");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return { erro: "Mês inválido." };
-  const { inicio, fim } = limitesDoMes(mes);
-  const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
-  const agora = new Date();
-
-  const [plantoes, diarias] = await db.$transaction([
-    db.shiftAssignment.updateMany({
-      where: { shift: { date: intervalo }, status: "DRAFT" },
-      data: { status: "PUBLISHED" },
-    }),
-    db.dailyAssignment.updateMany({ where: { date: intervalo, status: "DRAFT" }, data: { status: "PUBLISHED" } }),
-  ]);
-  if (plantoes.count === 0 && diarias.count === 0) return { erro: "Não há itens em rascunho neste mês." };
-
-  await db.schedulePublication.create({
-    data: { month: mes, publishedById: ator.id, publishedAt: agora, shifts: plantoes.count, dailyAssignments: diarias.count },
-  });
-  await registrarAuditoria({
-    atorId: ator.id,
-    acao: "escala.publicada",
-    entidade: "schedule",
-    resumo: { mes, plantoes: plantoes.count, diarias: diarias.count },
-  });
-  const destinatarios = (await idsPorPerfil(["COORDINATOR", "PRECEPTOR", "RESIDENT"])).filter((id) => id !== ator.id);
-  await notificar(destinatarios, {
-    tipo: "SCHEDULE_PUBLISHED",
-    mensagem: `A escala de ${nomeDoMes(mes)} foi publicada.`,
-    link: `/escalas/mes?mes=${mes}`,
-  });
-  revalidarEscalas();
-  return {
-    ok: `Escala de ${nomeDoMes(mes)} publicada: ${plantoes.count} atribuição(ões) de plantão e ${diarias.count} de escala diária.`,
-  };
 }
 
 // ---------------------------------------------------------------------------

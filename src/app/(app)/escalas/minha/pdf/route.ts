@@ -11,7 +11,7 @@ import { carregarMinhaEscala, montarPdfIndividual } from "@/lib/escala/minha-ser
 export const runtime = "nodejs";
 
 /**
- * Exporta em PDF a escala do mês de quem está logado (só residentes, só o que foi publicado).
+ * Exporta em PDF a escala do mês de quem está logado (só residentes).
  * Não recebe o id de ninguém: cada residente só baixa a própria escala.
  */
 export async function GET(request: Request) {

@@ -9,7 +9,6 @@ const TODAS: Acao[] = [
   "cadastros.gerenciar",
   "escala.gerenciar",
   "escala.ver_publicada",
-  "escala.ver_rascunho",
   "folga.pedir",
   "folga.decidir",
   "aviso.publicar",
@@ -101,11 +100,10 @@ describe("matriz de permissões", () => {
     expect(podeFazer("RESIDENT", "biblioteca.enviar")).toBe(false);
   });
 
-  it("somente a coordenação publica aviso, decide folga e vê rascunho e auditoria", () => {
+  it("somente a coordenação publica aviso, decide folga e vê auditoria", () => {
     for (const perfil of ["PRECEPTOR", "RESIDENT"] as const) {
       expect(podeFazer(perfil, "aviso.publicar")).toBe(false);
       expect(podeFazer(perfil, "folga.decidir")).toBe(false);
-      expect(podeFazer(perfil, "escala.ver_rascunho")).toBe(false);
       expect(podeFazer(perfil, "auditoria.ver")).toBe(false);
       expect(podeFazer(perfil, "usuarios.gerenciar")).toBe(false);
     }

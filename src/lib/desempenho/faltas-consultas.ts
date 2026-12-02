@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { listarResidentes } from "@/lib/escala/consultas";
 import { totaisPorResidente, type TotaisResidente } from "@/lib/desempenho/faltas";
-import type { AnoResidente } from "@/lib/virada-ano";
+import { anoDaCasa, type AnoResidente } from "@/lib/virada-ano";
 
 /** Registros aguardando a apreciação da coordenação (aviso no menu e no Início). */
 export function contarPendentesFaltas(): Promise<number> {
@@ -13,7 +13,11 @@ export type LinhaQuadro = { id: string; nome: string; ano: AnoResidente; totais:
 
 /** Quadro: todos os residentes ativos (egressos ficam de fora), com os totais do ano escolhido. */
 export async function carregarQuadro(ano?: AnoResidente): Promise<LinhaQuadro[]> {
-  const residentes = await listarResidentes();
+  // Externos (ano "E") ficam fora de Faltas e Atrasos.
+  const residentes = (await listarResidentes()).flatMap((r) => {
+    const ano = anoDaCasa(r.ano);
+    return ano ? [{ ...r, ano }] : [];
+  });
   const registros = await db.attendanceRecord.findMany({
     where: {
       status: "ACCEPTED",
@@ -23,7 +27,10 @@ export async function carregarQuadro(ano?: AnoResidente): Promise<LinhaQuadro[]>
     },
     select: { residentId: true, kind: true, status: true, justified: true, residentYear: true, lateMinutes: true },
   });
-  const totais = totaisPorResidente(registros, ano);
+  const totais = totaisPorResidente(
+    registros.map((x) => ({ ...x, residentYear: anoDaCasa(x.residentYear) ?? "R1" })),
+    ano,
+  );
   return residentes.map((r) => ({
     id: r.id,
     nome: r.nome,

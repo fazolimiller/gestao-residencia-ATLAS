@@ -8,6 +8,7 @@ import { BotaoAcao } from "@/components/ui/botao-acao";
 import { paraDate } from "@/lib/escala/servico";
 import { confirmarRegrasExemplo, recalcularFolgas } from "@/server/escala-acoes";
 import { EditorRegras, type CelulaRegra } from "./editor-regras";
+import { anoDaCasa } from "@/lib/virada-ano";
 
 export const metadata: Metadata = { title: "Regras de folga" };
 
@@ -42,13 +43,11 @@ export default async function RegrasFolga() {
     ).map((u) => [u.id, u.name]),
   );
 
-  const iniciais: CelulaRegra[] = regras.map((r) => ({
-    ano: r.year,
-    tipoDia: r.dayType,
-    dias: r.offsetDays,
-    ativa: r.active,
-    exemplo: r.isExample,
-  }));
+  // Regras de folga valem para R1 a R3 (não há regra para Externos).
+  const iniciais: CelulaRegra[] = regras.flatMap((r) => {
+    const ano = anoDaCasa(r.year);
+    return ano ? [{ ano, tipoDia: r.dayType, dias: r.offsetDays, ativa: r.active, exemplo: r.isExample }] : [];
+  });
   const nExemplos = regras.filter((r) => r.isExample).length;
 
   function descrever(h: (typeof historico)[number]) {

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Registrar falta ou atraso" };
 export default async function NovoRegistro() {
   const usuario = await exigirPermissao("faltas.registrar");
   const coordenacao = podeFazer(usuario.perfil, "faltas.apreciar");
-  const residentes = await listarResidentes();
+  const residentes = (await listarResidentes()).filter((r) => r.ano !== "E");
 
   return (
     <>

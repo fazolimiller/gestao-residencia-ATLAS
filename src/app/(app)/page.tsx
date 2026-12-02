@@ -18,7 +18,7 @@ import {
   estagiosDoAno,
   hojeNoServico,
   estagiosAgora,
-  rascunhosDoMes,
+  diasEscaladosDoMes,
   semanaDoResidente,
   type PessoaEscala,
   type PeriodoLinha,
@@ -79,10 +79,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   // Pendências: só o que pede ação de quem está vendo.
   const pendencias: Pendencia[] = [];
-  // Os alertas da escala vão para quem edita: a coordenação e o residente liberado (este só vê o publicado).
+  // Os alertas da escala vão para quem edita: a coordenação e o residente liberado.
   const editaEscala = coordenacao || (ehResidente && (await editorDaEscala(usuario)).liberado);
   if (editaEscala) {
-    const alertas = await calcularAlertasDoMes(mesAtual, { somentePublicado: !coordenacao });
+    const alertas = await calcularAlertasDoMes(mesAtual);
     if (alertas.length > 0) {
       const faltas = new Set(alertas.filter((a) => a.codigo === "FALTA_COBERTURA").map((a) => a.data)).size;
       pendencias.push({
@@ -94,18 +94,15 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         nivel: "critico",
       });
     }
-    // Escala do mês atual ainda não publicada (ou com rascunhos): também para quem edita.
-    const rascunhoDoMes = await rascunhosDoMes(limitesDoMes(mesAtual).inicio, limitesDoMes(mesAtual).fim);
-    if (rascunhoDoMes.rascunhos > 0 || rascunhoDoMes.diasComEscala === 0) {
+    // Escala do mês atual ainda vazia: também para quem edita.
+    const doMes = await diasEscaladosDoMes(limitesDoMes(mesAtual).inicio, limitesDoMes(mesAtual).fim);
+    if (doMes.diasComEscala === 0) {
       pendencias.push({
         href: `/escalas/mes?mes=${mesAtual}`,
-        titulo: `Escala de ${nomeDoMes(mesAtual).split(" ")[0]} não publicada`,
-        texto:
-          rascunhoDoMes.diasComEscala === 0
-            ? "Nenhum dia escalado ainda"
-            : `${rascunhoDoMes.rascunhos} item(ns) em rascunho, aguardando publicação`,
-        numero: String(rascunhoDoMes.diasComEscala),
-        legenda: `de ${rascunhoDoMes.totalDias} dias`,
+        titulo: `Escala de ${nomeDoMes(mesAtual).split(" ")[0]} vazia`,
+        texto: "Nenhum dia escalado ainda",
+        numero: "0",
+        legenda: `de ${doMes.totalDias} dias`,
         nivel: "neutro",
       });
     }
@@ -175,7 +172,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         <div className="order-2 flex min-w-0 flex-col gap-6 lg:order-1">
           {/* Mesma ordem para todos: Hoje no serviço, Estágios do mês e pendências. O residente vê antes a própria escala. */}
           {ehResidente && <SuaEscala residenteId={usuario.id} hoje={hoje} />}
-          <HojeNoServicoCartao dia={diaNoServico} hoje={hoje} publicados={!coordenacao} />
+          <HojeNoServicoCartao dia={diaNoServico} hoje={hoje} />
           <EstagiosDoMes hoje={hoje} />
 
           <BlocoInicio titulo="Precisa da sua atenção">
@@ -268,10 +265,10 @@ function Pessoa({ p, compacta = false }: { p: PessoaEscala; compacta?: boolean }
     <span
       className={`inline-flex max-w-full items-center gap-1.5 text-xs font-medium ${
         compacta
-          ? `${p.rascunho ? "text-ink-secondary underline decoration-dashed underline-offset-2" : "text-ink"}`
-          : `rounded-md border py-0.5 pl-1 pr-2 ${p.rascunho ? "border-dashed border-ink-muted/50 bg-bg text-ink-secondary" : "border-line bg-surface text-ink"}`
+          ? "text-ink"
+          : "rounded-md border border-line bg-surface py-0.5 pl-1 pr-2 text-ink"
       }`}
-      title={p.rascunho ? `${p.nome} (rascunho)` : p.nome}
+      title={p.nome}
     >
       {p.ano && <EtiquetaAno ano={p.ano} />}
       <span className="truncate">{nomeCurto(p.nome)}</span>
@@ -334,8 +331,8 @@ function SeletorDia({ dia, hoje }: { dia: string; hoje: string }) {
   );
 }
 
-async function HojeNoServicoCartao({ dia, hoje, publicados }: { dia: string; hoje: string; publicados: boolean }) {
-  const h = await hojeNoServico(dia, publicados);
+async function HojeNoServicoCartao({ dia, hoje }: { dia: string; hoje: string }) {
+  const h = await hojeNoServico(dia);
   const ehHoje = dia === hoje;
   const blocos: { nome: string; selo?: { texto: string; tom: "ok" | "falta" | "neutro" }; pessoas: PessoaEscala[]; faltam?: number }[] = [
     ...(h.diaUtil
@@ -439,7 +436,7 @@ async function EstagiosDoMes({ hoje }: { hoje: string }) {
               {trocas.map((t) => (
                 <li key={t.id} className="text-[13px]">
                   <span className="flex items-center justify-between gap-2">
-                    <Pessoa p={{ id: t.id, nome: t.nome, ano: t.ano, rascunho: false }} />
+                    <Pessoa p={{ id: t.id, nome: t.nome, ano: t.ano }} />
                     <span className="shrink-0 text-xs font-semibold tabular-nums text-petrol-text">
                       {SEMANA[diaDaSemanaNumero(t.inicio)]} {diaMes(t.inicio)}
                     </span>
@@ -464,7 +461,7 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
     semanaDoResidente(residenteId, hoje),
     estagiosDoAno(residenteId, ano),
     db.shiftAssignment.findFirst({
-      where: { residentId: residenteId, status: "PUBLISHED", shift: { date: { gt: paraDate(hoje) } } },
+      where: { residentId: residenteId, shift: { date: { gt: paraDate(hoje) } } },
       orderBy: { shift: { date: "asc" } },
       select: { shift: { select: { date: true, kind: true } } },
     }),
@@ -473,7 +470,6 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
         residentId: residenteId,
         status: "APPROVED",
         endDate: { gt: paraDate(hoje) },
-        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
       },
       orderBy: { startDate: "asc" },
       select: { startDate: true, origin: true },
@@ -495,7 +491,7 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
           valor: `${TURNO_ESCALADO[proximoPlantao.shift.kind].rotulo} · ${SEMANA[diaDaSemanaNumero(diaIso(proximoPlantao.shift.date))]} ${diaMes(diaIso(proximoPlantao.shift.date))}`,
           detalhe: TURNO_ESCALADO[proximoPlantao.shift.kind].horario,
         }
-      : { rotulo: "Próxima escala", valor: "Nenhuma publicada", detalhe: "Rotina de sábado e feriado ou noturno" },
+      : { rotulo: "Próxima escala", valor: "Nenhuma marcada", detalhe: "Rotina de sábado e feriado ou noturno" },
     proximaFolga
       ? {
           rotulo: "Próxima folga",

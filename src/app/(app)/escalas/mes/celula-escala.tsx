@@ -12,7 +12,6 @@ export type ItemCelula = {
   id: string;
   tipo: "diaria" | "plantao" | "folga";
   nome: string;
-  rascunho: boolean;
   alerta: boolean;
   /** Texto pequeno ao lado do nome (ex.: "planejada", "até 23/12"). */
   detalhe?: string;
@@ -39,6 +38,7 @@ export function CelulaEscala({
   cobertura = 0,
   grande = false,
   nomeInteiro = false,
+  soEtiqueta = false,
   contador = true,
 }: {
   coluna: string;
@@ -53,6 +53,8 @@ export function CelulaEscala({
   grande?: boolean;
   /** Mostra o nome inteiro (sem abreviar) mesmo fora da versão do celular. */
   nomeInteiro?: boolean;
+  /** Modo compacto do computador: só a etiqueta do ano (R1, R2, R3, E); o nome fica no balão e no leitor de tela. */
+  soEtiqueta?: boolean;
   /** Mostra "n/mín" no canto. Sem ele (tabela do computador), a célula só avisa quando falta gente. */
   contador?: boolean;
 }) {
@@ -109,17 +111,16 @@ export function CelulaEscala({
             <li
               key={item.id}
               data-residente={item.residenteId}
-              className={`group/item inline-flex transition-shadow data-[realce]:bg-gold/15 data-[realce]:ring-2 data-[realce]:ring-gold max-w-full items-center gap-1.5 rounded-md border pl-1 font-medium ${grande ? "py-1 pr-1 text-[13px]" : "py-0.5 pr-1.5 text-xs"} ${
-                item.rascunho ? "border-dashed border-ink-muted/50 bg-bg text-ink-secondary" : "border-line bg-surface text-ink"
-              } ${item.alerta ? "border-warning/60" : ""}`}
-              title={`${item.nome}${item.rascunho ? " (rascunho)" : ""}${item.detalhe ? ` · ${item.detalhe}` : ""}`}
+              className={`group/item inline-flex transition-shadow data-[realce]:bg-gold/15 data-[realce]:ring-2 data-[realce]:ring-gold max-w-full items-center gap-1.5 rounded-md border pl-1 font-medium ${grande ? "py-1 pr-1 text-[13px]" : "py-0.5 pr-1.5 text-xs"} border-line bg-surface text-ink ${item.alerta ? "border-warning/60" : ""}`}
+              title={`${item.nome}${item.detalhe ? ` · ${item.detalhe}` : ""}`}
             >
               {item.ano && <EtiquetaAno ano={item.ano} />}
               {item.alerta && <TriangleAlert size={12} className="shrink-0 text-warning" aria-label="Com alerta" />}
-              <span aria-hidden="true" className="truncate">{grande || nomeInteiro ? item.nome : nomeCurto(item.nome)}</span>
+              {!(soEtiqueta && item.ano && !grande) && (
+                <span aria-hidden="true" className="truncate">{grande || nomeInteiro ? item.nome : nomeCurto(item.nome)}</span>
+              )}
               <span className="sr-only">{item.nome}</span>
-              {item.rascunho && <span className="sr-only">(rascunho)</span>}
-              {item.detalhe && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
+              {item.detalhe && !(soEtiqueta && !grande) && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
               {editavel && (
                 <button
                   type="button"

@@ -7,7 +7,6 @@ import { editorDaEscala } from "@/lib/escala/editor-servidor";
 import { isoParaBr } from "@/lib/datas";
 import { db } from "@/lib/db";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
-import { BotaoAcao } from "@/components/ui/botao-acao";
 import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
 import { LegendaAnos } from "@/components/escala/etiqueta-ano";
@@ -16,7 +15,6 @@ import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consu
 import { dataCurta } from "@/lib/escala/descricao";
 import { colunaAplicavel, diaDaSemanaNumero, diasEntre, ehDiaUtil, ehDomingo, type TipoColuna } from "@/lib/escala/regras";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, normalizarMes, paraDate } from "@/lib/escala/servico";
-import { publicarMes } from "@/server/escala-acoes";
 import { folgaCobreTurno, type MeioTurno } from "@/lib/escala/folga-turno";
 import { CelulaEscala, type ItemCelula } from "./celula-escala";
 import { FormularioPeriodoEscala } from "./formulario-periodo";
@@ -30,7 +28,7 @@ const SEMANA = SEMANA_CURTA;
 // Tabela do computador: todas as colunas com a mesma largura (a confortável cabe o nome inteiro).
 const LARGURA_DIA = 96;
 const LARGURA_CONFORTAVEL = 184;
-const LARGURA_COMPACTA = 150;
+const LARGURA_COMPACTA = 120;
 // Cabeçalho preso no alto do quadro (o canto "Dia" também fica preso à esquerda).
 const CAB = "sticky z-20 border-b border-line bg-surface px-3 py-2.5 align-top";
 const CAB_CANTO = "left-0 z-30 shadow-[1px_0_0_var(--atlas-border)]";
@@ -47,8 +45,7 @@ type Coluna = {
 
 export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/mes">) {
   const usuario = await exigirUsuario();
-  // Coordenação: edita, vê rascunhos, alertas e publica. Residente liberado: edita só o publicado, e o
-  // que altera entra publicado na hora (ver `src/lib/escala/liberacao.ts`).
+  // Coordenação e residente liberado editam; toda alteração vale na hora (ver `src/lib/escala/liberacao.ts`).
   const editor = await editorDaEscala(usuario);
   const coordenacao = editor.coordenacao;
   const podeEditar = coordenacao || editor.liberado;
@@ -69,15 +66,13 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
   };
   const { inicio, fim } = limitesDoMes(mes);
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
-  const somentePublicado = coordenacao ? {} : { status: "PUBLISHED" as const };
 
-  const [locais, atribuicoesPlantao, diarias, feriadosDb, residentes, alertas, nomes, historico, folgasDb] = await Promise.all([
+  const [locais, atribuicoesPlantao, diarias, feriadosDb, residentes, alertas, nomes, folgasDb] = await Promise.all([
     listarLocais("DAILY"),
     db.shiftAssignment.findMany({
-      where: { shift: { date: intervalo }, ...somentePublicado },
+      where: { shift: { date: intervalo } },
       select: {
         id: true,
-        status: true,
         residentId: true,
         shift: { select: { date: true, kind: true } },
         resident: { select: { user: { select: { name: true } } } },
@@ -85,12 +80,11 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
       orderBy: { createdAt: "asc" },
     }),
     db.dailyAssignment.findMany({
-      where: { date: intervalo, ...somentePublicado },
+      where: { date: intervalo },
       select: {
         id: true,
         date: true,
         siteId: true,
-        status: true,
         residentId: true,
         resident: { select: { user: { select: { name: true } } } },
       },
@@ -98,19 +92,15 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     }),
     db.holiday.findMany({ where: { date: intervalo } }),
     listarResidentes(),
-    // Quem edita vê os alertas; o residente liberado, só os do que está publicado.
-    podeEditar ? calcularAlertasDoMes(mes, { somentePublicado: !coordenacao }) : Promise.resolve([]),
+    // Quem edita vê os alertas.
+    podeEditar ? calcularAlertasDoMes(mes) : Promise.resolve([]),
     mapasDeNomes(),
-    coordenacao
-      ? db.schedulePublication.findMany({ where: { month: mes }, orderBy: { publishedAt: "desc" }, take: 5 })
-      : Promise.resolve([]),
-    // Folgas aprovadas e planejadas. Folga planejada só aparece para todos depois de publicada a escala de origem.
+    // Folgas aprovadas e planejadas.
     db.leaveRequest.findMany({
       where: {
         status: "APPROVED",
         startDate: { lte: intervalo.lte },
         endDate: { gte: intervalo.gte },
-        ...(coordenacao ? {} : { OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" as const } }] }),
       },
       select: {
         id: true,
@@ -152,7 +142,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           nome: x.resident.user.name,
           ano: anoPorResidente.get(x.residentId),
           residenteId: x.residentId,
-          rascunho: x.status === "DRAFT",
           alerta: alertaPorResidenteDia.has(`${x.residentId}|${d}`),
         }));
     }
@@ -164,7 +153,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         nome: x.resident.user.name,
         ano: anoPorResidente.get(x.residentId),
         residenteId: x.residentId,
-        rascunho: x.status === "DRAFT",
         alerta: alertaPorResidenteDia.has(`${x.residentId}|${d}`),
       }));
   }
@@ -180,7 +168,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         nome: f.resident.user.name,
         ano: anoPorResidente.get(f.residentId),
         residenteId: f.residentId,
-        rascunho: false,
         alerta: false,
         detalhe:
           f.origin === "PLANNED"
@@ -190,9 +177,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               : undefined,
       }));
   }
-
-  const rascunhos =
-    atribuicoesPlantao.filter((x) => x.status === "DRAFT").length + diarias.filter((x) => x.status === "DRAFT").length;
 
   const dias = diasEntre(inicio, fim).filter((d) => {
     if (!filtroResidente) return true;
@@ -234,6 +218,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         cobertura={podeEditar && aplicavel ? coberturaDe(c) : 0}
         grande={grande}
         nomeInteiro={!compacta}
+        soEtiqueta={compacta && !grande}
         contador={grande}
       />
     );
@@ -362,7 +347,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     <>
       <CabecalhoPagina
         titulo="Escala do mês"
-        descricao={coordenacao ? "Escala diária e plantões de cada dia." : "Escala publicada do mês."}
+        descricao="Escala diária e plantões de cada dia."
         acoes={
           <>
             {podeEditar && (
@@ -383,9 +368,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                     quantos são necessários.
                   </p>
                   <p className="mt-2">
-                    {coordenacao
-                      ? 'Etiquetas com borda tracejada são rascunho: só a coordenação vê até você clicar em "Publicar escala do mês".'
-                      : "O que você alterar é publicado na hora, e o residente afetado recebe um aviso."}
+                    O que você alterar vale na hora para todos, e o residente afetado recebe um aviso.
                   </p>
                 </div>
               </details>
@@ -398,16 +381,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               <FileDown size={16} aria-hidden="true" />
               Exportar PDF
             </a>
-            {coordenacao && (
-              <BotaoAcao
-                acao={publicarMes.bind(null, mes)}
-                rotulo="Publicar escala do mês"
-                variante="primario"
-                mostrarSucesso
-                tituloConfirmacao="Publicar a escala do mês?"
-                confirmacao="Residentes e preceptores passarão a ver tudo o que está em rascunho neste mês."
-              />
-            )}
           </>
         }
       />
@@ -460,25 +433,13 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
           </span>
           Recolher fins de semana vazios
         </Link>
-        {coordenacao && (
-          <span className="ml-auto inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink-secondary">
-            <span className={`h-2 w-2 rounded-full ${rascunhos > 0 ? "bg-gold" : "bg-success"}`} aria-hidden="true" />
-            {rascunhos > 0 ? `${rascunhos} item(ns) em rascunho neste mês` : "Tudo publicado neste mês"}
-            {historico[0] && (
-              <span className="text-ink-muted">
-                · publicado em{" "}
-                {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(historico[0].publishedAt)}
-              </span>
-            )}
-          </span>
-        )}
       </div>
 
       {editor.liberado && editor.liberadoAte && (
         <p role="status" className="mb-4 rounded-xl border border-petrol/30 bg-active px-4 py-3 text-sm text-petrol-text">
           A coordenação liberou você para editar a escala diária, os plantões e as folgas até{" "}
-          <strong>{isoParaBr(editor.liberadoAte)}</strong>. O que você alterar é publicado na hora, e o residente afetado
-          recebe um aviso.
+          <strong>{isoParaBr(editor.liberadoAte)}</strong>. O que você alterar vale na hora para todos, e o residente
+          afetado recebe um aviso.
         </p>
       )}
 
@@ -612,6 +573,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
                           residentes={residentesLista}
                           editavel={podeEditar}
                           nomeInteiro={!compacta}
+                          soEtiqueta={compacta}
                         />
                       </td>
                     ))}
@@ -640,22 +602,6 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
               dataInicial={inicio}
             />
           </Cartao>
-          {coordenacao && (
-            <Cartao titulo="Histórico de publicações">
-              {historico.length === 0 ? (
-                <p>Nenhuma publicação neste mês.</p>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {historico.map((h) => (
-                    <li key={h.id}>
-                      {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(h.publishedAt)}
-                      {" — "}{h.shifts} de plantão, {h.dailyAssignments} de escala diária
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Cartao>
-          )}
         </div>
       )}
     </>

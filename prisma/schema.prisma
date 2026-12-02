@@ -19,6 +19,8 @@ enum ResidentYear {
   R1
   R2
   R3
+  /// Residente Externo: de outro programa, passando um período aqui. Não muda na virada de 01/03.
+  E
 }
 
 // Tabela de usuários (formato exigido pelo Better Auth) com campos do Atlas.
@@ -235,11 +237,6 @@ enum ShiftKind {
   NIGHT
 }
 
-enum PublicationStatus {
-  DRAFT
-  PUBLISHED
-}
-
 // Turno da folga na escala diária: o dia todo, ou só 7h–13h (manhã) ou 13h–19h (tarde).
 enum LeavePeriod {
   FULL
@@ -304,15 +301,14 @@ model Shift {
 }
 
 model ShiftAssignment {
-  id          String            @id @default(cuid())
+  id          String          @id @default(cuid())
   shiftId     String
-  shift       Shift             @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  shift       Shift           @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   residentId  String
-  resident    ResidentProfile   @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  resident    ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
   createdById String?
-  // Cada atribuição tem seu rascunho/publicação; adicionar alguém depois de publicar volta a ser rascunho.
-  status      PublicationStatus @default(DRAFT)
-  createdAt   DateTime          @default(now())
+  // Sem rascunho desde 02/12/2026: o que entra na escala já vale para todos.
+  createdAt   DateTime        @default(now())
 
   leaves LeaveRequest[]
 
@@ -323,31 +319,17 @@ model ShiftAssignment {
 
 // Escala interna diária (ex.: Centro Cirúrgico, Endoscopia, Ambulatório).
 model DailyAssignment {
-  id         String            @id @default(cuid())
-  date       DateTime          @db.Date
+  id         String          @id @default(cuid())
+  date       DateTime        @db.Date
   siteId     String
-  site       Site              @relation(fields: [siteId], references: [id])
+  site       Site            @relation(fields: [siteId], references: [id])
   residentId String
-  resident   ResidentProfile   @relation(fields: [residentId], references: [userId], onDelete: Cascade)
-  status     PublicationStatus @default(DRAFT)
-  createdAt  DateTime          @default(now())
+  resident   ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
 
   @@unique([date, siteId, residentId])
   @@index([date])
   @@map("daily_assignment")
-}
-
-// Histórico de publicações da escala (por mês).
-model SchedulePublication {
-  id               String   @id @default(cuid())
-  month            String // aaaa-mm
-  publishedById    String
-  publishedAt      DateTime @default(now())
-  shifts           Int
-  dailyAssignments Int
-
-  @@index([month])
-  @@map("schedule_publication")
 }
 
 // Regras editáveis pela coordenação: plantão em X gera folga N dias depois.

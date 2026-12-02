@@ -16,7 +16,7 @@ function primeiroDiaDaSemana(mes: string, semana: number) {
   return `${String(d.getUTCDate()).padStart(2, "0")}/${mes.slice(5)}`;
 }
 
-test("a coordenação libera um residente para editar a escala com prazo; o que ele altera entra publicado", async ({ browser }) => {
+test("a coordenação libera um residente para editar a escala com prazo; o que ele altera vale na hora", async ({ browser }) => {
   const mes = mesAlvo();
   const dia = `12/${mes.slice(5)}`;
   const admin = await (await browser.newContext()).newPage();
@@ -36,17 +36,15 @@ test("a coordenação libera um residente para editar a escala com prazo; o que 
   await expect(admin.getByText(`Liberado para editar a escala até ${isoParaBr(dataEm(10))}.`)).toBeVisible();
   await expect(linha.getByText(/Edita a escala até/)).toBeVisible();
 
-  // 2) O residente liberado edita o plantão noturno; não publica o mês nem mexe no rodízio.
+  // 2) O residente liberado edita o plantão noturno; não mexe no rodízio.
   await entrarComoResidente(liberado, "r2.2@atlas.test");
   await irPara(liberado, `/escalas/mes?mes=${mes}`);
   await expect(liberado.getByText(/A coordenação liberou você para editar/)).toBeVisible();
-  await expect(liberado.getByRole("button", { name: "Publicar escala do mês" })).toHaveCount(0);
   await liberado.getByRole("button", { name: `Adicionar residente em Noturno 19h–22h em ${dia}` }).click();
   await liberado.getByLabel(`Escolher residente para Noturno 19h–22h em ${dia}`).selectOption({ label: "Residente R3 1 (R3)" });
   await liberado.getByRole("button", { name: `Confirmar residente em Noturno 19h–22h em ${dia}` }).click();
   const linhaDia = (p: typeof liberado) => p.getByRole("row").filter({ has: p.getByRole("rowheader", { name: new RegExp(`^${dia}`) }) });
   await expect(linhaDia(liberado)).toContainText("Residente R3 1");
-  await expect(linhaDia(liberado).getByText("(rascunho)")).toHaveCount(0);
 
   // Folga de meio período: entra só na coluna 7h–13h; tirada dali, some.
   await liberado.getByRole("button", { name: `Adicionar residente em Folga 7h–13h em ${dia}` }).click();
@@ -69,7 +67,7 @@ test("a coordenação libera um residente para editar a escala com prazo; o que 
   await irPara(liberado, "/escalas/rodizio");
   await expect(liberado.getByRole("button", { name: /Adicionar estágio|Novo período/ })).toHaveCount(0);
 
-  // 3) Publicado na hora: o residente afetado vê e é avisado; outro residente vê, mas não edita.
+  // 3) Vale na hora: o residente afetado vê e é avisado; outro residente vê, mas não edita.
   await entrarComoResidente(afetado, "r3.1@atlas.test");
   await irPara(afetado, `/escalas/mes?mes=${mes}`);
   await expect(linhaDia(afetado)).toContainText("Residente R3 1");

@@ -11,7 +11,7 @@ export type LinhaEscalaPdf = {
   naoUtil: boolean;
   /** Quem está de folga de 7h às 13h e de 13h às 19h (a folga do dia inteiro entra nas duas). */
   folga: { manha: string[]; tarde: string[] };
-  /** Mesmo tamanho de `colunas` em `DadosEscalaPdf`. Nomes com "*" no fim estão em rascunho. */
+  /** Mesmo tamanho de `colunas` em `DadosEscalaPdf`. */
   celulas: string[][];
 };
 
@@ -23,8 +23,6 @@ export type DadosEscalaPdf = {
   posicaoFolga?: number;
   linhas: LinhaEscalaPdf[];
   geradoEm: string;
-  /** Se há itens em rascunho (só a coordenação vê): imprime a legenda do asterisco. */
-  temRascunho: boolean;
   /** Logo em PNG (opcional). */
   logoPng?: Uint8Array;
 };
@@ -184,9 +182,8 @@ export async function gerarPdfEscala(dados: DadosEscalaPdf): Promise<Uint8Array>
       font: regular,
       color: MUDO,
     });
-    const legenda = dados.temRascunho
-      ? "* Em rascunho: ainda não publicado (só a coordenação vê). Sombreado: fim de semana ou feriado."
-      : "Sombreado: fim de semana ou feriado. Em dia útil a rotina (7h às 19h) é de quem não está escalado; domingo não tem escala.";
+    const legenda =
+      "Sombreado: fim de semana ou feriado. Em dia útil a rotina (7h às 19h) é de quem não está escalado; domingo não tem escala.";
     p.drawText(limpar(legenda), { x: MARGEM, y: MARGEM - 10, size: 7.5, font: regular, color: MUDO });
   });
 

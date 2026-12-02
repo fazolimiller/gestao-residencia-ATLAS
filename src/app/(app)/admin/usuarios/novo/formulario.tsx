@@ -51,6 +51,7 @@ export function FormularioNovoUsuario({ googleAtivo }: { googleAtivo: boolean })
               <option value="R1">R1</option>
               <option value="R2">R2</option>
               <option value="R3">R3</option>
+              <option value="E">Externo (de outro programa)</option>
             </select>
           </div>
           <Campo rotulo="Data de início da residência" id="inicio" type="date" required />

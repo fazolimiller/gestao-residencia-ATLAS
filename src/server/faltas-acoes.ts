@@ -7,6 +7,7 @@ import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeBrasil, isoParaBr, paraDiaCalendario } from "@/lib/datas";
 import { podeFazer } from "@/lib/rbac/permissoes";
+import { anoDaCasa } from "@/lib/virada-ano";
 import { idsPorPerfil, notificar } from "@/lib/notificacoes";
 import {
   anoNaData,
@@ -52,7 +53,9 @@ async function anoDoResidente(d: DadosRegistro, hoje: string) {
     select: { year: true },
   });
   if (!perfil) return { erro: "Escolha um residente ativo." } as const;
-  const ano = anoNaData(perfil.year, hoje, d.data);
+  const anoCadastro = anoDaCasa(perfil.year);
+  if (!anoCadastro) return { erro: "Residentes externos não entram em Faltas e Atrasos." } as const;
+  const ano = anoNaData(anoCadastro, hoje, d.data);
   if (!ano) return { erro: "A data é anterior ao início da residência deste residente." } as const;
   return { ano } as const;
 }

@@ -65,15 +65,11 @@ export function periodoParaRegra(p: PeriodoDb): Periodo {
   };
 }
 
-/**
- * Todos os alertas do mês, para quem edita a escala. A coordenação vê tudo, inclusive rascunhos; o
- * residente liberado (`somentePublicado`) só o que já foi publicado, que é o que ele enxerga e edita.
- */
-export async function calcularAlertasDoMes(mes: string, opcoes: { somentePublicado?: boolean } = {}): Promise<Alerta[]> {
+/** Todos os alertas do mês, para quem edita a escala. */
+export async function calcularAlertasDoMes(mes: string): Promise<Alerta[]> {
   const { inicio, fim } = limitesDoMes(mes);
   const dIni = paraDate(inicio);
   const dFim = paraDate(fim);
-  const publicado = opcoes.somentePublicado ? { status: "PUBLISHED" as const } : {};
 
   const [plantoesDb, periodosDb, feriadosDb, locaisDb, diariasDb] = await Promise.all([
     db.shift.findMany({
@@ -82,7 +78,7 @@ export async function calcularAlertasDoMes(mes: string, opcoes: { somentePublica
         id: true,
         date: true,
         kind: true,
-        assignments: { where: publicado, select: { id: true, residentId: true } },
+        assignments: { select: { id: true, residentId: true } },
       },
     }),
     db.rotation.findMany({
@@ -102,12 +98,11 @@ export async function calcularAlertasDoMes(mes: string, opcoes: { somentePublica
       select: { id: true, name: true, dailyCoverage: true },
     }),
     db.dailyAssignment.findMany({
-      where: { date: { gte: dIni, lte: dFim }, ...publicado },
+      where: { date: { gte: dIni, lte: dFim } },
       select: { id: true, date: true, siteId: true, residentId: true },
     }),
   ]);
-  // Plantão sem ninguém visível (só rascunho, para o residente liberado) não conta.
-  const plantoes = opcoes.somentePublicado ? plantoesDb.filter((p) => p.assignments.length > 0) : plantoesDb;
+  const plantoes = plantoesDb;
 
   const atribuidos: PlantaoAtribuido[] = plantoes.flatMap((p) =>
     p.assignments.map((a) => ({

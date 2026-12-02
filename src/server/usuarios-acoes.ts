@@ -25,7 +25,7 @@ const esquemaNovo = z
     nome: z.string().trim().min(3, "Informe o nome completo.").max(120),
     email: z.string().trim().toLowerCase().email("Informe um e-mail válido."),
     perfil: z.enum(["COORDINATOR", "PRECEPTOR", "RESIDENT"], { error: "Escolha o perfil." }),
-    ano: z.enum(["R1", "R2", "R3"]).optional(),
+    ano: z.enum(["R1", "R2", "R3", "E"]).optional(),
     inicio: z.string().optional(),
     acesso: z.enum(["google", "senha"]).default("senha"),
   })
@@ -237,7 +237,7 @@ export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> 
   return { ok: "Senha redefinida. Anote a senha temporária: ela não será exibida de novo.", senhaTemporaria: senha };
 }
 
-const esquemaSituacao = z.enum(["R1", "R2", "R3", "EGRESSO"], { error: "Escolha o ano ou Egresso." });
+const esquemaSituacao = z.enum(["R1", "R2", "R3", "E", "EGRESSO"], { error: "Escolha o ano, Externo ou Egresso." });
 
 /**
  * Ajuste manual do ano do residente (exceções à virada automática de 01/03: quem repete o ano,
@@ -287,7 +287,7 @@ export async function alterarAnoResidente(usuarioId: string, situacao: string): 
 
 /**
  * Libera (ou muda o prazo de) um residente ativo para editar a Escala do mês: escala diária,
- * plantões e folgas, publicados na hora. Sempre com prazo; vale até `ate` (aaaa-mm-dd), inclusive.
+ * plantões e folgas, que valem na hora. Sempre com prazo; vale até `ate` (aaaa-mm-dd), inclusive.
  */
 export async function liberarEdicaoEscala(usuarioId: string, ate: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");

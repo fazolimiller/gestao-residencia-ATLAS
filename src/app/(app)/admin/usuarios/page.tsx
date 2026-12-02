@@ -124,7 +124,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
             valor: conta("RESIDENT"),
             extra: (
               <span className="flex flex-wrap items-center gap-1.5">
-                {(["R1", "R2", "R3"] as const).map((a) => (
+                {(["R1", "R2", "R3", "E"] as const).map((a) => (
                   <span key={a} className="inline-flex items-center gap-1">
                     <EtiquetaAno ano={a} /> {porAno(a)}
                   </span>

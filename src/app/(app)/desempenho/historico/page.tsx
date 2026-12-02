@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, PenLine, Search } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
+import { anoDaCasa } from "@/lib/virada-ano";
 import { hojeBrasil } from "@/lib/datas";
 import { lancamentosDaTurma, lancamentosDoResidente, obterParametros } from "@/lib/desempenho/consultas";
 import {
@@ -77,7 +78,7 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
     const perfil = await db.residentProfile.findUnique({ where: { userId: usuario.id }, select: { year: true } });
     if (!perfil) redirect("/?acesso=negado");
     const abas = montarHistorico(await lancamentosDoResidente(usuario.id));
-    const aba = lerAba(filtros.aba) ?? abaInicial(abas, perfil.year);
+    const aba = lerAba(filtros.aba) ?? abaInicial(abas, anoDaCasa(perfil.year) ?? "R1");
     return (
       <>
         <CabecalhoPagina
@@ -89,7 +90,9 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
     );
   }
 
+  // Externos (ano "E") não têm Histórico.
   const residentes = await db.residentProfile.findMany({
+    where: { year: { not: "E" } },
     select: { userId: true, year: true, user: { select: { name: true, active: true } } },
   });
   const escolhido = residentes.find((r) => r.userId === filtros.residente);
@@ -106,7 +109,7 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
   // Coordenação com um residente escolhido.
   if (escolhido) {
     const abas = montarHistorico(await lancamentosDoResidente(escolhido.userId));
-    const aba = lerAba(filtros.aba) ?? abaInicial(abas, escolhido.year);
+    const aba = lerAba(filtros.aba) ?? abaInicial(abas, anoDaCasa(escolhido.year) ?? "R1");
     return (
       <>
         <CabecalhoPagina titulo="Histórico" acoes={botaoLancar} />

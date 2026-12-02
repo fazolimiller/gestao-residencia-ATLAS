@@ -81,7 +81,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/cientific
   const r = await montarRelatorio(ano, hoje);
   const totalFases = FASES.reduce((s, f) => s + r.porFase[f], 0);
   const maxMes = Math.max(1, ...r.producoesPorMes);
-  const grupos = (["R3", "R2", "R1"] as const).map((a) => ({ ano: a, lista: r.residentes.filter((x) => x.ano === a) })).filter((g) => g.lista.length);
+  const grupos = (["R3", "R2", "R1", "E"] as const).map((a) => ({ ano: a, lista: r.residentes.filter((x) => x.ano === a) })).filter((g) => g.lista.length);
 
   return (
     <>

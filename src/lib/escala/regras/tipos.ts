@@ -8,7 +8,7 @@ export type Dia = string;
  */
 export type TipoPlantao = "DAY" | "MORNING" | "NIGHT";
 
-export type AnoResidencia = "R1" | "R2" | "R3";
+export type AnoResidencia = "R1" | "R2" | "R3" | "E";
 
 export type PlantaoAtribuido = {
   atribuicaoId: string;

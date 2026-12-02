@@ -25,7 +25,7 @@ const esquemaAviso = z
     categoria: z.enum(CATEGORIAS_AVISO, { error: "Escolha a categoria." }),
     dataEvento: dataOpcional,
     publico: z.enum(["ALL", "YEAR", "ROLE"], { error: "Escolha o público." }),
-    ano: z.enum(["R1", "R2", "R3"]).optional(),
+    ano: z.enum(["R1", "R2", "R3", "E"]).optional(),
     perfil: z.enum(["COORDINATOR", "PRECEPTOR", "RESIDENT"]).optional(),
     fixado: z.boolean(),
     expiraEm: dataOpcional,

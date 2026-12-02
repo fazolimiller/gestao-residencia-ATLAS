@@ -8,7 +8,7 @@ import { normalizarMes } from "@/lib/escala/servico";
 
 export const runtime = "nodejs";
 
-/** Exporta a escala do mês em PDF. Disponível para todos os usuários logados (mesma visibilidade da tela). */
+/** Exporta a escala do mês em PDF. Disponível para todos os usuários logados. */
 export async function GET(request: Request) {
   const usuario = await obterUsuario();
   if (!usuario) return new Response("Faça login para exportar a escala.", { status: 401 });
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   const mes = normalizarMes(new URL(request.url).searchParams.get("mes"));
-  const dados = await montarEscalaParaExportar(mes, usuario);
+  const dados = await montarEscalaParaExportar(mes);
 
   const logoPng = await readFile(path.join(process.cwd(), "public", "marca", "atlas-simbolo-colorido-512.png"));
 

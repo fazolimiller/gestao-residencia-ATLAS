@@ -49,7 +49,6 @@ export async function excluirDadosVencidos(hoje: string): Promise<Record<string,
   contar("escalasDiarias", (await db.dailyAssignment.deleteMany({ where: { date: { lt: dia } } })).count);
   contar("estagios", (await db.rotation.deleteMany({ where: { endDate: { lt: dia } } })).count);
   contar("folgas", (await db.leaveRequest.deleteMany({ where: { endDate: { lt: dia } } })).count);
-  contar("publicacoesDeEscala", (await db.schedulePublication.deleteMany({ where: { publishedAt: { lt: limite } } })).count);
   contar("avisos", (await db.announcement.deleteMany({ where: { publishedAt: { lt: limite } } })).count);
   contar("notificacoes", (await db.notification.deleteMany({ where: { createdAt: { lt: limite } } })).count);
 

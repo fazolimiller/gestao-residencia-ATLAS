@@ -47,11 +47,14 @@ for (const ano of ["R1", "R2", "R3"] as const) {
     });
   }
 }
+// Um residente Externo (de outro programa, fictício): etiqueta "E", sem Desempenho e sem virada de ano.
+pessoas.push({ nome: "Residente Externo 1", email: "e.1@atlas.test", role: "RESIDENT", ano: "E" });
 
 const INICIO_POR_ANO: Record<ResidentYear, string> = {
   R1: "2026-03-01",
   R2: "2025-03-01",
   R3: "2024-03-01",
+  E: "2026-09-01",
 };
 
 const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -68,7 +71,8 @@ async function semearEscalas() {
   if ((await db.rotation.count()) > 0) return;
 
   const residentes = (
-    await db.residentProfile.findMany({ select: { userId: true, year: true, user: { select: { name: true } } } })
+    // O Externo fica fora da escala de demonstração (a coordenação o escala à mão).
+    await db.residentProfile.findMany({ where: { year: { not: "E" } }, select: { userId: true, year: true, user: { select: { name: true } } } })
   ).sort((a, b) => a.year.localeCompare(b.year) || a.user.name.localeCompare(b.user.name, "pt-BR"));
   const estagios = await db.site.findMany({ where: { uses: { has: "ROTATION" } }, orderBy: { name: "asc" } });
   const locais = Object.fromEntries((await db.site.findMany()).map((s) => [s.name, s.id]));
@@ -96,12 +100,9 @@ async function semearEscalas() {
   const feriadosSet = new Set((await db.holiday.findMany()).map((h) => h.date.toISOString().slice(0, 10)));
 
   let rodada = 0;
-  // 24 a 30/11 publicados; dezembro em rascunho.
-  const intervalo: { de: string; ate: string; status: "PUBLISHED" | "DRAFT" }[] = [
-    { de: "2026-11-24", ate: "2026-11-30", status: "PUBLISHED" },
-    { de: "2026-12-01", ate: "2026-12-31", status: "DRAFT" },
-  ];
-  for (const { de, ate, status } of intervalo) {
+  // De 24/11 a 31/12.
+  const intervalo: { de: string; ate: string }[] = [{ de: "2026-11-24", ate: "2026-12-31" }];
+  for (const { de, ate } of intervalo) {
     for (let d = dia(de); d <= dia(ate); d = new Date(d.getTime() + 86400000)) {
       const iso = d.toISOString().slice(0, 10);
       const semana = d.getUTCDay();
@@ -126,7 +127,7 @@ async function semearEscalas() {
           // Escolha determinística, mas espalhada entre os anos, sem repetir o residente no dia.
           rodada += 7;
           const r = candidatos.splice((rodada + d.getUTCDate()) % candidatos.length, 1)[0];
-          await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId, status } });
+          await db.shiftAssignment.create({ data: { shiftId: plantao.id, residentId: r.userId } });
         }
       }
 
@@ -142,7 +143,7 @@ async function semearEscalas() {
           if (!item.residente) continue;
           await db.dailyAssignment.upsert({
             where: { date_siteId_residentId: { date: d, siteId: locais[item.nome], residentId: item.residente.userId } },
-            create: { date: d, siteId: locais[item.nome], residentId: item.residente.userId, status },
+            create: { date: d, siteId: locais[item.nome], residentId: item.residente.userId },
             update: {},
           });
         }
@@ -397,6 +398,7 @@ async function semearDesempenho() {
   };
 
   for (const r of residentes) {
+    if (r.year === "E") continue; // Externo não tem Desempenho.
     const indiceHoje = ANOS.indexOf(r.year);
     // Anos anteriores (completos) e os dois quadrimestres encerrados de 2026/2027.
     for (let ano = 2026 - indiceHoje; ano <= 2026; ano++) {

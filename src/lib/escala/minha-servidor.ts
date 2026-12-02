@@ -10,21 +10,20 @@ import { ROTULO_TURNO_FOLGA } from "@/lib/escala/folga-turno";
 const SEMANA = SEMANA_CURTA;
 
 /**
- * Carrega a escala de UM residente para o calendário do mês. Só o que já foi publicado:
- * escalas diárias e plantões publicados, folgas aprovadas (as planejadas só quando o plantão de
- * origem foi publicado) e os períodos do quadro de rodízio.
+ * Carrega a escala de UM residente para o calendário do mês: escalas diárias, plantões, folgas
+ * aprovadas e os períodos do quadro de rodízio.
  */
 export async function carregarMinhaEscala(residenteId: string, mes: string, hoje: string): Promise<EntradaMinha> {
   const { inicio, fim } = intervaloCalendario(mes);
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
   const [diarias, plantoes, folgas, periodos, feriados] = await Promise.all([
     db.dailyAssignment.findMany({
-      where: { residentId: residenteId, status: "PUBLISHED", date: intervalo },
+      where: { residentId: residenteId, date: intervalo },
       select: { date: true, site: { select: { name: true } } },
       orderBy: { date: "asc" },
     }),
     db.shiftAssignment.findMany({
-      where: { residentId: residenteId, status: "PUBLISHED", shift: { date: intervalo } },
+      where: { residentId: residenteId, shift: { date: intervalo } },
       select: { shift: { select: { date: true, kind: true } } },
     }),
     db.leaveRequest.findMany({
@@ -33,7 +32,6 @@ export async function carregarMinhaEscala(residenteId: string, mes: string, hoje
         status: "APPROVED",
         startDate: { lte: intervalo.lte },
         endDate: { gte: intervalo.gte },
-        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
       },
       select: { startDate: true, endDate: true, period: true },
     }),
@@ -87,7 +85,6 @@ export async function proximasFolgas(residenteId: string, hoje: string, limite =
         residentId: residenteId,
         status: "APPROVED",
         endDate: { gte: desde },
-        OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" } }],
       },
       orderBy: { startDate: "asc" },
       take: limite,
@@ -170,5 +167,5 @@ export function montarPdfIndividual(
       ],
     }));
   const titulo = `Escala de ${nome} (${ano}) · ${nomeDoMes(entrada.mes)}`;
-  return { titulo, colunas: ["Escala diária", "Rotina e noturno", "Estágio"], linhas, geradoEm, temRascunho: false };
+  return { titulo, colunas: ["Escala diária", "Rotina e noturno", "Estágio"], linhas, geradoEm };
 }

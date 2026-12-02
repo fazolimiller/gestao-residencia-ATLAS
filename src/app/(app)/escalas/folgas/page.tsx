@@ -102,14 +102,13 @@ async function VisaoResidente({ usuarioId, hoje, troca }: { usuarioId: string; h
         createdAt: true,
       },
     }),
-    // Folgas planejadas só podem ser trocadas depois que o plantão de origem for publicado.
+    // Folgas planejadas do residente, que podem ser trocadas.
     db.leaveRequest.findMany({
       where: {
         residentId: usuarioId,
         origin: "PLANNED",
         status: "APPROVED",
         startDate: { gte: hoje },
-        shiftAssignment: { status: "PUBLISHED" },
       },
       orderBy: { startDate: "asc" },
       select: { id: true, startDate: true },

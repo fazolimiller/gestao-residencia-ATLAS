@@ -19,12 +19,13 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 type Pedido = "senha" | "ativo" | "excluir";
 
-export type SituacaoResidente = "R1" | "R2" | "R3" | "EGRESSO";
+export type SituacaoResidente = "R1" | "R2" | "R3" | "E" | "EGRESSO";
 
 const OPCOES_SITUACAO: { v: SituacaoResidente; rotulo: string; texto: string }[] = [
   { v: "R1", rotulo: "R1", texto: "Primeiro ano." },
   { v: "R2", rotulo: "R2", texto: "Segundo ano." },
   { v: "R3", rotulo: "R3", texto: "Terceiro ano." },
+  { v: "E", rotulo: "Externo (E)", texto: "Residente de outro programa: entra nas escalas e no rodízio, sem Desempenho e sem virada de ano." },
   {
     v: "EGRESSO",
     rotulo: "Egresso (concluiu a residência)",
@@ -186,9 +187,8 @@ export function AcoesUsuario({
             className="space-y-4"
           >
             <p className="text-sm text-ink-secondary">
-              {nome} poderá editar a Escala do mês (escala diária, plantões e folgas). O que alterar é publicado na hora, e
-              o residente afetado recebe um aviso. O quadro de rodízio, as regras de folga e a publicação do mês continuam só
-              da coordenação.
+              {nome} poderá editar a Escala do mês (escala diária, plantões e folgas). O que alterar vale na hora, e o
+              residente afetado recebe um aviso. O quadro de rodízio e as regras de folga continuam só da coordenação.
             </p>
             {liberacaoEscala.ate && (
               <p className="rounded-lg border border-petrol/30 bg-active px-3 py-2 text-sm text-petrol-text">

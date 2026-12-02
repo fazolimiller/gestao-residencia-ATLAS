@@ -1,7 +1,5 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { UsuarioSessao } from "@/lib/auth/sessao";
-import { podeFazer } from "@/lib/rbac/permissoes";
 import { nomeDoMes } from "@/lib/escala/descricao";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil } from "@/lib/escala/regras";
 import { diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
@@ -11,15 +9,10 @@ import { folgaCobreTurno, type MeioTurno } from "@/lib/escala/folga-turno";
 
 const SEMANA = SEMANA_CURTA;
 
-/**
- * Monta a escala do mês para exportação, com a mesma visibilidade da tela:
- * a coordenação recebe tudo (rascunhos marcados com *); os demais só o que foi publicado.
- */
-export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSessao): Promise<DadosEscalaPdf> {
-  const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
+/** Monta a escala do mês para exportação, igual à tela (todos veem a mesma escala). */
+export async function montarEscalaParaExportar(mes: string): Promise<DadosEscalaPdf> {
   const { inicio, fim } = limitesDoMes(mes);
   const intervalo = { gte: paraDate(inicio), lte: paraDate(fim) };
-  const somentePublicado = coordenacao ? {} : { status: "PUBLISHED" as const };
 
   const [locais, plantoes, diarias, feriadosDb, folgas] = await Promise.all([
     db.site.findMany({
@@ -28,17 +21,16 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
       select: { id: true, name: true },
     }),
     db.shiftAssignment.findMany({
-      where: { shift: { date: intervalo }, ...somentePublicado },
+      where: { shift: { date: intervalo } },
       select: {
-        status: true,
         shift: { select: { date: true, kind: true } },
         resident: { select: { user: { select: { name: true } } } },
       },
       orderBy: { createdAt: "asc" },
     }),
     db.dailyAssignment.findMany({
-      where: { date: intervalo, ...somentePublicado },
-      select: { date: true, siteId: true, status: true, resident: { select: { user: { select: { name: true } } } } },
+      where: { date: intervalo },
+      select: { date: true, siteId: true, resident: { select: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "asc" },
     }),
     db.holiday.findMany({ where: { date: intervalo }, select: { date: true, name: true } }),
@@ -47,18 +39,10 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
         status: "APPROVED",
         startDate: { lte: intervalo.lte },
         endDate: { gte: intervalo.gte },
-        // Folga planejada só entra quando o plantão de origem já foi publicado (para quem não é da coordenação).
-        ...(coordenacao ? {} : { OR: [{ shiftAssignmentId: null }, { shiftAssignment: { status: "PUBLISHED" as const } }] }),
       },
       select: { startDate: true, endDate: true, period: true, resident: { select: { user: { select: { name: true } } } } },
     }),
   ]);
-
-  let temRascunho = false;
-  const marca = (nome: string, rascunho: boolean) => {
-    if (rascunho) temRascunho = true;
-    return rascunho ? `${nome} *` : nome;
-  };
 
   const feriados = new Map(feriadosDb.map((f) => [diaIso(f.date), f.name]));
   const feriadosSet = new Set(feriados.keys());
@@ -85,15 +69,15 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
       ...locais.map((l) =>
         diarias
           .filter((x) => diaIso(x.date) === d && x.siteId === l.id)
-          .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
+          .map((x) => x.resident.user.name),
       ),
       plantoes
         .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "NIGHT")
-        .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
+        .map((x) => x.resident.user.name),
       ...(["MORNING", "DAY"] as const).map((tipo) =>
         plantoes
           .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === tipo)
-          .map((x) => marca(x.resident.user.name, x.status === "DRAFT")),
+          .map((x) => x.resident.user.name),
       ),
     ],
   }));
@@ -109,6 +93,5 @@ export async function montarEscalaParaExportar(mes: string, usuario: UsuarioSess
       dateStyle: "short",
       timeStyle: "short",
     }).format(new Date()),
-    temRascunho,
   };
 }

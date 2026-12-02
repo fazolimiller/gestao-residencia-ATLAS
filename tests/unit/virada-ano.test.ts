@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  anoDaCasa,
   cicloDaData,
   fimDoCicloAnterior,
   instanteInicioDoCiclo,
@@ -67,5 +68,13 @@ describe("virada", () => {
     expect(resumoDaVirada(m, 2027)).toBe(
       "Virada do ano 2027/2028 aplicada: 2 R1 passaram a R2, 0 R2 passaram a R3 e 1 R3 concluiu a residência. Confira em Usuários e corrija as exceções.",
     );
+  });
+});
+
+describe("residente Externo (E)", () => {
+  it("não tem ano da residência daqui: fica fora da virada e do Desempenho", () => {
+    expect(anoDaCasa("E")).toBeNull();
+    expect(anoDaCasa("R1")).toBe("R1");
+    expect(anoDaCasa("R3")).toBe("R3");
   });
 });

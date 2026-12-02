@@ -51,7 +51,7 @@ export function FormularioPedido({
             {planejadas.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}
           </select>
           {planejadas.length === 0 && (
-            <p className="mt-1 text-xs text-ink-muted">Você não tem folgas planejadas publicadas para trocar.</p>
+            <p className="mt-1 text-xs text-ink-muted">Você não tem folgas planejadas para trocar.</p>
           )}
         </div>
       )}

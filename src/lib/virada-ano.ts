@@ -8,6 +8,14 @@
  */
 
 export type AnoResidente = "R1" | "R2" | "R3";
+
+/**
+ * O ano do cadastro como ano da residência daqui. O Externo ("E", residente de outro programa) não tem:
+ * fica fora da virada de 01/03 e do Desempenho (Histórico, Avaliação, Feedback, Faltas e Atrasos).
+ */
+export function anoDaCasa(ano: string): AnoResidente | null {
+  return ano === "R1" || ano === "R2" || ano === "R3" ? ano : null;
+}
 /** Situação do residente: um dos anos ou egresso (concluiu a residência). */
 export type SituacaoResidente = AnoResidente | "EGRESSO";
 

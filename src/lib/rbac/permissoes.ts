@@ -12,7 +12,6 @@ export type Acao =
   | "cadastros.gerenciar" // serviços e feriados
   | "escala.gerenciar" // estágios, plantões, atribuição, publicação
   | "escala.ver_publicada"
-  | "escala.ver_rascunho"
   | "folga.pedir"
   | "folga.decidir"
   | "aviso.publicar"
@@ -45,7 +44,6 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "cadastros.gerenciar",
     "escala.gerenciar",
     "escala.ver_publicada",
-    "escala.ver_rascunho",
     "folga.decidir",
     "aviso.publicar",
     "aviso.ler",

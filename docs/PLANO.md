@@ -46,7 +46,7 @@ Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 - **Plantões:** data, turno, local, vagas; atribuição de residentes. Visão em calendário e em lista.
 - **Escala de feriados:** plantões vinculados a feriados cadastrados.
 - **Alertas de conflito** (não bloqueiam, avisam): dois plantões sobrepostos, plantão em dia de folga aprovada, estágios sobrepostos, residente no estágio externo escalado em plantão interno.
-- Publicação da escala (rascunho → publicada) com histórico.
+- Sem rascunho nem publicação: o que a coordenação (ou o residente liberado) escala vale na hora para todos, e o residente afetado recebe um aviso. (O fluxo de rascunho e "Publicar escala do mês" foi removido em 12/2026.)
 
 ### 3.2 Pedidos de folga (MVP)
 - Residente cria pedido (período, tipo, justificativa). Status: pendente, aprovado, recusado, cancelado.
@@ -209,7 +209,7 @@ Guardar em tabela de configuração, editável pelo administrador, com valores d
 - Contas criadas pela coordenação; primeiro acesso exige troca de senha.
 - Senhas com argon2/bcrypt, limite de tentativas, cookies httpOnly, CSRF, cabeçalhos de segurança.
 - Perfis aplicados no servidor; testes de permissão por perfil.
-- Auditoria de ações administrativas (criar/editar usuário, publicar escala, decidir folga).
+- Auditoria de ações administrativas (criar/editar usuário, alterar escala, decidir folga).
 - Minimização de dados; sem dados pessoais em logs; política de retenção definida antes de produção.
 - Desempenho (Passo 3): notas visíveis só ao próprio residente e à coordenação; feedback anônimo na tela, com aviso transparente ao residente e identificação do autor só pela coordenação, com justificativa e auditoria; ocorrências sigilosas (só quem enviou e a coordenação).
 - Antes de usar com pessoas reais: avisar a COREME e a TI da instituição e definir responsável pelos dados.

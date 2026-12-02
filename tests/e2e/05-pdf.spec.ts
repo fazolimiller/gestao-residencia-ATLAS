@@ -24,7 +24,7 @@ test.describe("Exportar a escala do mês em PDF", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test("a coordenação exporta com os rascunhos; o residente só recebe o publicado", async ({ browser }) => {
+  test("coordenação e residente exportam a mesma escala", async ({ browser }) => {
     const ctxAdmin = await browser.newContext({ acceptDownloads: true });
     const ctxResidente = await browser.newContext({ acceptDownloads: true });
     const admin = await ctxAdmin.newPage();
@@ -41,8 +41,9 @@ test.describe("Exportar a escala do mês em PDF", () => {
     const pdfResidente = await baixar(residente, "escala-residente.pdf");
     expect(pdfResidente.subarray(0, 5).toString()).toBe("%PDF-");
 
-    // Dezembro está todo em rascunho: o PDF do residente fica sem os nomes e é bem menor.
-    expect(pdfResidente.length).toBeLessThan(pdfAdmin.length);
+    // Sem rascunhos: todos recebem a mesma escala.
+    const docResidente = await PDFDocument.load(pdfResidente);
+    expect(docResidente.getPageCount()).toBe(docAdmin.getPageCount());
 
     await ctxAdmin.close();
     await ctxResidente.close();

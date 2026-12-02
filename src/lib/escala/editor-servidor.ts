@@ -11,7 +11,7 @@ export type EditorDaEscala = {
   usuario: UsuarioSessao;
   /** Coordenação: edita, publica o mês e vê tudo. */
   coordenacao: boolean;
-  /** Residente com liberação em vigor: edita, e o que altera entra publicado na hora. */
+  /** Residente com liberação em vigor: edita, e o que altera vale na hora. */
   liberado: boolean;
   /** Último dia da liberação (aaaa-mm-dd), se houver. */
   liberadoAte: string | null;

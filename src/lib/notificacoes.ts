@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 export type TipoNotificacao =
   | "LEAVE_REQUESTED"
   | "LEAVE_DECIDED"
-  | "SCHEDULE_PUBLISHED"
   | "ANNOUNCEMENT"
   | "PROJECT_ADDED"
   | "OCCURRENCE_CREATED"

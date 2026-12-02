@@ -2,8 +2,8 @@ import { ROTULO_TURNO_FOLGA, type TurnoFolga } from "@/lib/escala/folga-turno";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil, somarDias } from "@/lib/escala/regras";
 
 /**
- * Minha escala: monta o calendário do mês de um residente e o resumo, a partir do que já foi
- * publicado. Funções puras (sem banco), usadas pela tela e pelo PDF individual.
+ * Minha escala: monta o calendário do mês de um residente e o resumo, a partir da escala.
+ * Funções puras (sem banco), usadas pela tela e pelo PDF individual.
  */
 
 /** Duração de cada turno escalado: rotina de sábado e feriado (7h–19h ou 7h–13h) e noturno (19h–22h). */

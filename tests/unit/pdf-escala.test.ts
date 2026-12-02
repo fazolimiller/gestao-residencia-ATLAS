@@ -7,7 +7,6 @@ function dados(qtdDias: number, extra: Partial<DadosEscalaPdf> = {}): DadosEscal
     titulo: "Escala de dezembro de 2026",
     colunas: ["Ambulatório", "Endoscopia", "Diurno 7h–19h", "Noturno 19h–22h"],
     geradoEm: "24/11/26, 17:00",
-    temRascunho: false,
     linhas: Array.from({ length: qtdDias }, (_, i) => ({
       dia: `${String(i + 1).padStart(2, "0")}/12`,
       semana: ["ter", "qua", "qui", "sex", "sáb", "dom", "seg"][i % 7],
@@ -44,7 +43,6 @@ describe("gerarPdfEscala", () => {
           celulas: [["Ana ✓ 日本"], [], [], []],
         },
       ],
-      temRascunho: true,
     });
     const bytes = await gerarPdfEscala(estranho);
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");

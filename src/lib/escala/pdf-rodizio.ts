@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { NOME_SISTEMA, SUBTITULO } from "@/lib/marca";
 import type { CorServico } from "@/lib/escala/cores";
+import { rotuloQueCabe } from "@/lib/escala/rotulo-barra";
 
 /** Cor de uma barra: a de um serviço ou a das férias. */
 export type CorBarra = CorServico | "ferias";
@@ -196,7 +197,8 @@ export async function gerarPdfRodizio(dados: DadosRodizioPdf): Promise<Uint8Arra
       const larguraBarra = Math.max(xf - xi - 1, 1);
       pagina.drawRectangle({ x: xi + 0.5, y: yb, width: larguraBarra, height: ALTURA_BARRA, color: cor.fundo });
       if (cor.filete) pagina.drawRectangle({ x: xi + 0.5, y: yb, width: Math.min(2, larguraBarra), height: ALTURA_BARRA, color: cor.filete });
-      const texto = caber(periodo.rotulo, regular, 7, larguraBarra - 7);
+      // Nome inteiro se couber; senão a sigla (como na tela), nunca "F…".
+      const texto = rotuloQueCabe(limpar(periodo.rotulo), larguraBarra - 7, (t) => regular.widthOfTextAtSize(limpar(t), 7));
       if (texto) pagina.drawText(texto, { x: xi + 4.5, y: yb + 4, size: 7, font: regular, color: cor.texto });
     }
 

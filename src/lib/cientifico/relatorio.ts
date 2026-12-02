@@ -28,7 +28,7 @@ export type LinhaProducao = {
 
 export type LinhaResidente = {
   nome: string;
-  ano: "R1" | "R2" | "R3";
+  ano: "R1" | "R2" | "R3" | "E";
   ativos: number;
   papeis: string[];
   situacao: SituacaoResidente;
@@ -192,7 +192,7 @@ export async function montarRelatorio(ano: number, hoje: Date): Promise<Relatori
   const producoesPorMes = Array.from({ length: 12 }, () => 0);
   for (const p of producoes) producoesPorMes[(p.date ?? p.createdAt).getUTCMonth()]++;
 
-  const ordemAno = ["R1", "R2", "R3", "—"];
+  const ordemAno = ["R1", "R2", "R3", "E", "—"];
   return {
     ano,
     resumo: {

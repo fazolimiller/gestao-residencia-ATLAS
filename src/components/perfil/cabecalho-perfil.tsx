@@ -15,7 +15,7 @@ export function CabecalhoPerfil({
   email: string;
   foto: string | null;
   perfil: string;
-  ano?: "R1" | "R2" | "R3" | null;
+  ano?: "R1" | "R2" | "R3" | "E" | null;
 }) {
   return (
     <div className="flex items-center gap-4">

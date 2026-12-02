@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { hojeBrasil } from "@/lib/datas";
 import { idsPorPerfil, notificar } from "@/lib/notificacoes";
-import { cicloDaData, fimDoCicloAnterior, mudancasDaVirada, resumoDaVirada } from "@/lib/virada-ano";
+import { anoDaCasa, cicloDaData, fimDoCicloAnterior, mudancasDaVirada, resumoDaVirada } from "@/lib/virada-ano";
 
 /** Ciclo já conferido neste processo: depois da primeira vez, nem consulta o banco. */
 let cicloConferido: number | null = null;
@@ -22,14 +22,15 @@ export async function aplicarViradaSePreciso(): Promise<void> {
     return;
   }
 
+  // Externos (ano "E") não mudam na virada.
   const residentes = await db.residentProfile.findMany({
-    where: { user: { role: "RESIDENT", active: true } },
+    where: { user: { role: "RESIDENT", active: true }, year: { in: ["R1", "R2", "R3"] } },
     select: { userId: true, year: true, startDate: true, user: { select: { createdAt: true } } },
   });
   const mudancas = mudancasDaVirada(
     residentes.map((r) => ({
       id: r.userId,
-      ano: r.year,
+      ano: anoDaCasa(r.year) ?? "R1", // a consulta já deixou os Externos de fora
       inicio: r.startDate.toISOString().slice(0, 10),
       criadoEm: r.user.createdAt,
     })),

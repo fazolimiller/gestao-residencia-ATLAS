@@ -30,7 +30,7 @@ const ROTULO_PERIODO: Record<TipoPeriodo, string> = { INTERNAL: "Interno", EXTER
 
 /**
  * Minha escala (residente): o mês em calendário ou em lista (no celular, calendário compacto com o dia tocado embaixo),
- * o estágio atual com o progresso, o resumo do mês e as folgas. Só o que já foi publicado.
+ * o estágio atual com o progresso, o resumo do mês e as folgas.
  */
 export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/minha">) {
   const usuario = await exigirUsuario();
@@ -69,7 +69,7 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
     <>
       <CabecalhoPagina
         titulo="Minha escala"
-        descricao={`${usuario.nome} · ${perfil.year} · mostra só o que já foi publicado.`}
+        descricao={`${usuario.nome} · ${perfil.year}`}
         acoes={
           <>
             <a
