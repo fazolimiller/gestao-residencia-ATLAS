@@ -10,6 +10,20 @@ export function nomeCurto(nome: string): string {
   return `${partes[0]} ${ultimo[0]}.`;
 }
 
+/** Partículas que não contam como sobrenome ("Ana de Souza" vira "Ana S."). */
+const PARTICULAS = new Set(["da", "das", "de", "del", "di", "do", "dos", "du", "e"]);
+
+/**
+ * Nome nos PDFs exportados: primeiro nome e a inicial do primeiro sobrenome ("João Silva Santos" vira
+ * "João S."). Nomes fictícios do tipo "Residente R1 3" ficam inteiros (no PDF não há etiqueta do ano).
+ */
+export function nomeParaPdf(nome: string): string {
+  const partes = nome.trim().split(/\s+/);
+  if (partes.length < 2 || /^\d+$/.test(partes[partes.length - 1])) return nome.trim();
+  const sobrenome = partes.slice(1).find((p) => !PARTICULAS.has(p.toLowerCase()));
+  return sobrenome ? `${partes[0]} ${sobrenome[0].toUpperCase()}.` : partes[0];
+}
+
 /** Iniciais para o avatar: "Ana Ribeiro" vira "AR" (ignora números e o ano, como "R1"). */
 export function iniciais(nome: string): string {
   return nome

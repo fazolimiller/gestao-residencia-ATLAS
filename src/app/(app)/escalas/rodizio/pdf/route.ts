@@ -8,6 +8,7 @@ import { listarResidentes } from "@/lib/escala/consultas";
 import { corDoServico } from "@/lib/escala/cores";
 import { gerarPdfRodizio, type PeriodoRodizioPdf } from "@/lib/escala/pdf-rodizio";
 import { diaIso, paraDate } from "@/lib/escala/servico";
+import { nomeParaPdf } from "@/lib/nome-curto";
 
 export const runtime = "nodejs";
 
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
     ano,
     hoje,
     geradoEm: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date()),
-    residentes: residentes.map((r) => ({ nome: r.nome, ano: r.ano, periodos: periodosPor.get(r.id) ?? [] })),
+    residentes: residentes.map((r) => ({ nome: nomeParaPdf(r.nome), ano: r.ano, periodos: periodosPor.get(r.id) ?? [] })),
     legenda: servicos.map((s) => ({ rotulo: s.kind === "EXTERNAL" ? `${s.name} (externo)` : s.name, cor: corDoServico(s.color, s.kind) })),
     logoPng: await readFile(path.join(process.cwd(), "public", "marca", "atlas-simbolo-colorido-512.png")),
   });

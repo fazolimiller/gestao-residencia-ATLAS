@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { nomeDoMes } from "@/lib/escala/descricao";
+import { nomeParaPdf } from "@/lib/nome-curto";
 import { diaDaSemanaNumero, diasEntre, ehDiaUtil } from "@/lib/escala/regras";
 import { diaIso, limitesDoMes, paraDate } from "@/lib/escala/servico";
 import type { DadosEscalaPdf, LinhaEscalaPdf } from "@/lib/escala/pdf";
@@ -51,7 +52,7 @@ export async function montarEscalaParaExportar(mes: string): Promise<DadosEscala
     ...new Set(
       folgas
         .filter((f) => diaIso(f.startDate) <= d && diaIso(f.endDate) >= d && folgaCobreTurno(f.period, meio))
-        .map((f) => f.resident.user.name),
+        .map((f) => nomeParaPdf(f.resident.user.name)),
     ),
   ];
 
@@ -69,15 +70,15 @@ export async function montarEscalaParaExportar(mes: string): Promise<DadosEscala
       ...locais.map((l) =>
         diarias
           .filter((x) => diaIso(x.date) === d && x.siteId === l.id)
-          .map((x) => x.resident.user.name),
+          .map((x) => nomeParaPdf(x.resident.user.name)),
       ),
       plantoes
         .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === "NIGHT")
-        .map((x) => x.resident.user.name),
+        .map((x) => nomeParaPdf(x.resident.user.name)),
       ...(["MORNING", "DAY"] as const).map((tipo) =>
         plantoes
           .filter((x) => diaIso(x.shift.date) === d && x.shift.kind === tipo)
-          .map((x) => x.resident.user.name),
+          .map((x) => nomeParaPdf(x.resident.user.name)),
       ),
     ],
   }));

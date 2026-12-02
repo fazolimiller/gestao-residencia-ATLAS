@@ -192,9 +192,10 @@ async function validarColunaEResidente(colunaTexto: string, residenteId: string)
 
   const residente = await db.residentProfile.findUnique({
     where: { userId: residenteId },
-    select: { user: { select: { active: true, role: true } } },
+    select: { year: true, user: { select: { active: true, role: true } } },
   });
   if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") return { erro: "Residente não encontrado, desativado ou egresso." } as const;
+  if (coluna.tipo === "LOCAL" && residente.year === "E") return { erro: "Residentes externos não entram na escala diária." } as const;
 
   if (coluna.tipo === "LOCAL") {
     const local = await db.site.findFirst({

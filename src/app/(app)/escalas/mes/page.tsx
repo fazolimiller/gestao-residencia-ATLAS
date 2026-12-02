@@ -188,6 +188,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
   });
 
   const residentesLista = residentes.map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }));
+  // Externos (ano "E") não entram na escala diária (Endoscopia, Ambulatório...): só noturno, rotina e folgas.
+  const residentesDiaria = residentesLista.filter((r) => r.ano !== "E");
   const colunasLocais = colunas.filter((c) => c.tipo === "LOCAL");
   const colunaNoturno = colunas.find((c) => c.tipo === "NIGHT")!;
   const colunasRotina = colunas.filter((c) => c.tipo === "MORNING" || c.tipo === "DAY");
@@ -213,7 +215,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         rotuloColuna={c.rotulo}
         data={d}
         itens={itensDaCelula(c, d)}
-        residentes={residentesLista}
+        residentes={c.tipo === "LOCAL" ? residentesDiaria : residentesLista}
         editavel={podeEditar && aplicavel}
         cobertura={podeEditar && aplicavel ? coberturaDe(c) : 0}
         grande={grande}
