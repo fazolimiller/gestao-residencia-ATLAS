@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
@@ -57,7 +58,17 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
         titulo="Quadro de rodízio"
         descricao="Estágios e férias de cada residente ao longo do ano."
         acoes={
-          <Segmentado rotulo="Escolher o ano" opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: `/escalas/rodizio?ano=${a}`, rotulo: a, ativo: a === ano }))} />
+          <>
+            <a
+              href={`/escalas/rodizio/pdf?ano=${ano}`}
+              download
+              className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-navy hover:border-ink-muted/40"
+            >
+              <FileDown size={16} aria-hidden="true" />
+              Exportar PDF
+            </a>
+            <Segmentado rotulo="Escolher o ano" opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: `/escalas/rodizio?ano=${a}`, rotulo: a, ativo: a === ano }))} />
+          </>
         }
       />
 

@@ -66,6 +66,7 @@ const ROTULOS: Record<string, string> = {
   "rodizio.criado": "Estágio ou férias criado",
   "rodizio.editado": "Estágio ou férias editado",
   "rodizio.excluido": "Estágio ou férias excluído",
+  "rodizio.exportado": "Quadro de rodízio exportado em PDF",
   "escala.edicao_liberada": "Edição da escala liberada para residente",
   "escala.edicao_encerrada": "Liberação da escala encerrada",
   "escala.publicada": "Escala do mês publicada",
