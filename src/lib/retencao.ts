@@ -2,7 +2,7 @@
  * Retenção de dados (funções puras, testadas em retencao.test.ts).
  *
  * Política definida pelo responsável pelos dados (termo de uso, 30/11/2026): cada registro
- * (escalas, folgas, avisos, notas, avaliações, ocorrências e anexos, faltas, auditoria) fica guardado
+ * (escalas, folgas, pedidos de troca e anexos, avisos, notas, avaliações, ocorrências e anexos, faltas, auditoria) fica guardado
  * por até 10 anos a partir da data em que foi feito. Cadastros das pessoas, trabalhos científicos com
  * seus arquivos e a Biblioteca não têm prazo: só saem quando alguém os exclui. Para mudar o prazo, altere
  * ANOS_DE_RETENCAO e o texto do termo (`src/lib/termo.ts`) juntos.

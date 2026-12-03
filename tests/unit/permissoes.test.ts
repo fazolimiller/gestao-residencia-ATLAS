@@ -9,8 +9,9 @@ const TODAS: Acao[] = [
   "cadastros.gerenciar",
   "escala.gerenciar",
   "escala.ver_publicada",
-  "folga.pedir",
-  "folga.decidir",
+  "troca.pedir",
+  "troca.ver",
+  "troca.responder",
   "aviso.publicar",
   "aviso.ler",
   "cientifico.ver",
@@ -31,10 +32,10 @@ const TODAS: Acao[] = [
   "faltas.apreciar",
 ];
 
-// O que só faz sentido para quem é avaliado ou relata: a coordenação não pede folga, não tem
+// O que só faz sentido para quem é avaliado ou relata: a coordenação não pede troca, não tem
 // histórico de notas, não dá feedback e não envia ocorrências (só responde).
 const SO_DE_QUEM_E_AVALIADO: Acao[] = [
-  "folga.pedir",
+  "troca.pedir",
   "desempenho.historico_proprio",
   "desempenho.feedback_responder",
   "ocorrencia.enviar",
@@ -45,11 +46,11 @@ function permitidas(perfil: Perfil) {
 }
 
 describe("matriz de permissões", () => {
-  it("coordenador faz tudo, exceto o que é só de quem é avaliado (folga, histórico, feedback, ocorrência)", () => {
+  it("coordenador faz tudo, exceto o que é só de quem é avaliado (troca, histórico, feedback, ocorrência)", () => {
     expect(permitidas("COORDINATOR")).toEqual(TODAS.filter((a) => !SO_DE_QUEM_E_AVALIADO.includes(a)).sort());
   });
 
-  it("preceptor vê escala, lê avisos, cria trabalhos, envia à Biblioteca, avalia, vê o próprio feedback, envia ocorrências e registra faltas", () => {
+  it("preceptor vê escala e as trocas, lê avisos, cria trabalhos, envia à Biblioteca, avalia, vê o próprio feedback, envia ocorrências e registra faltas", () => {
     expect(permitidas("PRECEPTOR")).toEqual(
       [
         "aviso.ler",
@@ -57,6 +58,7 @@ describe("matriz de permissões", () => {
         "cientifico.criar",
         "cientifico.ver",
         "escala.ver_publicada",
+        "troca.ver",
         "desempenho.avaliar",
         "desempenho.feedback_proprio",
         "ocorrencia.enviar",
@@ -65,14 +67,14 @@ describe("matriz de permissões", () => {
     );
   });
 
-  it("residente vê escala, pede folga, lê avisos, cria trabalhos, vê as próprias notas, dá feedback e envia ocorrências", () => {
+  it("residente vê escala, pede troca, lê avisos, cria trabalhos, vê as próprias notas, dá feedback e envia ocorrências", () => {
     expect(permitidas("RESIDENT")).toEqual(
       [
         "aviso.ler",
         "cientifico.criar",
         "cientifico.ver",
         "escala.ver_publicada",
-        "folga.pedir",
+        "troca.pedir",
         "desempenho.historico_proprio",
         "desempenho.feedback_responder",
         "ocorrencia.enviar",
@@ -100,17 +102,21 @@ describe("matriz de permissões", () => {
     expect(podeFazer("RESIDENT", "biblioteca.enviar")).toBe(false);
   });
 
-  it("somente a coordenação publica aviso, decide folga e vê auditoria", () => {
+  it("somente a coordenação publica aviso, responde e exclui trocas e vê auditoria", () => {
     for (const perfil of ["PRECEPTOR", "RESIDENT"] as const) {
       expect(podeFazer(perfil, "aviso.publicar")).toBe(false);
-      expect(podeFazer(perfil, "folga.decidir")).toBe(false);
+      expect(podeFazer(perfil, "troca.responder")).toBe(false);
       expect(podeFazer(perfil, "auditoria.ver")).toBe(false);
       expect(podeFazer(perfil, "usuarios.gerenciar")).toBe(false);
     }
   });
 
-  it("coordenador não pede folga (só residente)", () => {
-    expect(podeFazer("COORDINATOR", "folga.pedir")).toBe(false);
+  it("trocas: só o residente pede; residente não vê os pedidos dos outros; preceptor só lê", () => {
+    expect(podeFazer("COORDINATOR", "troca.pedir")).toBe(false);
+    expect(podeFazer("PRECEPTOR", "troca.pedir")).toBe(false);
+    expect(podeFazer("RESIDENT", "troca.ver")).toBe(false);
+    expect(podeFazer("PRECEPTOR", "troca.ver")).toBe(true);
+    expect(podeFazer("COORDINATOR", "troca.ver")).toBe(true);
   });
 
   it("ehPerfil rejeita valores desconhecidos", () => {
@@ -121,12 +127,13 @@ describe("matriz de permissões", () => {
 });
 
 describe("egresso (concluiu a residência)", () => {
-  it("só consulta: histórico próprio e trabalhos, sem escalas, folgas, avisos ou envios", () => {
+  it("só consulta: histórico próprio e trabalhos, sem escalas, trocas, avisos ou envios", () => {
     expect(podeFazer("GRADUATE", "desempenho.historico_proprio")).toBe(true);
     expect(podeFazer("GRADUATE", "cientifico.ver")).toBe(true);
     for (const acao of [
       "escala.ver_publicada",
-      "folga.pedir",
+      "troca.pedir",
+      "troca.ver",
       "aviso.ler",
       "cientifico.criar",
       "biblioteca.enviar",

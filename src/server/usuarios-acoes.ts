@@ -6,6 +6,7 @@ import { z } from "zod";
 import { auth, loginGoogleAtivo } from "@/lib/auth/auth";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
+import { apagarObjetos } from "@/lib/armazenamento";
 import { db } from "@/lib/db";
 import { motivoParaNaoExcluir } from "@/lib/exclusao-usuario";
 import { gerarSenhaTemporaria } from "@/lib/senha-temporaria";
@@ -139,7 +140,7 @@ export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
 
 /**
  * Exclui a conta de forma permanente. Remove em cascata sessões, estágios, plantões,
- * escalas diárias e folgas da pessoa. Para preservar o histórico, prefira desativar.
+ * escalas diárias, folgas e pedidos de troca da pessoa. Para preservar o histórico, prefira desativar.
  */
 export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> {
   const ator = await exigirPermissao("usuarios.gerenciar");
@@ -183,6 +184,11 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
     if (outros === 0) return { erro: "É preciso manter ao menos um coordenador ativo." };
   }
 
+  // Pedidos de troca saem junto com a conta; os anexos são apagados do armazenamento depois.
+  const anexosTrocas = await db.swapRequestAttachment.findMany({
+    where: { request: { residentId: alvo.id } },
+    select: { storageKey: true },
+  });
   try {
     await db.user.delete({ where: { id: alvo.id } });
   } catch (e) {
@@ -199,6 +205,7 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
     entidadeId: alvo.id,
     resumo: { perfil: alvo.role, ano: alvo.residentProfile?.year ?? null },
   });
+  await apagarObjetos(anexosTrocas.map((a) => a.storageKey)).catch(() => undefined);
   revalidatePath("/admin/usuarios");
   revalidatePath("/escalas", "layout");
   return { ok: "Conta excluída." };

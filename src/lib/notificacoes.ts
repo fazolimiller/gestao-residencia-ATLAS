@@ -2,8 +2,10 @@ import "server-only";
 import { db } from "@/lib/db";
 
 export type TipoNotificacao =
-  | "LEAVE_REQUESTED"
   | "LEAVE_DECIDED"
+  | "SWAP_REQUESTED"
+  | "SWAP_ANSWERED"
+  | "SWAP_DELETED"
   | "ANNOUNCEMENT"
   | "PROJECT_ADDED"
   | "OCCURRENCE_CREATED"

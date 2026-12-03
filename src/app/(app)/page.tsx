@@ -49,8 +49,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const usuario = await exigirUsuario();
   if (usuario.perfil === "GRADUATE") return <InicioEgresso nome={usuario.nome} />;
   const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
-  const ehResidente = podeFazer(usuario.perfil, "folga.pedir");
-  const decideFolgas = podeFazer(usuario.perfil, "folga.decidir");
+  const ehResidente = podeFazer(usuario.perfil, "troca.pedir");
+  const respondeTrocas = podeFazer(usuario.perfil, "troca.responder");
   const responderOcorrencias = podeFazer(usuario.perfil, "ocorrencia.responder");
   const apreciarFaltas = podeFazer(usuario.perfil, "faltas.apreciar");
 
@@ -64,9 +64,11 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     prazosVencidos(usuario.id, usuario.perfil),
     prazosProximos(usuario.id, usuario.perfil),
     pendenciasDesempenho(usuario.id, usuario.perfil, hoje),
-    decideFolgas
-      ? db.leaveRequest.count({ where: { origin: "REQUESTED", status: "PENDING" } })
-      : db.leaveRequest.count({ where: { residentId: usuario.id, origin: "REQUESTED", status: "PENDING" } }),
+    respondeTrocas
+      ? db.swapRequest.count({ where: { status: "PENDING" } })
+      : ehResidente
+        ? db.swapRequest.count({ where: { residentId: usuario.id, status: "PENDING" } })
+        : Promise.resolve(0),
     responderOcorrencias ? db.occurrence.count({ where: { status: "OPEN" } }) : Promise.resolve(0),
     apreciarFaltas ? contarPendentesFaltas() : Promise.resolve(0),
   ]);
@@ -107,11 +109,11 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       });
     }
   }
-  if (decideFolgas && pedidosPendentes > 0) {
+  if (respondeTrocas && pedidosPendentes > 0) {
     pendencias.push({
-      href: "/escalas/folgas",
-      titulo: "Pedidos de folga",
-      texto: `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} aguardando decisão`,
+      href: "/escalas/trocas",
+      titulo: "Pedidos de troca",
+      texto: `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} aguardando resposta`,
       numero: String(pedidosPendentes),
       legenda: "aguardando",
       nivel: "atencao",
@@ -119,9 +121,9 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   }
   if (ehResidente && pedidosPendentes > 0) {
     pendencias.push({
-      href: "/escalas/folgas",
-      titulo: "Seus pedidos de folga",
-      texto: `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} em análise pela coordenação`,
+      href: "/escalas/trocas",
+      titulo: "Seus pedidos de troca",
+      texto: `${pedidosPendentes} pedido${pedidosPendentes > 1 ? "s" : ""} aguardando a coordenação`,
       numero: String(pedidosPendentes),
       legenda: "em análise",
       nivel: "neutro",
@@ -152,7 +154,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const atalhos = [
     { href: "/escalas/mes", rotulo: "Escala do mês" },
     ehResidente ? { href: "/escalas/minha", rotulo: "Minha escala" } : { href: "/escalas/rodizio", rotulo: "Quadro de rodízio" },
-    { href: "/escalas/folgas", rotulo: ehResidente ? "Pedir folga" : "Folgas" },
+    { href: "/escalas/trocas", rotulo: ehResidente ? "Pedir troca" : "Trocas" },
     { href: "/cientifico/trabalhos", rotulo: "Trabalhos" },
   ];
 
@@ -498,7 +500,7 @@ async function SuaEscala({ residenteId, hoje }: { residenteId: string; hoje: str
           valor: `${SEMANA[diaDaSemanaNumero(diaIso(proximaFolga.startDate))]} ${diaMes(diaIso(proximaFolga.startDate))}`,
           detalhe: proximaFolga.origin === "PLANNED" ? "Folga planejada" : "Folga aprovada",
         }
-      : { rotulo: "Próxima folga", valor: "Nenhuma marcada", detalhe: "Peça em Folgas" },
+      : { rotulo: "Próxima folga", valor: "Nenhuma marcada", detalhe: "Peça em Trocas" },
   ];
 
   return (

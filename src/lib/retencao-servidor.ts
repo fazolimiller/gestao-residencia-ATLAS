@@ -32,8 +32,8 @@ export async function aplicarRetencaoSePreciso(hoje = hojeBrasil()): Promise<voi
 
 /**
  * Exclui os registros que passaram do prazo. Cadastros das pessoas, trabalhos científicos e
- * Biblioteca não têm prazo: só saem quando alguém os exclui. Os anexos das ocorrências saem junto
- * com elas, depois do banco.
+ * Biblioteca não têm prazo: só saem quando alguém os exclui. Os anexos das ocorrências e das trocas
+ * saem junto com elas, depois do banco.
  */
 export async function excluirDadosVencidos(hoje: string): Promise<Record<string, number>> {
   const limiteIso = limiteDeRetencao(hoje);
@@ -49,6 +49,12 @@ export async function excluirDadosVencidos(hoje: string): Promise<Record<string,
   contar("escalasDiarias", (await db.dailyAssignment.deleteMany({ where: { date: { lt: dia } } })).count);
   contar("estagios", (await db.rotation.deleteMany({ where: { endDate: { lt: dia } } })).count);
   contar("folgas", (await db.leaveRequest.deleteMany({ where: { endDate: { lt: dia } } })).count);
+  // Trocas (pela data do pedido), com os anexos.
+  const anexosTrocas = await db.swapRequestAttachment.findMany({
+    where: { request: { createdAt: { lt: limite } } },
+    select: { storageKey: true },
+  });
+  contar("trocas", (await db.swapRequest.deleteMany({ where: { createdAt: { lt: limite } } })).count);
   contar("avisos", (await db.announcement.deleteMany({ where: { publishedAt: { lt: limite } } })).count);
   contar("notificacoes", (await db.notification.deleteMany({ where: { createdAt: { lt: limite } } })).count);
 
@@ -71,7 +77,7 @@ export async function excluirDadosVencidos(hoje: string): Promise<Record<string,
 
   // Arquivos por último: se o armazenamento falhar, o banco já está limpo e o arquivo fica órfão
   // (sem link), em vez de um registro apontando para um arquivo apagado.
-  const chaves = anexos.map((a) => a.storageKey);
+  const chaves = [...anexos, ...anexosTrocas].map((a) => a.storageKey);
   try {
     await apagarObjetos(chaves);
     contar("anexos", chaves.filter(Boolean).length);

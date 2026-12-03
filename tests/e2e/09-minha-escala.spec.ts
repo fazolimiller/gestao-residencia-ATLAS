@@ -19,7 +19,7 @@ test.describe("Minha escala", () => {
     await expect(page.getByRole("heading", { name: "Minha escala", level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Estágio atual" })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Resumo de novembro/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Pedir folga" })).toHaveAttribute("href", "/escalas/folgas");
+    await expect(page.getByRole("link", { name: "Pedir troca" }).first()).toHaveAttribute("href", "/escalas/trocas");
 
     await page.getByRole("link", { name: "Lista" }).click();
     await expect(page).toHaveURL(/ver=lista/);

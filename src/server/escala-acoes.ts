@@ -388,7 +388,7 @@ async function registrarFolga(
   await notificar([residenteId], {
     tipo: "LEAVE_DECIDED",
     mensagem: `${quemAlterou(editor)} registrou uma folga para você em ${periodo}.`,
-    link: "/escalas/folgas",
+    link: "/escalas/minha",
   });
   await registrarAuditoria({
     atorId,
@@ -440,7 +440,7 @@ export async function removerFolga(id: string, coluna?: string): Promise<EstadoE
     const dia = dataCurta(diaIso(folga.startDate));
     const texto = `mudou a sua folga de ${dia} para ${ROTULO_TURNO_FOLGA[resto]}.`;
     if (folga.origin === "REQUESTED") {
-      await notificar([folga.residentId], { tipo: "LEAVE_DECIDED", mensagem: `${quemAlterou(editor)} ${texto}`, link: "/escalas/folgas" });
+      await notificar([folga.residentId], { tipo: "LEAVE_DECIDED", mensagem: `${quemAlterou(editor)} ${texto}`, link: "/escalas/minha" });
     } else {
       await avisarAlteracao(editor, folga.residentId, texto);
     }
@@ -462,7 +462,7 @@ export async function removerFolga(id: string, coluna?: string): Promise<EstadoE
     await notificar([folga.residentId], {
       tipo: "LEAVE_DECIDED",
       mensagem: `${quemAlterou(editor)} cancelou a sua folga de ${fim === ini ? dataCurta(ini) : `${dataCurta(ini)} a ${dataCurta(fim)}`}.`,
-      link: "/escalas/folgas",
+      link: "/escalas/minha",
     });
   } else {
     if (folga.origin === "PLANNED") await db.leaveRequest.update({ where: { id }, data: { status: "CANCELLED" } });

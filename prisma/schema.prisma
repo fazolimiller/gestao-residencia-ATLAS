@@ -61,6 +61,8 @@ model User {
   occurrencesReported   Occurrence[]       @relation("OccurrenceReporter")
   occurrencesInvolving  Occurrence[]       @relation("OccurrenceInvolved")
   occurrencesAnswered   Occurrence[]       @relation("OccurrenceResponder")
+  swapRequests          SwapRequest[]      @relation("SwapRequester")
+  swapRequestsAnswered  SwapRequest[]      @relation("SwapResponder")
   attendanceAsResident  AttendanceRecord[] @relation("AttendanceResident")
   attendanceReported    AttendanceRecord[] @relation("AttendanceReporter")
   attendanceReviewed    AttendanceRecord[] @relation("AttendanceReviewer")
@@ -370,6 +372,55 @@ model LeaveRequest {
 
   @@index([residentId, startDate])
   @@map("leave_request")
+}
+
+// ---------------------------------------------------------------------------
+// Trocas (Escalas › Trocas): o residente pede a troca de qualquer coisa em texto livre e a
+// coordenação responde uma única vez. É só um registro: nada aqui altera a escala; a coordenação
+// faz os ajustes à mão na Escala do mês. Respondido ou cancelado, o pedido fica no histórico.
+// ---------------------------------------------------------------------------
+
+enum SwapStatus {
+  PENDING // Aguardando resposta
+  GRANTED // Respondido: atendido
+  DENIED // Respondido: negado
+  CANCELLED // Cancelado pelo residente antes da resposta
+}
+
+model SwapRequest {
+  id            String     @id @default(cuid())
+  residentId    String
+  resident      User       @relation("SwapRequester", fields: [residentId], references: [id], onDelete: Cascade)
+  text          String
+  status        SwapStatus @default(PENDING)
+  // Resposta única da coordenação; não pode ser editada.
+  response      String?
+  respondedById String?
+  respondedBy   User?      @relation("SwapResponder", fields: [respondedById], references: [id], onDelete: SetNull)
+  respondedAt   DateTime?
+  cancelledAt   DateTime?
+  createdAt     DateTime   @default(now())
+
+  attachments SwapRequestAttachment[]
+
+  @@index([residentId, createdAt])
+  @@index([status, createdAt])
+  @@map("swap_request")
+}
+
+// Anexo (PDF ou imagem) no armazenamento privado; o download passa pelo servidor.
+model SwapRequestAttachment {
+  id         String      @id @default(cuid())
+  requestId  String
+  request    SwapRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  storageKey String      @unique
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime    @default(now())
+
+  @@index([requestId])
+  @@map("swap_request_attachment")
 }
 
 // Avisos dentro do sistema (o sino). Só o próprio usuário lê as suas.

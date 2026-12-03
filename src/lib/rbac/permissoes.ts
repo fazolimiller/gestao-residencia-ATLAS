@@ -12,8 +12,9 @@ export type Acao =
   | "cadastros.gerenciar" // serviços e feriados
   | "escala.gerenciar" // estágios, plantões, atribuição, publicação
   | "escala.ver_publicada"
-  | "folga.pedir"
-  | "folga.decidir"
+  | "troca.pedir" // pedir troca (Escalas › Trocas) e ver os próprios pedidos
+  | "troca.ver" // ver todos os pedidos de troca
+  | "troca.responder" // responder ou excluir pedidos de troca em aberto
   | "aviso.publicar"
   | "aviso.ler"
   | "cientifico.ver" // trabalhos, Biblioteca e Modelos (todos veem e baixam)
@@ -44,7 +45,8 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "cadastros.gerenciar",
     "escala.gerenciar",
     "escala.ver_publicada",
-    "folga.decidir",
+    "troca.ver",
+    "troca.responder",
     "aviso.publicar",
     "aviso.ler",
     "cientifico.ver",
@@ -63,6 +65,7 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
   ],
   PRECEPTOR: [
     "escala.ver_publicada",
+    "troca.ver",
     "aviso.ler",
     "cientifico.ver",
     "cientifico.criar",
@@ -74,7 +77,7 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
   ],
   RESIDENT: [
     "escala.ver_publicada",
-    "folga.pedir",
+    "troca.pedir",
     "aviso.ler",
     "cientifico.ver",
     "cientifico.criar",

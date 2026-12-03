@@ -12,7 +12,7 @@ import {
   Library,
   CalendarClock,
   CalendarDays,
-  CalendarOff,
+  ArrowLeftRight,
   ClipboardCheck,
   FlaskConical,
   History,
@@ -48,7 +48,7 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/escalas/rodizio", rotulo: "Quadro de rodízio", icone: LayoutGrid },
       { href: "/escalas/mes", rotulo: "Escala do mês", icone: CalendarClock },
       { href: "/escalas/minha", rotulo: "Minha escala", icone: UserRound },
-      { href: "/escalas/folgas", rotulo: "Folgas", icone: CalendarOff },
+      { href: "/escalas/trocas", rotulo: "Trocas", icone: ArrowLeftRight },
       // Regras de folga: fora do menu por enquanto (as folgas estão sendo lançadas à mão). A página
       // /escalas/regras-folga continua existindo; decisão definitiva pendente em docs/PLANO.md.
       // { href: "/escalas/regras-folga", rotulo: "Regras de folga", icone: SlidersHorizontal, admin: true },

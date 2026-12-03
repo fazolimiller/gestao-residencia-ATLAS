@@ -9,7 +9,7 @@ Documento de referência. Ele resume o que foi decidido na conversa de concepç�
 - **Estágios:** 30 dias cada, mais 1 mês de férias por residente. Internos: Intensiva, UTI Neonatal, Transplante. Externos: Optativo, Trauma, Obstetrícia.
 - **Escala do mês:** uma tela única (uma linha por dia) com Endoscopia e Ambulatório (escalas diárias, só em dia útil, mínimo de 1 residente configurável), Noturno, Folga (7h–13h e 13h–19h) e Rotina de sábado e feriado (7h–13h e 7h–19h). Substitui as telas separadas de plantões e escalas diárias.
 - **Folga planejada:** gerada ao escalar o plantão, por regras editáveis pela coordenação (ano de residência × tipo de plantão/dia → dias depois). A coordenação também adiciona e remove folgas na escala.
-- **Pedidos de folga:** o residente pede folga ou a troca de uma folga planejada; a coordenação decide (recusar exige motivo); há notificação dentro do sistema (sino).
+- **Trocas (03/12/2026, substituiu os pedidos de folga):** Escalas › Trocas (`/escalas/trocas`; o endereço antigo `/escalas/folgas` redireciona). Só registro: o residente (inclusive o Externo) pede a troca de qualquer coisa em texto livre, com até 3 anexos (PDF, PNG ou JPG, mesmas regras das Ocorrências); a coordenação responde uma única vez, com texto e "Atendido" ou "Negado", e faz os ajustes à mão na Escala do mês. Nada do pedido altera a escala. Respondido ou cancelado, o pedido fica arquivado no histórico. Enquanto aguarda resposta, o residente pode cancelar e a coordenação pode excluir (some de vez, com os anexos). Preceptores veem todos os pedidos, sem responder; o residente vê só os seus. Avisos no sino: pedido novo (coordenação), resposta e exclusão (residente). Tabelas `swap_request` e `swap_request_attachment`; regras em `src/lib/trocas/regras.ts`; ações em `src/server/trocas-acoes.ts`. A folga na Escala do mês continua lançada à mão (`leave_request`); a função de pedido de folga nunca foi usada e saiu do código.
 - **Avisos:** só a coordenação publica; público: todos, residentes de um ano ou um perfil; categorias Geral, Prova, Obrigação e Evento; confirmação de leitura com contador.
 - **Exportação:** a Escala do mês pode ser exportada em PDF por qualquer usuário (Endoscopia, Ambulatório, Noturno, Folga e Rotina), com a mesma visibilidade da tela.
 - **Menu:** grupos com subitens são recolhíveis e começam recolhidos (abrem sozinhos se a página atual estiver dentro deles); a escolha fica lembrada no navegador.
@@ -31,9 +31,9 @@ Cada usuário entra com o seu login e vê só o que o perfil permite.
 
 | Perfil | O que faz |
 |---|---|
-| **Coordenador** | Tudo: usuários, configurações, auditoria, monta e publica escalas, aprova folgas, publica avisos, vê relatórios e resultados agregados. Tem função de admin |
-| **Preceptor** | Vê escalas, lê avisos, no Científico orienta e edita os trabalhos em que participa e envia arquivos à Biblioteca (incluindo a pasta Modelos); no Desempenho avalia os residentes, vê o próprio feedback (sem ver nota de ninguém) e envia ocorrências. |
-| **Residente** | Vê a própria escala e a geral, pede folga, lê avisos; no Científico cria trabalhos, edita aqueles em que participa e vê e baixa todos os outros; no Desempenho vê o próprio histórico de notas, dá feedback anônimo ao staff e envia ocorrências. |
+| **Coordenador** | Tudo: usuários, configurações, auditoria, monta e publica escalas, responde as trocas, publica avisos, vê relatórios e resultados agregados. Tem função de admin |
+| **Preceptor** | Vê escalas e os pedidos de troca, lê avisos, no Científico orienta e edita os trabalhos em que participa e envia arquivos à Biblioteca (incluindo a pasta Modelos); no Desempenho avalia os residentes, vê o próprio feedback (sem ver nota de ninguém) e envia ocorrências. |
+| **Residente** | Vê a própria escala e a geral, pede trocas, lê avisos; no Científico cria trabalhos, edita aqueles em que participa e vê e baixa todos os outros; no Desempenho vê o próprio histórico de notas, dá feedback anônimo ao staff e envia ocorrências. |
 
 Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 
@@ -48,11 +48,8 @@ Regra transversal: toda permissão é verificada no servidor (rota e consulta).
 - **Alertas de conflito** (não bloqueiam, avisam): dois plantões sobrepostos, plantão em dia de folga aprovada, estágios sobrepostos, residente no estágio externo escalado em plantão interno.
 - Sem rascunho nem publicação: o que a coordenação (ou o residente liberado) escala vale na hora para todos, e o residente afetado recebe um aviso. (O fluxo de rascunho e "Publicar escala do mês" foi removido em 12/2026.)
 
-### 3.2 Pedidos de folga (MVP)
-- Residente cria pedido (período, tipo, justificativa). Status: pendente, aprovado, recusado, cancelado.
-- Coordenador aprova ou recusa com observação. Residente é avisado.
-- Folga aprovada aparece na escala e gera alerta se houver plantão no período.
-- Troca de plantão entre residentes: fora do plano por enquanto.
+### 3.2 Trocas (antigos pedidos de folga)
+- Substituído em 03/12/2026 por um registro simples de pedidos de troca: ver a decisão "Trocas" na seção 0.
 
 ### 3.3 Avisos internos (MVP)
 - Coordenador e staff autorizado publicam avisos com título e texto, direcionados a todos, a um ano (R1/R2/R3) ou a um perfil.
@@ -187,7 +184,8 @@ Alternativa considerada: Django + PostgreSQL (painel administrativo pronto e OR-
 - `Holiday` (id, data, nome)
 - `Shift` (id, data, início, fim, siteId, tipo DIURNO/NOTURNO/24H/SOBREAVISO, vagas, holidayId?, status RASCUNHO/PUBLICADO)
 - `ShiftAssignment` (id, shiftId, residentId, criadoPor)
-- `LeaveRequest` (id, residentId, início, fim, tipo, justificativa, status, decididoPor, decididoEm, observaçãoDecisão)
+- `LeaveRequest` (id, residentId, início, fim, tipo, justificativa, status, decididoPor, decididoEm, observaçãoDecisão): hoje guarda as folgas lançadas na Escala do mês
+- `SwapRequest` (id, residentId, texto, status PENDENTE/ATENDIDO/NEGADO/CANCELADO, resposta, respondidoPor, respondidoEm, canceladoEm) e `SwapRequestAttachment`
 - `Announcement` (id, título, texto, autorId, público {TODOS, ANO, PERFIL}, anoAlvo?, perfilAlvo?, fixado, publicadoEm, expiraEm)
 - `AnnouncementRead` (announcementId, userId, lidoEm)
 - `Notification` (id, userId, tipo, mensagem, link, lidaEm)

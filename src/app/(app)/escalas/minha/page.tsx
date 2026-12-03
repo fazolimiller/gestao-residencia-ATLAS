@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarPlus, FileDown } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, FileDown } from "lucide-react";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { ddmm, hojeBrasil, SEMANA_CURTA } from "@/lib/datas";
@@ -81,11 +81,11 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
               Exportar PDF do mês
             </a>
             <Link
-              href="/escalas/folgas"
+              href="/escalas/trocas"
               className="inline-flex items-center gap-2 rounded-lg bg-navy px-3.5 py-2 text-sm font-semibold text-white hover:bg-navy/90"
             >
-              <CalendarPlus size={16} aria-hidden="true" />
-              Pedir folga
+              <ArrowLeftRight size={16} aria-hidden="true" />
+              Pedir troca
             </Link>
           </>
         }
@@ -176,8 +176,8 @@ export default async function MinhaEscala({ searchParams }: PageProps<"/escalas/
           <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-baseline justify-between gap-2 px-5 pb-3 pt-4">
               <h2 className="text-sm font-semibold text-navy">Próximas folgas</h2>
-              <Link href="/escalas/folgas" className="inline-flex items-center gap-1 text-[13px] font-medium text-petrol-text hover:underline">
-                Ver pedidos <ArrowRight size={14} aria-hidden="true" />
+              <Link href="/escalas/trocas" className="inline-flex items-center gap-1 text-[13px] font-medium text-petrol-text hover:underline">
+                Pedir troca <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
             {folgas.length === 0 ? (
@@ -345,7 +345,7 @@ function LinhaFolga({ f }: { f: FolgaLista }) {
       {f.situacao === "EM_ANALISE" ? (
         <span className="shrink-0 rounded-md bg-warning/10 px-2 py-0.5 text-[11px] font-semibold text-warning">Em análise</span>
       ) : f.situacao === "PLANEJADA" && !f.emTroca ? (
-        <Link href={`/escalas/folgas?troca=${f.id}`} className="shrink-0 text-xs font-medium text-petrol-text hover:underline">
+        <Link href="/escalas/trocas" className="shrink-0 text-xs font-medium text-petrol-text hover:underline">
           Pedir troca
         </Link>
       ) : (

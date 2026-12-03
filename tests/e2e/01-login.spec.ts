@@ -71,8 +71,8 @@ test.describe("Login e permissões por perfil", () => {
 
     await grupo.click();
     await expect(grupo).toHaveAttribute("aria-expanded", "true");
-    await menu.getByRole("link", { name: "Folgas" }).click();
-    await expect(page).toHaveURL(/\/escalas\/folgas/);
+    await menu.getByRole("link", { name: "Trocas" }).click();
+    await expect(page).toHaveURL(/\/escalas\/trocas/);
 
     // Dentro do grupo, ele continua aberto depois de recarregar.
     await page.reload();
