@@ -85,7 +85,7 @@ export function AvisoAutomatico({ item }: { item: ItemAvisoAutomatico }) {
           <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-bg/70 px-4 py-3 text-sm">
             {semRodada ? (
               <p className="text-xs text-ink-secondary">
-                Nenhum quadrimestre com {ROTULO_AVISO_AUTOMATICO[item.tipo]} aberto: ninguém vê este aviso agora.
+                Nenhum {item.tipo === "EVALUATION" ? "quadrimestre" : "semestre"} com {ROTULO_AVISO_AUTOMATICO[item.tipo]} aberto: ninguém vê este aviso agora.
               </p>
             ) : (
               gestao.rodadas.map((r) => (
@@ -113,7 +113,7 @@ export function AvisoAutomatico({ item }: { item: ItemAvisoAutomatico }) {
               ))
             )}
             <p className="text-xs text-ink-secondary">
-              Aparece só para {gestao.publico}. Some para cada um ao terminar e para todos quando o quadrimestre for finalizado.
+              Aparece só para {gestao.publico}. Some para cada um ao terminar e para todos quando o {item.tipo === "EVALUATION" ? "quadrimestre" : "semestre"} for finalizado.
             </p>
             <div>
               <button

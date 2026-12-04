@@ -69,6 +69,86 @@ export function quadrimestreDaData(data: string): { anoInicio: number; numero: N
   return { anoInicio: ano, numero: 3 };
 }
 
+// ---------------------------------------------------------------------------
+// Semestres (só o Feedback): 1º de março a agosto, 2º de setembro a fevereiro do ano seguinte.
+// ---------------------------------------------------------------------------
+
+export type NumeroSemestre = 1 | 2;
+
+export const NUMEROS_SEMESTRE: readonly NumeroSemestre[] = [1, 2];
+
+export function ehNumeroSemestre(valor: unknown): valor is NumeroSemestre {
+  return valor === 1 || valor === 2;
+}
+
+/** "1º Semestre". */
+export function rotuloSemestre(numero: NumeroSemestre): string {
+  return `${numero}º Semestre`;
+}
+
+/** Primeiro e último dia do semestre, como "aaaa-mm-dd". */
+export function periodoDoSemestre(anoInicio: number, numero: NumeroSemestre): { inicio: string; fim: string } {
+  return numero === 1
+    ? { inicio: iso(anoInicio, 3, 1), fim: iso(anoInicio, 8, 31) }
+    : { inicio: iso(anoInicio, 9, 1), fim: iso(anoInicio + 1, 2, ultimoDiaDoMes(anoInicio + 1, 2)) };
+}
+
+/** Em que semestre (e ano da residência) cai uma data "aaaa-mm-dd". */
+export function semestreDaData(data: string): { anoInicio: number; numero: NumeroSemestre } {
+  const [ano, mes] = data.split("-").map(Number);
+  if (mes <= 2) return { anoInicio: ano - 1, numero: 2 };
+  return { anoInicio: ano, numero: mes <= 8 ? 1 : 2 };
+}
+
+// ---------------------------------------------------------------------------
+// Período de uma rodada: quadrimestre na Avaliação, semestre no Feedback.
+// ---------------------------------------------------------------------------
+
+export type TipoRodada = "EVALUATION" | "FEEDBACK";
+
+/** "quadrimestre" (Avaliação) ou "semestre" (Feedback). */
+export function nomeDoPeriodo(tipo: TipoRodada): string {
+  return tipo === "EVALUATION" ? "quadrimestre" : "semestre";
+}
+
+/** Números dos períodos do ano da residência: 1 a 3 na Avaliação, 1 e 2 no Feedback. */
+export function numerosDoPeriodo(tipo: TipoRodada): readonly number[] {
+  return tipo === "EVALUATION" ? NUMEROS_QUADRIMESTRE : NUMEROS_SEMESTRE;
+}
+
+export function ehNumeroDoPeriodo(tipo: TipoRodada, valor: unknown): boolean {
+  return tipo === "EVALUATION" ? ehNumeroQuadrimestre(valor) : ehNumeroSemestre(valor);
+}
+
+/** "2º Quadrimestre" ou "1º Semestre". */
+export function rotuloPeriodo(tipo: TipoRodada, numero: number): string {
+  return tipo === "EVALUATION" ? rotuloQuadrimestre(numero as NumeroQuadrimestre) : rotuloSemestre(numero as NumeroSemestre);
+}
+
+/** Primeiro e último dia do período da rodada, como "aaaa-mm-dd". */
+export function intervaloDoPeriodo(tipo: TipoRodada, anoInicio: number, numero: number): { inicio: string; fim: string } {
+  return tipo === "EVALUATION"
+    ? periodoDoQuadrimestre(anoInicio, numero as NumeroQuadrimestre)
+    : periodoDoSemestre(anoInicio, numero as NumeroSemestre);
+}
+
+/** Em que período da rodada (e ano da residência) cai uma data "aaaa-mm-dd". */
+export function periodoDaData(tipo: TipoRodada, data: string): { anoInicio: number; numero: number } {
+  return tipo === "EVALUATION" ? quadrimestreDaData(data) : semestreDaData(data);
+}
+
+/** Chave do período nos formulários ("2026-2"). */
+export function chavePeriodo(anoResidencia: number, numero: number): string {
+  return `${anoResidencia}-${numero}`;
+}
+
+/** Lê a chave do período ("2026-2"), aceitando só os números do tipo da rodada. */
+export function lerChavePeriodo(tipo: TipoRodada, chave: string): { anoResidencia: number; numero: number } | null {
+  const m = /^(\d{4})-(\d)$/.exec(chave);
+  if (!m || !ehNumeroDoPeriodo(tipo, Number(m[2]))) return null;
+  return { anoResidencia: Number(m[1]), numero: Number(m[2]) };
+}
+
 export type SituacaoQuadrimestre = "encerrado" | "em_andamento" | "futuro";
 
 export const ROTULO_SITUACAO: Record<SituacaoQuadrimestre, string> = {

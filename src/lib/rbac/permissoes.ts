@@ -29,7 +29,6 @@ export type Acao =
   | "desempenho.avaliar" // avaliar residentes (gera a nota Ético-profissional)
   | "desempenho.feedback_responder" // dar feedback anônimo ao staff
   | "desempenho.feedback_proprio" // ver o próprio resultado do feedback
-  | "desempenho.identificar_autor" // ver quem escreveu um feedback (com justificativa e auditoria)
   | "ocorrencia.enviar"
   | "ocorrencia.responder" // ver e responder todas as ocorrências
   | "faltas.registrar" // registrar faltas e atrasos e ver o quadro (o residente não vê nada)
@@ -58,7 +57,6 @@ const MATRIZ: Record<Perfil, readonly Acao[]> = {
     "desempenho.gerenciar",
     "desempenho.avaliar",
     "desempenho.feedback_proprio",
-    "desempenho.identificar_autor",
     "ocorrencia.responder",
     "faltas.registrar",
     "faltas.apreciar",

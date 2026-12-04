@@ -114,6 +114,8 @@ const ROTULOS: Record<string, string> = {
   "quadrimestre.excluido": "Quadrimestre excluído",
   "parametros_desempenho.editados": "Parâmetros do Desempenho editados",
   "feedback.autor_identificado": "Autor de feedback identificado",
+  "feedback.resposta_aprovada": "Resposta do Feedback aprovada",
+  "feedback.resposta_invalidada": "Resposta do Feedback invalidada",
   "ocorrencia.respondida": "Ocorrência respondida",
   "ocorrencia.autor_identificado": "Autor de ocorrência anônima identificado",
   "faltas.registrado": "Falta ou atraso registrado pela coordenação",
@@ -172,10 +174,11 @@ export function detalharResumo(acao: string, resumo: unknown): string | null {
 
   const partes: string[] = [];
   const usadas = new Set<string>();
-  // Quadrimestre: "Avaliação · 2º quadrimestre de 2025/2026".
+  // Período: "Avaliação · 2º quadrimestre de 2025/2026" ou "Feedback · 1º semestre de 2026/2027".
   if (typeof r.ano === "number" && typeof r.numero === "number") {
     const tipo = r.tipo === "EVALUATION" ? "Avaliação" : r.tipo === "FEEDBACK" ? "Feedback" : null;
-    partes.push(`${tipo ? `${tipo} · ` : ""}${r.numero}º quadrimestre de ${r.ano}/${r.ano + 1}`);
+    const periodo = r.tipo === "FEEDBACK" ? "semestre" : "quadrimestre";
+    partes.push(`${tipo ? `${tipo} · ` : ""}${r.numero}º ${periodo} de ${r.ano}/${r.ano + 1}`);
     ["ano", "numero", "tipo"].forEach((k) => usadas.add(k));
   }
   for (const [k, v] of Object.entries(r)) {

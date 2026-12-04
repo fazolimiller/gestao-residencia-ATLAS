@@ -4,18 +4,27 @@ import { revalidatePath } from "next/cache";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
-import { lerChaveQuadrimestre } from "@/lib/desempenho/notas";
 import {
   calcularNotasEticas,
   carregarRodada,
   participantesDaAvaliacao,
   participantesDoFeedback,
+  respostasAguardandoJulgamento,
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
-import { lerComentario, lerNotasLikert } from "@/lib/desempenho/rodadas";
-import { anosOferecidos, formatarNota, lerNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
-import { ROTULO_TIPO, type TipoFormulario } from "@/lib/desempenho/formularios";
+import { lerComentario, lerNotasLikert, lerRespostas, motivoParaNaoFinalizarFeedback } from "@/lib/desempenho/rodadas";
+import {
+  anosOferecidos,
+  formatarNota,
+  lerChavePeriodo,
+  lerNota,
+  nomeDoPeriodo,
+  rotuloAnoResidencia,
+  rotuloPeriodo,
+} from "@/lib/desempenho/regras";
+import { aceitaNaoObservei, ROTULO_TIPO, type TipoFormulario } from "@/lib/desempenho/formularios";
 
 export type EstadoRodada = { erro?: string; ok?: string };
 
@@ -28,16 +37,19 @@ function revalidar() {
 // Abrir e finalizar (coordenação)
 // ---------------------------------------------------------------------------
 
-/** Abre a rodada do formulário em um quadrimestre, com a versão em uso e um prazo. */
+/**
+ * Abre a rodada do formulário em um período (quadrimestre na Avaliação, semestre no Feedback), com
+ * a versão em uso e um prazo.
+ */
 export async function abrirRodada(tipo: TipoFormulario, _: EstadoRodada, dados: FormData): Promise<EstadoRodada> {
   const ator = await exigirPermissao("desempenho.gerenciar");
   if (tipo !== "EVALUATION" && tipo !== "FEEDBACK") return { erro: "Formulário inválido." };
   const hoje = hojeBrasil();
 
-  const chave = lerChaveQuadrimestre(String(dados.get("quadrimestre") ?? ""));
+  const chave = lerChavePeriodo(tipo, String(dados.get("periodo") ?? ""));
   // Como na tela de Quadrimestres: do ano da residência atual aos cinco seguintes.
   const permitido = chave && anosOferecidos(hoje).includes(chave.anoResidencia);
-  if (!chave || !permitido) return { erro: "Escolha um quadrimestre do ano atual ou dos próximos anos." };
+  if (!chave || !permitido) return { erro: `Escolha um ${nomeDoPeriodo(tipo)} do ano atual ou dos próximos anos.` };
 
   const prazoTexto = String(dados.get("prazo") ?? "");
   const prazo = paraDiaCalendario(prazoTexto);
@@ -51,25 +63,38 @@ export async function abrirRodada(tipo: TipoFormulario, _: EstadoRodada, dados: 
   });
   if (!versao) return { erro: `Publique uma versão do formulário de ${ROTULO_TIPO[tipo]} antes de abrir.` };
 
-  const rotulo = `${rotuloQuadrimestre(chave.numero)} de ${rotuloAnoResidencia(chave.anoResidencia)}`;
+  const rotulo = `${rotuloPeriodo(tipo, chave.numero)} de ${rotuloAnoResidencia(chave.anoResidencia)}`;
   const criada = await db.$transaction(async (tx) => {
-    const termo = await tx.academicTerm.upsert({
-      where: { academicYear_number: { academicYear: chave.anoResidencia, number: chave.numero } },
-      create: { academicYear: chave.anoResidencia, number: chave.numero, createdById: ator.id },
-      update: {},
-      select: { id: true },
-    });
     const existente = await tx.formRound.findUnique({
-      where: { termId_kind: { termId: termo.id, kind: tipo } },
+      where: { academicYear_period_kind: { academicYear: chave.anoResidencia, period: chave.numero, kind: tipo } },
       select: { id: true },
     });
     if (existente) return null;
+    // A Avaliação fica ligada ao quadrimestre (as notas Ético-profissional vão para ele); o Feedback,
+    // semestral, não.
+    const termo =
+      tipo === "EVALUATION"
+        ? await tx.academicTerm.upsert({
+            where: { academicYear_number: { academicYear: chave.anoResidencia, number: chave.numero } },
+            create: { academicYear: chave.anoResidencia, number: chave.numero, createdById: ator.id },
+            update: {},
+            select: { id: true },
+          })
+        : null;
     return tx.formRound.create({
-      data: { termId: termo.id, kind: tipo, versionId: versao.id, deadline: prazo, openedById: ator.id },
+      data: {
+        termId: termo?.id ?? null,
+        academicYear: chave.anoResidencia,
+        period: chave.numero,
+        kind: tipo,
+        versionId: versao.id,
+        deadline: prazo,
+        openedById: ator.id,
+      },
       select: { id: true },
     });
   });
-  if (!criada) return { erro: `A ${ROTULO_TIPO[tipo]} do ${rotulo} já foi aberta.` };
+  if (!criada) return { erro: `${tipo === "EVALUATION" ? "A Avaliação" : "O Feedback"} do ${rotulo} já foi aberto.` };
 
   await registrarAuditoria({
     atorId: ator.id,
@@ -79,17 +104,32 @@ export async function abrirRodada(tipo: TipoFormulario, _: EstadoRodada, dados: 
     resumo: { tipo, ano: chave.anoResidencia, numero: chave.numero, versao: versao.version, prazo: prazoTexto },
   });
   revalidar();
-  return { ok: `${ROTULO_TIPO[tipo]} do ${rotulo} aberta (formulário versão ${versao.version}).` };
+  return { ok: `${ROTULO_TIPO[tipo]} do ${rotulo} aberto (formulário versão ${versao.version}).` };
 }
 
-/** A coordenação finaliza a rodada antes de todos responderem. */
+/**
+ * A coordenação finaliza a rodada. Na Avaliação, pode ser antes de todos responderem. No Feedback, só
+ * depois de aprovar ou invalidar cada resposta recebida; ao finalizar, cada preceptor passa a ver o
+ * próprio resultado.
+ */
 export async function finalizarRodada(id: string): Promise<EstadoRodada> {
   const ator = await exigirPermissao("desempenho.gerenciar");
-  const r = await db.formRound.updateMany({
-    where: { id, status: "OPEN" },
-    data: { status: "FINALIZED", finalizedAt: new Date(), finalizedById: ator.id },
+  const erro = await db.$transaction(async (tx) => {
+    const rodada = await tx.formRound.findUnique({ where: { id }, select: { kind: true, status: true } });
+    if (!rodada) return "Rodada não encontrada.";
+    if (rodada.status !== "OPEN") return "Esta rodada já está finalizada.";
+    if (rodada.kind === "FEEDBACK") {
+      const aguardando = await tx.formResponse.count({ where: { roundId: id, skipped: false, review: "PENDING" } });
+      const motivo = motivoParaNaoFinalizarFeedback(aguardando);
+      if (motivo) return motivo;
+    }
+    const r = await tx.formRound.updateMany({
+      where: { id, status: "OPEN" },
+      data: { status: "FINALIZED", finalizedAt: new Date(), finalizedById: ator.id },
+    });
+    return r.count === 0 ? "Esta rodada já está finalizada." : null;
   });
-  if (r.count === 0) return { erro: "Esta rodada já está finalizada." };
+  if (erro) return { erro };
   await registrarAuditoria({ atorId: ator.id, acao: "rodada.finalizada", entidade: "form_round", entidadeId: id });
   revalidar();
   return { ok: "Rodada finalizada." };
@@ -112,13 +152,13 @@ async function rodadaDeAvaliacaoAberta(
   return { rodada };
 }
 
-/** Se todos responderam sobre todos, a rodada termina sozinha. */
+/**
+ * Avaliação: se todos responderam sobre todos, a rodada termina sozinha. O Feedback nunca termina
+ * sozinho: a coordenação precisa julgar as respostas e finalizar.
+ */
 async function finalizarSeCompleta(rodada: RodadaCompleta) {
-  const hoje = hojeBrasil();
-  const { progresso } =
-    rodada.tipo === "EVALUATION"
-      ? await participantesDaAvaliacao(rodada, hoje)
-      : await participantesDoFeedback(rodada, hoje);
+  if (rodada.tipo !== "EVALUATION") return false;
+  const { progresso } = await participantesDaAvaliacao(rodada, hojeBrasil());
   if (!progresso.completa) return false;
   await db.formRound.updateMany({
     where: { id: rodada.id, status: "OPEN" },
@@ -289,77 +329,100 @@ export async function salvarFeedback(
   if ("erro" in r) return r;
   const { rodada } = r;
 
-  const notas = lerNotasLikert(rodada.perguntas.length, (i) => dados.get(`q-${i}`));
-  if ("faltando" in notas) return { erro: `Dê uma nota de 1 a 5 na dimensão ${notas.faltando}.` };
+  const lidas = lerRespostas(rodada.perguntas, aceitaNaoObservei("FEEDBACK"), (i) => dados.get(`q-${i}`));
+  if ("erro" in lidas) return { erro: lidas.erro };
+  if ("faltando" in lidas) return { erro: `Marque uma opção na pergunta ${lidas.faltando} (de 1 a 5 ou N/A).` };
   const comentario = rodada.conteudo.permiteComentario ? lerComentario(dados.get("q-comentario")) : null;
   if (comentario && typeof comentario === "object") return comentario;
 
+  // Alterar a resposta a devolve a "aguardando julgamento" (a coordenação julga a versão final).
+  const aguardando = { review: "PENDING" as const, reviewedAt: null, reviewedById: null };
   await db.$transaction(async (tx) => {
     const resposta = await tx.formResponse.upsert({
       where: { roundId_respondentId_targetId: { roundId, respondentId: residente.id, targetId: alvoId } },
-      create: { roundId, respondentId: residente.id, respondentRole: residente.perfil, targetId: alvoId, comment: comentario },
-      update: { skipped: false, comment: comentario },
+      create: {
+        roundId,
+        respondentId: residente.id,
+        respondentRole: residente.perfil,
+        targetId: alvoId,
+        comment: comentario,
+        ...aguardando,
+      },
+      update: { skipped: false, comment: comentario, ...aguardando },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
     await tx.formAnswer.createMany({
-      data: rodada.perguntas.map((p, i) => ({ responseId: resposta.id, questionId: p.id, score: notas.ok[i] })),
+      // Nota: uma linha por pergunta (nota nula = N/A). Aberta: só quando escrita.
+      data: rodada.perguntas.flatMap((p, i): Prisma.FormAnswerCreateManyInput[] => {
+        const l = lidas.ok[i];
+        if (p.tipo === "aberta") return l.texto ? [{ responseId: resposta.id, questionId: p.id, text: l.texto }] : [];
+        return [{ responseId: resposta.id, questionId: p.id, score: l.nota }];
+      }),
     });
   });
-  const terminou = await finalizarSeCompleta(rodada);
   revalidar();
-  return {
-    ok: terminou
-      ? "Feedback enviado. Todos responderam e a rodada foi finalizada."
-      : "Feedback enviado. Você pode alterá-lo enquanto a rodada estiver aberta.",
-  };
+  return { ok: "Feedback enviado. Você pode alterá-lo enquanto a rodada estiver aberta." };
 }
 
 export async function naoAvaliarStaff(roundId: string, alvoId: string): Promise<EstadoRodada> {
   const residente = await exigirPermissao("desempenho.feedback_responder");
   const r = await rodadaDeFeedbackAberta(roundId, residente.id, alvoId);
   if ("erro" in r) return r;
+  // Optar por não avaliar descarta o que já tinha respondido sobre essa pessoa (não há o que julgar).
+  const semJulgamento = { review: null, reviewedAt: null, reviewedById: null };
   await db.$transaction(async (tx) => {
     const resposta = await tx.formResponse.upsert({
       where: { roundId_respondentId_targetId: { roundId, respondentId: residente.id, targetId: alvoId } },
-      create: { roundId, respondentId: residente.id, respondentRole: residente.perfil, targetId: alvoId, skipped: true },
-      update: { skipped: true, comment: null },
+      create: {
+        roundId,
+        respondentId: residente.id,
+        respondentRole: residente.perfil,
+        targetId: alvoId,
+        skipped: true,
+        ...semJulgamento,
+      },
+      update: { skipped: true, comment: null, ...semJulgamento },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
   });
-  const terminou = await finalizarSeCompleta(r.rodada);
   revalidar();
-  return { ok: terminou ? "Registrado. Todos responderam e a rodada foi finalizada." : "Registrado: você optou por não avaliar." };
+  return { ok: "Registrado: você optou por não avaliar." };
 }
 
 /**
- * Revela quem escreveu uma resposta do Feedback. Só a coordenação, em situação excepcional, com
- * justificativa; o acesso fica registrado na auditoria (inclusive a justificativa).
+ * A coordenação aprova ou invalida uma resposta do Feedback (por exemplo, com comentário ofensivo).
+ * A invalidada sai inteira da nota e o preceptor nunca a vê; ela continua guardada, marcada. Pode
+ * mudar a decisão enquanto a rodada estiver aberta. Ninguém vê quem respondeu.
  */
-export async function identificarAutorFeedback(
+export async function julgarRespostaFeedback(
   respostaId: string,
-  justificativa: string,
-): Promise<{ erro?: string; autor?: string }> {
-  const ator = await exigirPermissao("desempenho.identificar_autor");
-  const texto = String(justificativa ?? "").trim();
-  if (texto.length < 10) return { erro: "Descreva a justificativa (pelo menos 10 caracteres)." };
-
+  julgamento: "APPROVED" | "INVALIDATED",
+): Promise<EstadoRodada> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  if (julgamento !== "APPROVED" && julgamento !== "INVALIDATED") return { erro: "Decisão inválida." };
   const resposta = await db.formResponse.findUnique({
     where: { id: respostaId },
-    select: { roundId: true, targetId: true, respondent: { select: { name: true } }, round: { select: { kind: true } } },
+    select: { roundId: true, skipped: true, round: { select: { kind: true, status: true } } },
   });
-  if (!resposta || resposta.round.kind !== "FEEDBACK") return { erro: "Resposta não encontrada." };
+  if (!resposta || resposta.round.kind !== "FEEDBACK" || resposta.skipped) return { erro: "Resposta não encontrada." };
+  if (resposta.round.status !== "OPEN") return { erro: "Este feedback já foi finalizado; o julgamento não muda mais." };
 
+  await db.formResponse.update({
+    where: { id: respostaId },
+    data: { review: julgamento, reviewedAt: new Date(), reviewedById: ator.id },
+  });
   await registrarAuditoria({
     atorId: ator.id,
-    acao: "feedback.autor_identificado",
+    acao: julgamento === "APPROVED" ? "feedback.resposta_aprovada" : "feedback.resposta_invalidada",
     entidade: "form_response",
     entidadeId: respostaId,
-    resumo: { rodada: resposta.roundId, alvo: resposta.targetId, justificativa: texto.slice(0, 500) },
+    // Sem o conteúdo nem quem respondeu.
+    resumo: { aguardando: await respostasAguardandoJulgamento(resposta.roundId) },
   });
-  revalidatePath("/admin/auditoria");
-  return { autor: resposta.respondent.name };
+  revalidar();
+  return { ok: julgamento === "APPROVED" ? "Resposta aprovada." : "Resposta invalidada: não entra no resultado." };
 }
 
 // ---------------------------------------------------------------------------
@@ -402,8 +465,9 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
     select: {
       kind: true,
       termId: true,
+      academicYear: true,
+      period: true,
       gradesPublishedAt: true,
-      term: { select: { academicYear: true, number: true } },
       _count: { select: { responses: true } },
     },
   });
@@ -411,7 +475,7 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
 
   const notasApagadas = await db.$transaction(async (tx) => {
     let apagadas = 0;
-    if (rodada.kind === "EVALUATION" && rodada.gradesPublishedAt) {
+    if (rodada.kind === "EVALUATION" && rodada.gradesPublishedAt && rodada.termId) {
       const r = await tx.termGrade.updateMany({
         where: { termId: rodada.termId, ethical: { not: null } },
         data: { ethical: null, updatedById: ator.id },
@@ -433,12 +497,12 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
     entidadeId: id,
     resumo: {
       tipo: rodada.kind,
-      ano: rodada.term.academicYear,
-      numero: rodada.term.number,
+      ano: rodada.academicYear,
+      numero: rodada.period,
       respostas: rodada._count.responses,
       notasEticasApagadas: notasApagadas,
     },
   });
   revalidar();
-  return { ok: `${ROTULO_TIPO[rodada.kind]} excluída.` };
+  return { ok: `${ROTULO_TIPO[rodada.kind]} excluíd${rodada.kind === "EVALUATION" ? "a" : "o"}.` };
 }

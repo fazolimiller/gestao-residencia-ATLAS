@@ -265,7 +265,15 @@ const esquemaConteudo = z.object({
   titulo: z.string().max(500),
   instrucoes: z.string().max(5000),
   permiteComentario: z.boolean(),
-  perguntas: z.array(z.object({ titulo: z.string().max(1000), descricao: z.string().max(5000) })).max(100),
+  perguntas: z
+    .array(
+      z.object({
+        tipo: z.enum(["nota", "aberta"]).optional(),
+        titulo: z.string().max(1000),
+        descricao: z.string().max(5000),
+      }),
+    )
+    .max(100),
 });
 
 const esquemaTipo = z.enum(["EVALUATION", "FEEDBACK"]);
@@ -283,14 +291,24 @@ export async function salvarRascunhoFormulario(
   const tipo = esquemaTipo.safeParse(tipoBruto);
   const bruto = esquemaConteudo.safeParse(entrada);
   if (!tipo.success || !bruto.success) return { erro: "Dados do formulário inválidos." };
-  const lido = validarFormulario(bruto.data);
+  const lido = validarFormulario(bruto.data, tipo.data);
   if ("erro" in lido) return { erro: lido.erro };
   const c = lido.ok;
 
   const numero = await db.$transaction(async (tx) => {
     const rascunho = await tx.formVersion.findFirst({ where: { kind: tipo.data, publishedAt: null } });
-    const dados = { title: c.titulo, instructions: c.instrucoes, allowComment: c.permiteComentario };
-    const perguntas = c.perguntas.map((p, i) => ({ position: i + 1, title: p.titulo, description: p.descricao }));
+    // No Feedback, o texto livre vem das perguntas abertas (sem o comentário no fim).
+    const dados = {
+      title: c.titulo,
+      instructions: c.instrucoes,
+      allowComment: tipo.data === "FEEDBACK" ? false : c.permiteComentario,
+    };
+    const perguntas = c.perguntas.map((p, i) => ({
+      position: i + 1,
+      kind: p.tipo === "aberta" ? ("TEXT" as const) : ("SCALE" as const),
+      title: p.titulo,
+      description: p.descricao,
+    }));
     if (rascunho) {
       await tx.formQuestion.deleteMany({ where: { versionId: rascunho.id } });
       await tx.formVersion.update({

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useFormulario } from "@/lib/use-formulario";
 import { naoAvaliarResidente, salvarAvaliacao } from "@/server/rodadas-acoes";
 import type { ConteudoFormulario } from "@/lib/desempenho/formularios";
-import { FormularioLikert } from "@/components/desempenho/formulario-likert";
+import { FormularioLikert, type RespostaAnterior } from "@/components/desempenho/formulario-likert";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { BotaoPrimario, Erro } from "@/components/ui/campos";
 
@@ -21,7 +21,7 @@ export function RespostaAvaliacao({
   residenteId: string;
   nomeResidente: string;
   conteudo: ConteudoFormulario;
-  respostas?: number[];
+  respostas?: RespostaAnterior[];
   comentario: string | null;
   fechada: boolean;
 }) {

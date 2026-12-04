@@ -1,20 +1,17 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { identificarAutorFeedback } from "@/server/rodadas-acoes";
 
 /**
- * Identificação do autor de um comentário do Feedback ou de uma ocorrência anônima (coordenação,
- * situação excepcional). Pede justificativa; o servidor registra o acesso na auditoria antes de
- * revelar o nome. Sem `identificar`, usa a do Feedback (`respostaId`).
+ * Identificação de quem enviou uma ocorrência anônima (coordenação, situação excepcional). Pede
+ * justificativa; o servidor registra o acesso na auditoria antes de revelar o nome. O Feedback é
+ * anônimo e não tem identificação.
  */
 export function IdentificarAutor({
-  respostaId,
   identificar,
 }: {
-  respostaId?: string;
   /** Ação do servidor já ligada ao registro (ex.: `identificarAutorOcorrencia.bind(null, id)`). */
-  identificar?: (justificativa: string) => Promise<{ erro?: string; autor?: string }>;
+  identificar: (justificativa: string) => Promise<{ erro?: string; autor?: string }>;
 }) {
   const id = useId();
   const [aberto, setAberto] = useState(false);
@@ -66,13 +63,7 @@ export function IdentificarAutor({
           disabled={pendente}
           onClick={() =>
             iniciar(async () => {
-              setResultado(
-                identificar
-                  ? await identificar(justificativa)
-                  : respostaId
-                    ? await identificarAutorFeedback(respostaId, justificativa)
-                    : { erro: "Registro não encontrado." },
-              );
+              setResultado(await identificar(justificativa));
             })
           }
           className="rounded-lg bg-navy px-3 py-1.5 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-60"

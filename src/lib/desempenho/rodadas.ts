@@ -1,9 +1,11 @@
 /**
  * Rodadas da Avaliação e do Feedback (funções puras, sem banco nem sessão).
  *
- * Uma rodada é aberta pela coordenação em um quadrimestre, com prazo. Ela termina quando todos
- * respondem (ou optam por não avaliar alguém) ou quando a coordenação a finaliza. O prazo vencido
- * não fecha a rodada: só a marca como "Prazo vencido" e gera pendência.
+ * Uma rodada é aberta pela coordenação em um período (quadrimestre na Avaliação, semestre no
+ * Feedback), com prazo. A Avaliação termina quando todos respondem (ou optam por não avaliar alguém)
+ * ou quando a coordenação a finaliza. O Feedback só termina quando a coordenação finaliza, depois de
+ * aprovar ou invalidar cada resposta recebida. O prazo vencido não fecha a rodada: só a marca como
+ * "Prazo vencido" e gera pendência.
  */
 import { arredondar } from "./notas";
 import type { ParametrosDesempenho, SituacaoFormulario } from "./regras";
@@ -94,6 +96,38 @@ export function lerNotasLikert(
   return { ok: notas };
 }
 
+export type RespostaPergunta = { nota: number | null; texto: string | null };
+
+/**
+ * Lê as respostas de um formulário com perguntas de nota e abertas (o Feedback). Nota: "1" a "5" ou,
+ * se `aceitaNA`, "na" (N/A Não observei, gravado sem nota). Aberta: texto opcional, sem espaços nas
+ * pontas, no máximo 2000 caracteres (vazio vira nulo). Devolve a primeira pergunta de nota sem
+ * resposta válida (1, 2, 3...) ou o erro de um texto longo demais.
+ */
+export function lerRespostas(
+  perguntas: { tipo: "nota" | "aberta" }[],
+  aceitaNA: boolean,
+  valor: (posicao: number) => unknown,
+): { ok: RespostaPergunta[] } | { faltando: number } | { erro: string } {
+  const lidas: RespostaPergunta[] = [];
+  for (const [i, p] of perguntas.entries()) {
+    const v = valor(i + 1);
+    if (p.tipo === "aberta") {
+      const t = typeof v === "string" ? v.trim() : "";
+      if (t.length > 2000) return { erro: `A resposta da pergunta ${i + 1} deve ter no máximo 2000 caracteres.` };
+      lidas.push({ nota: null, texto: t || null });
+      continue;
+    }
+    if (aceitaNA && v === "na") {
+      lidas.push({ nota: null, texto: null });
+      continue;
+    }
+    if (typeof v !== "string" || !/^[1-5]$/.test(v)) return { faltando: i + 1 };
+    lidas.push({ nota: Number(v), texto: null });
+  }
+  return { ok: lidas };
+}
+
 /** Comentário opcional: sem espaços nas pontas, vazio vira nulo, no máximo 2000 caracteres. */
 export function lerComentario(v: unknown): string | null | { erro: string } {
   if (typeof v !== "string") return null;
@@ -103,24 +137,52 @@ export function lerComentario(v: unknown): string | null | { erro: string } {
 }
 
 /**
- * Resultado do Feedback de um preceptor, na escala de 0 a 10 (como as notas dos residentes): média de
- * cada pergunta normalizada, média geral e quantas respostas entraram (quem optou por não avaliar
- * fica de fora).
+ * Resultado do Feedback de um preceptor, na escala de 0 a 10 (como as notas dos residentes). Entram
+ * só as respostas aprovadas pela coordenação (quem optou por não avaliar e as invalidadas ficam de
+ * fora). A média de cada pergunta ignora o N/A (nota nula); a geral é a média das perguntas que
+ * tiveram nota. Pergunta em que ninguém deu nota fica sem nota.
  */
 export function resultadoFeedback(
-  respostas: { notas: number[] }[],
+  respostas: { notas: (number | null)[] }[],
   quantidadePerguntas: number,
 ): { medias: (number | null)[]; geral: number | null; respostas: number } {
-  const validas = respostas.filter((r) => r.notas.length === quantidadePerguntas);
-  if (validas.length === 0) {
-    return { medias: Array.from({ length: quantidadePerguntas }, () => null), geral: null, respostas: 0 };
-  }
-  const brutas = Array.from(
-    { length: quantidadePerguntas },
-    (_, i) => validas.reduce((s, r) => s + r.notas[i], 0) / validas.length,
-  );
-  const geral = brutas.reduce((s, m) => s + m, 0) / quantidadePerguntas;
-  return { medias: brutas.map(likertParaNota), geral: likertParaNota(geral), respostas: validas.length };
+  const brutas = Array.from({ length: quantidadePerguntas }, (_, i) => {
+    const notas = respostas.map((r) => r.notas[i]).filter((n): n is number => typeof n === "number");
+    return notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : null;
+  });
+  const comNota = brutas.filter((m): m is number => m !== null);
+  const geral = comNota.length ? likertParaNota(comNota.reduce((s, m) => s + m, 0) / comNota.length) : null;
+  return {
+    medias: brutas.map((m) => (m === null ? null : likertParaNota(m))),
+    geral,
+    respostas: respostas.length,
+  };
+}
+
+export type Julgamento = "PENDING" | "APPROVED" | "INVALIDATED";
+
+/** Quantas respostas do Feedback aguardam julgamento, foram aprovadas e foram invalidadas. */
+export function resumoJulgamento(julgamentos: (Julgamento | null)[]): {
+  aguardando: number;
+  aprovadas: number;
+  invalidadas: number;
+} {
+  return {
+    aguardando: julgamentos.filter((j) => j === "PENDING").length,
+    aprovadas: julgamentos.filter((j) => j === "APPROVED").length,
+    invalidadas: julgamentos.filter((j) => j === "INVALIDATED").length,
+  };
+}
+
+/**
+ * O Feedback só pode ser finalizado quando nenhuma resposta recebida aguarda julgamento. Ao
+ * finalizar, ninguém mais responde e cada preceptor passa a ver o próprio resultado.
+ */
+export function motivoParaNaoFinalizarFeedback(aguardando: number): string | null {
+  if (aguardando <= 0) return null;
+  return aguardando === 1
+    ? "Falta julgar 1 resposta. Aprove ou invalide todas antes de finalizar."
+    : `Faltam julgar ${aguardando} respostas. Aprove ou invalide todas antes de finalizar.`;
 }
 
 /**
@@ -129,7 +191,7 @@ export function resultadoFeedback(
  * coordenação finalizar).
  */
 export function pendenciaDaRodada(
-  r: { tipo: "EVALUATION" | "FEEDBACK"; rotuloQuadrimestre: string; prazo: string; faltam: number },
+  r: { tipo: "EVALUATION" | "FEEDBACK"; rotuloPeriodo: string; prazo: string; faltam: number },
   hoje: string,
 ): { vencida: boolean; mensagem: string } | null {
   if (r.faltam <= 0) return null;
@@ -144,8 +206,8 @@ export function pendenciaDaRodada(
   return {
     vencida,
     mensagem: vencida
-      ? `${nome} do ${r.rotuloQuadrimestre}: prazo vencido em ${prazo}. Ainda ${r.faltam === 1 ? "falta" : "faltam"} ${quem}.`
-      : `${nome} do ${r.rotuloQuadrimestre}: ${quem} até ${prazo}.`,
+      ? `${nome} do ${r.rotuloPeriodo}: prazo vencido em ${prazo}. Ainda ${r.faltam === 1 ? "falta" : "faltam"} ${quem}.`
+      : `${nome} do ${r.rotuloPeriodo}: ${quem} até ${prazo}.`,
   };
 }
 

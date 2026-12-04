@@ -6,7 +6,6 @@ import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { hojeBrasil, isoParaBr } from "@/lib/datas";
 import { carregarRodada, participantesDoFeedback } from "@/lib/desempenho/rodadas-consultas";
-import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloResposta, SeloSituacaoFormulario, type SituacaoResposta } from "@/components/desempenho/selos";
@@ -47,10 +46,10 @@ export default async function FeedbackRodada({ params }: PageProps<"/desempenho/
         Feedback
       </Link>
       <CabecalhoPagina
-        titulo={`Feedback · ${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+        titulo={`Feedback · ${rodada.rotulo}`}
         descricao={`Prazo ${isoParaBr(rodada.prazo)}. ${
           pendentes === 0 ? "Você concluiu todos; ainda pode revisar enquanto a rodada estiver aberta." : `Faltam ${pendentes} de ${lista.length}.`
-        } Suas respostas são anônimas para o preceptor.`}
+        } Este questionário é anônimo.`}
       />
       <div className="mb-4">
         <SeloSituacaoFormulario situacao={rodada.situacao} />

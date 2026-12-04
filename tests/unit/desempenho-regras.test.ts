@@ -4,8 +4,18 @@ import {
   anosOferecidos,
   formatarNota,
   lerNota,
+  chavePeriodo,
+  intervaloDoPeriodo,
+  lerChavePeriodo,
+  nomeDoPeriodo,
+  numerosDoPeriodo,
+  periodoDaData,
   periodoDoQuadrimestre,
+  periodoDoSemestre,
   quadrimestreDaData,
+  rotuloPeriodo,
+  rotuloSemestre,
+  semestreDaData,
   rotuloAnoResidencia,
   rotuloQuadrimestre,
   situacaoDoQuadrimestre,
@@ -105,5 +115,49 @@ describe("parâmetros do Desempenho", () => {
     expect(validarParametros({ notaMinima: "7", pesoCoordenador: "0", pesoPreceptor: "1" })).toHaveProperty("erro");
     expect(validarParametros({ notaMinima: "7", pesoCoordenador: "10", pesoPreceptor: "1,5" })).toHaveProperty("erro");
     expect(validarParametros({ notaMinima: "7", pesoCoordenador: "101", pesoPreceptor: "1" })).toHaveProperty("erro");
+  });
+});
+
+describe("semestres do Feedback (1º março a agosto, 2º setembro a fevereiro)", () => {
+  it("datas de cada semestre, com fevereiro bissexto", () => {
+    expect(periodoDoSemestre(2026, 1)).toEqual({ inicio: "2026-03-01", fim: "2026-08-31" });
+    expect(periodoDoSemestre(2026, 2)).toEqual({ inicio: "2026-09-01", fim: "2027-02-28" });
+    expect(periodoDoSemestre(2027, 2)).toEqual({ inicio: "2027-09-01", fim: "2028-02-29" });
+  });
+
+  it("em que semestre cai uma data", () => {
+    expect(semestreDaData("2026-03-01")).toEqual({ anoInicio: 2026, numero: 1 });
+    expect(semestreDaData("2026-08-31")).toEqual({ anoInicio: 2026, numero: 1 });
+    expect(semestreDaData("2026-09-01")).toEqual({ anoInicio: 2026, numero: 2 });
+    expect(semestreDaData("2026-12-04")).toEqual({ anoInicio: 2026, numero: 2 });
+    expect(semestreDaData("2027-02-28")).toEqual({ anoInicio: 2026, numero: 2 });
+  });
+
+  it("rótulos", () => {
+    expect(rotuloSemestre(1)).toBe("1º Semestre");
+    expect(rotuloPeriodo("FEEDBACK", 2)).toBe("2º Semestre");
+    expect(rotuloPeriodo("EVALUATION", 3)).toBe("3º Quadrimestre");
+    expect(nomeDoPeriodo("FEEDBACK")).toBe("semestre");
+    expect(nomeDoPeriodo("EVALUATION")).toBe("quadrimestre");
+  });
+});
+
+describe("período da rodada (quadrimestre na Avaliação, semestre no Feedback)", () => {
+  it("números e intervalos por tipo", () => {
+    expect(numerosDoPeriodo("EVALUATION")).toEqual([1, 2, 3]);
+    expect(numerosDoPeriodo("FEEDBACK")).toEqual([1, 2]);
+    expect(intervaloDoPeriodo("EVALUATION", 2026, 2)).toEqual({ inicio: "2026-07-01", fim: "2026-10-31" });
+    expect(intervaloDoPeriodo("FEEDBACK", 2026, 2)).toEqual({ inicio: "2026-09-01", fim: "2027-02-28" });
+    expect(periodoDaData("EVALUATION", "2026-09-15")).toEqual({ anoInicio: 2026, numero: 2 });
+    expect(periodoDaData("FEEDBACK", "2026-09-15")).toEqual({ anoInicio: 2026, numero: 2 });
+  });
+
+  it("lê a chave do período só com os números do tipo", () => {
+    expect(chavePeriodo(2026, 2)).toBe("2026-2");
+    expect(lerChavePeriodo("EVALUATION", "2026-3")).toEqual({ anoResidencia: 2026, numero: 3 });
+    expect(lerChavePeriodo("FEEDBACK", "2026-3")).toBeNull();
+    expect(lerChavePeriodo("FEEDBACK", "2026-2")).toEqual({ anoResidencia: 2026, numero: 2 });
+    expect(lerChavePeriodo("FEEDBACK", "2026-0")).toBeNull();
+    expect(lerChavePeriodo("FEEDBACK", "abc")).toBeNull();
   });
 });

@@ -4,8 +4,10 @@ import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   LIMITES,
+  aceitaPerguntaAberta,
   type ConteudoFormulario,
   type TipoFormulario,
+  type TipoPergunta,
 } from "@/lib/desempenho/formularios";
 import {
   descartarRascunhoFormulario,
@@ -16,7 +18,12 @@ import { FormularioLikert } from "@/components/desempenho/formulario-likert";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { Erro } from "@/components/ui/campos";
 
-type PerguntaEditavel = { chave: number; titulo: string; descricao: string };
+type PerguntaEditavel = { chave: number; tipo: TipoPergunta; titulo: string; descricao: string };
+
+const ROTULO_TIPO_PERGUNTA: Record<TipoPergunta, string> = {
+  nota: "Nota de 1 a 5",
+  aberta: "Aberta (texto)",
+};
 
 const CLASSE_CAMPO =
   "mt-1.5 block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted";
@@ -25,7 +32,7 @@ let contador = 0;
 const novaChave = () => ++contador;
 
 function paraEditaveis(c: ConteudoFormulario): PerguntaEditavel[] {
-  return c.perguntas.map((p) => ({ chave: novaChave(), titulo: p.titulo, descricao: p.descricao ?? "" }));
+  return c.perguntas.map((p) => ({ chave: novaChave(), tipo: p.tipo, titulo: p.titulo, descricao: p.descricao ?? "" }));
 }
 
 export function EditorFormulario({
@@ -44,6 +51,7 @@ export function EditorFormulario({
 }) {
   const [titulo, setTitulo] = useState(inicial.titulo);
   const [instrucoes, setInstrucoes] = useState(inicial.instrucoes ?? "");
+  const comAbertas = aceitaPerguntaAberta(tipo);
   const [permiteComentario, setPermiteComentario] = useState(inicial.permiteComentario);
   const [perguntas, setPerguntas] = useState<PerguntaEditavel[]>(() => paraEditaveis(inicial));
   const [alterado, setAlterado] = useState(false);
@@ -59,7 +67,7 @@ export function EditorFormulario({
   }
   const mudarPerguntas = mudar(setPerguntas);
 
-  function atualizarPergunta(chave: number, campo: "titulo" | "descricao", valor: string) {
+  function atualizarPergunta(chave: number, campo: "titulo" | "descricao" | "tipo", valor: string) {
     mudarPerguntas(perguntas.map((p) => (p.chave === chave ? { ...p, [campo]: valor } : p)));
   }
   function mover(indice: number, delta: -1 | 1) {
@@ -92,7 +100,7 @@ export function EditorFormulario({
         titulo,
         instrucoes,
         permiteComentario,
-        perguntas: perguntas.map(({ titulo: t, descricao: d }) => ({ titulo: t, descricao: d })),
+        perguntas: perguntas.map(({ tipo: tp, titulo: t, descricao: d }) => ({ tipo: tp, titulo: t, descricao: d })),
       });
       setResultado(r);
       if (!r.erro) setAlterado(false);
@@ -103,7 +111,7 @@ export function EditorFormulario({
     titulo: titulo.trim() || "(sem título)",
     instrucoes: instrucoes.trim() || null,
     permiteComentario,
-    perguntas: perguntas.map((p) => ({ titulo: p.titulo.trim() || "(sem título)", descricao: p.descricao })),
+    perguntas: perguntas.map((p) => ({ tipo: p.tipo, titulo: p.titulo.trim() || "(sem título)", descricao: p.descricao })),
   };
 
   return (
@@ -141,9 +149,13 @@ export function EditorFormulario({
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold text-navy">Perguntas (nota de 1 a 5)</h3>
+            <h3 className="text-sm font-semibold text-navy">
+              {comAbertas ? "Perguntas (nota de 1 a 5 ou abertas)" : "Perguntas (nota de 1 a 5)"}
+            </h3>
             <p className="text-xs text-ink-muted">
               Na descrição, a primeira linha aparece como texto e as seguintes, como itens.
+              {comAbertas &&
+                " As perguntas de nota vão de Nunca a Sempre, com a opção N/A (Não observei); as abertas são opcionais para quem responde."}
             </p>
             <ol className="mt-3 flex flex-col gap-3">
               {perguntas.map((p, i) => (
@@ -151,6 +163,7 @@ export function EditorFormulario({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                       Pergunta {i + 1}
+                      {comAbertas && <span className="normal-case tracking-normal"> · {ROTULO_TIPO_PERGUNTA[p.tipo]}</span>}
                     </span>
                     <div className="flex gap-1">
                       <button
@@ -181,7 +194,30 @@ export function EditorFormulario({
                       </button>
                     </div>
                   </div>
-                  <label htmlFor={`p-titulo-${p.chave}`} className="mt-2 block text-sm font-medium text-navy">
+                  {comAbertas && (
+                    <fieldset className="mt-2">
+                      <legend className="text-sm font-medium text-navy">Tipo da pergunta {i + 1}</legend>
+                      <div className="mt-1.5 inline-flex rounded-lg border border-line p-0.5">
+                        {(["nota", "aberta"] as const).map((t) => (
+                          <label
+                            key={t}
+                            className="cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium text-ink-secondary hover:text-navy has-[:checked]:bg-navy has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-petrol"
+                          >
+                            <input
+                              type="radio"
+                              name={`p-tipo-${p.chave}`}
+                              value={t}
+                              checked={p.tipo === t}
+                              onChange={() => atualizarPergunta(p.chave, "tipo", t)}
+                              className="sr-only"
+                            />
+                            {ROTULO_TIPO_PERGUNTA[t]}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
+                  <label htmlFor={`p-titulo-${p.chave}`} className="mt-3 block text-sm font-medium text-navy">
                     Título da pergunta {i + 1}
                   </label>
                   <input
@@ -208,7 +244,7 @@ export function EditorFormulario({
             {perguntas.length < LIMITES.perguntas.max && (
               <button
                 type="button"
-                onClick={() => mudarPerguntas([...perguntas, { chave: novaChave(), titulo: "", descricao: "" }])}
+                onClick={() => mudarPerguntas([...perguntas, { chave: novaChave(), tipo: "nota", titulo: "", descricao: "" }])}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-secondary hover:border-petrol hover:text-petrol-text"
               >
                 <Plus size={16} aria-hidden="true" />
@@ -217,15 +253,17 @@ export function EditorFormulario({
             )}
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-navy">
-            <input
-              type="checkbox"
-              checked={permiteComentario}
-              onChange={(e) => mudar(setPermiteComentario)(e.target.checked)}
-              className="h-4 w-4 accent-petrol"
-            />
-            Incluir campo de comentário opcional no fim
-          </label>
+          {!comAbertas && (
+            <label className="flex items-center gap-2 text-sm text-navy">
+              <input
+                type="checkbox"
+                checked={permiteComentario}
+                onChange={(e) => mudar(setPermiteComentario)(e.target.checked)}
+                className="h-4 w-4 accent-petrol"
+              />
+              Incluir campo de comentário opcional no fim
+            </label>
+          )}
 
           <div aria-live="polite">
             <Erro mensagem={resultado?.erro} />
@@ -254,7 +292,7 @@ export function EditorFormulario({
                 rotulo={`Publicar versão ${proximoNumero}`}
                 variante="primario"
                 tituloConfirmacao={`Publicar a versão ${proximoNumero}?`}
-                confirmacao="Ela passa a valer nos próximos quadrimestres abertos. Os quadrimestres já abertos continuam com a versão que usavam, e uma versão publicada não pode mais ser alterada."
+                confirmacao={`Ela passa a valer nas próximas rodadas abertas (${tipo === "EVALUATION" ? "quadrimestres" : "semestres"}). As rodadas já abertas continuam com a versão que usavam, e uma versão publicada não pode mais ser alterada.`}
               />
             )}
             {temRascunho && (

@@ -5,19 +5,21 @@ import { hojeBrasil } from "@/lib/datas";
 import { obterParametros } from "@/lib/desempenho/consultas";
 import {
   carregarRodada,
+  dimensoesDaRodada,
   participantesDoFeedback,
+  respostasAguardandoJulgamento,
   resultadosAnonimos,
   rodadasDoTipo,
 } from "@/lib/desempenho/rodadas-consultas";
 import { escolherAno, filtrarRodadas } from "@/lib/desempenho/rodadas";
-import { anosOferecidos, quadrimestreDaData, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import { anosOferecidos, quadrimestreDaData, rotuloAnoResidencia } from "@/lib/desempenho/regras";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeletorAnoResultados } from "@/components/desempenho/seletor-ano";
 import { ResultadoFeedback } from "@/components/desempenho/resultado-feedback";
 import {
   AbertasEmOutrosAnos,
-  CartoesQuadrimestres,
+  CartoesPeriodos,
   ParaVoceResponder,
   type ItemParaResponder,
   type RodadaComProgresso,
@@ -35,7 +37,11 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
   const hoje = hojeBrasil();
   const [rodadas, parametros] = await Promise.all([rodadasDoTipo("FEEDBACK", hoje), obterParametros()]);
   const comParticipantes = await Promise.all(
-    rodadas.map(async (r) => ({ rodada: r, ...(await participantesDoFeedback(r, hoje)) })),
+    rodadas.map(async (r) => ({
+      rodada: r,
+      ...(await participantesDoFeedback(r, hoje)),
+      aguardando: coordenacao && !r.finalizada ? await respostasAguardandoJulgamento(r.id) : undefined,
+    })),
   );
 
   // Residente: rodadas abertas de que participa.
@@ -74,10 +80,11 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
     : [];
   const quantidadeArquivadas = filtrarRodadas(rodadas, { ano, arquivados: true }).length;
 
-  const cartoes: RodadaComProgresso[] = comParticipantes.map(({ rodada, progresso }) => ({
+  const cartoes: RodadaComProgresso[] = comParticipantes.map(({ rodada, progresso, aguardando }) => ({
     ...rodada,
     feitas: progresso.feitas,
     esperadas: progresso.esperadas,
+    aguardando,
   }));
 
   return (
@@ -86,8 +93,8 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
         titulo="Feedback"
         descricao={
           responde
-            ? "Avalie cada preceptor e coordenador no quadrimestre. Suas respostas são anônimas para o preceptor."
-            : "Feedback anônimo dos residentes sobre o staff, por quadrimestre. Cada pessoa vê o próprio resultado quando a rodada é finalizada."
+            ? "Avalie cada preceptor e coordenador no semestre. Este questionário é anônimo."
+            : "Feedback anônimo dos residentes sobre o staff, por semestre. Cada pessoa vê o próprio resultado depois que a coordenação julga as respostas e finaliza."
         }
       />
 
@@ -107,7 +114,7 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
             {coordenacao && !arquivados && (
               <>
                 <AbertasEmOutrosAnos tipo="FEEDBACK" rodadas={rodadas} ano={ano} base="/desempenho/feedback" />
-                <CartoesQuadrimestres tipo="FEEDBACK" ano={ano} rodadas={cartoes} base="/desempenho/feedback" hoje={hoje} />
+                <CartoesPeriodos tipo="FEEDBACK" ano={ano} rodadas={cartoes} base="/desempenho/feedback" hoje={hoje} />
               </>
             )}
 
@@ -124,17 +131,17 @@ export default async function Feedback({ searchParams }: PageProps<"/desempenho/
                 <p className="mt-2 text-sm text-ink-muted">
                   {arquivados
                     ? "Nenhum resultado arquivado neste ano."
-                    : "Nenhum feedback finalizado sobre você neste ano. O resultado aparece quando a rodada termina."}
+                    : "Nenhum feedback finalizado sobre você neste ano. O resultado aparece quando a coordenação finaliza o semestre."}
                 </p>
               ) : (
                 <div className="mt-4 grid gap-6 lg:grid-cols-2">
                   {meusResultados.map(({ rodada, resultado }) => (
                     <div key={rodada.id} className="rounded-xl border border-line p-4">
                       <h3 className="mb-3 text-sm font-semibold text-petrol-text">
-                        {rotuloQuadrimestre(rodada.numero)} · {rotuloAnoResidencia(rodada.anoResidencia)}
+                        {rodada.rotuloPeriodo} · {rotuloAnoResidencia(rodada.anoResidencia)}
                       </h3>
                       <ResultadoFeedback
-                        dimensoes={rodada.perguntas.map((p) => p.titulo)}
+                        dimensoes={dimensoesDaRodada(rodada)}
                         resultado={resultado}
                         notaMinima={parametros.notaMinima}
                       />

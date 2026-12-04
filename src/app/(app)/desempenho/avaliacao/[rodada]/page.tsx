@@ -7,7 +7,6 @@ import { db } from "@/lib/db";
 import { hojeBrasil, isoParaBr } from "@/lib/datas";
 import { ANOS_RESIDENTE } from "@/lib/desempenho/notas";
 import { carregarRodada, participantesDaAvaliacao } from "@/lib/desempenho/rodadas-consultas";
-import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloResposta, SeloSituacaoFormulario, type SituacaoResposta } from "@/components/desempenho/selos";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
@@ -50,7 +49,7 @@ export default async function AvaliarRodada({ params }: PageProps<"/desempenho/a
         Avaliação
       </Link>
       <CabecalhoPagina
-        titulo={`Avaliação · ${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+        titulo={`Avaliação · ${rodada.rotulo}`}
         descricao={`Prazo ${isoParaBr(rodada.prazo)}. ${
           pendentes === 0 ? "Você concluiu todas; ainda pode revisar enquanto a rodada estiver aberta." : `Faltam ${pendentes} de ${lista.length}.`
         }`}

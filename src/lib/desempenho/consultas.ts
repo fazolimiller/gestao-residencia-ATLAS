@@ -89,19 +89,22 @@ export type ResidenteLancamento = {
 /**
  * Residentes que recebem notas no quadrimestre: os ativos hoje, com o ano que tinham naquele ano da
  * residência (quem ainda não estava na residência fica de fora). Inclui as notas já lançadas.
+ * Sem quadrimestre (`numero` nulo, como no Feedback, que é semestral), vale só o ano da residência.
  */
 export async function residentesDoQuadrimestre(
   anoResidencia: number,
-  numero: NumeroQuadrimestre,
+  numero: NumeroQuadrimestre | null,
   hoje: string,
 ): Promise<ResidenteLancamento[]> {
   const anoAtual = quadrimestreDaData(hoje).anoInicio;
   const [perfis, termo] = await Promise.all([
     perfisDeResidentesAtivos(),
-    db.academicTerm.findUnique({
-      where: { academicYear_number: { academicYear: anoResidencia, number: numero } },
-      select: { grades: true },
-    }),
+    numero === null
+      ? null
+      : db.academicTerm.findUnique({
+          where: { academicYear_number: { academicYear: anoResidencia, number: numero } },
+          select: { grades: true },
+        }),
   ]);
   const porResidente = new Map((termo?.grades ?? []).map((g) => [g.residentId, g]));
 
@@ -143,7 +146,7 @@ function paraVersao(v: {
   instructions: string | null;
   allowComment: boolean;
   publishedAt: Date | null;
-  questions: { title: string; description: string | null }[];
+  questions: { kind: "SCALE" | "TEXT"; title: string; description: string | null }[];
 }): VersaoFormulario {
   return {
     id: v.id,
@@ -152,7 +155,11 @@ function paraVersao(v: {
     instrucoes: v.instructions,
     permiteComentario: v.allowComment,
     publicadaEm: v.publishedAt,
-    perguntas: v.questions.map((q) => ({ titulo: q.title, descricao: q.description })),
+    perguntas: v.questions.map((q) => ({
+      tipo: q.kind === "TEXT" ? ("aberta" as const) : ("nota" as const),
+      titulo: q.title,
+      descricao: q.description,
+    })),
   };
 }
 

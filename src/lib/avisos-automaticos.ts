@@ -22,7 +22,7 @@ export const TEXTOS_PADRAO_AVISO_AUTOMATICO: Record<TipoAvisoAutomatico, TextosA
   },
   FEEDBACK: {
     titulo: "Feedback ativo! Avalie seus preceptores",
-    texto: "Sua opinião ajuda a melhorar a residência. As respostas são anônimas para o preceptor.",
+    texto: "Sua opinião ajuda a melhorar a residência. Este questionário é anônimo.",
     botao: "Responder o feedback",
   },
 };

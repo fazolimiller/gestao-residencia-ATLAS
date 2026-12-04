@@ -25,7 +25,6 @@ const TODAS: Acao[] = [
   "desempenho.avaliar",
   "desempenho.feedback_responder",
   "desempenho.feedback_proprio",
-  "desempenho.identificar_autor",
   "ocorrencia.enviar",
   "ocorrencia.responder",
   "faltas.registrar",
@@ -83,12 +82,15 @@ describe("matriz de permissões", () => {
   });
 
   it("Desempenho: preceptor não vê nota de ninguém; residente não avalia nem vê feedback do staff", () => {
+    // O Feedback é anônimo: não existe permissão para identificar quem respondeu, nem para a coordenação.
+    for (const perfil of ["COORDINATOR", "PRECEPTOR", "RESIDENT", "GRADUATE"] as const) {
+      expect(podeFazer(perfil, "desempenho.identificar_autor" as Acao)).toBe(false);
+    }
     expect(podeFazer("PRECEPTOR", "desempenho.historico_proprio")).toBe(false);
     expect(podeFazer("PRECEPTOR", "desempenho.gerenciar")).toBe(false);
     expect(podeFazer("RESIDENT", "desempenho.avaliar")).toBe(false);
     expect(podeFazer("RESIDENT", "desempenho.feedback_proprio")).toBe(false);
     for (const perfil of ["PRECEPTOR", "RESIDENT"] as const) {
-      expect(podeFazer(perfil, "desempenho.identificar_autor")).toBe(false);
       expect(podeFazer(perfil, "ocorrencia.responder")).toBe(false);
     }
   });

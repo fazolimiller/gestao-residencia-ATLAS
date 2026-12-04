@@ -11,7 +11,7 @@ import {
   participantesDaAvaliacao,
   respostasDaRodada,
 } from "@/lib/desempenho/rodadas-consultas";
-import { formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import { formatarNota } from "@/lib/desempenho/regras";
 import { likertParaNota } from "@/lib/desempenho/rodadas";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
@@ -32,11 +32,11 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
   const [{ avaliadores, progresso }, calculadas, respostas, parametros] = await Promise.all([
     participantesDaAvaliacao(rodada, hoje),
     calcularNotasEticas(rodada, hoje),
-    respostasDaRodada(rodada.id),
+    respostasDaRodada(rodada),
     obterParametros(),
   ]);
   const nomeAvaliador = new Map(avaliadores.map((a) => [a.id, a.nome]));
-  const rotulo = `${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`;
+  const rotulo = `${rodada.rotulo}`;
 
   return (
     <>
@@ -88,7 +88,7 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
           <BotaoExcluirRodada
             tipo="EVALUATION"
             rodadaId={rodada.id}
-            rotuloQuadrimestre={`${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+            rotuloPeriodo={rodada.rotulo}
             destino="/desempenho/avaliacao"
           />
         </span>

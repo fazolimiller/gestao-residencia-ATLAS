@@ -2,8 +2,10 @@
  * Formulários versionados do Desempenho (funções puras, sem banco nem sessão).
  *
  * Dois tipos: Avaliação (preceptores e coordenação avaliam os residentes; gera a nota
- * Ético-profissional) e Feedback (residentes avaliam o staff, de forma anônima na tela).
- * Cada pergunta recebe uma nota de 1 a 5. Uma versão publicada nunca muda.
+ * Ético-profissional) e Feedback (residentes avaliam o staff, de forma anônima).
+ * Pergunta de nota: escala de 1 a 5 (na Avaliação, de Muito insatisfatório a Excelente; no Feedback,
+ * de Nunca a Sempre, com "N/A Não observei"). Pergunta aberta: texto livre e opcional (só no
+ * Feedback). Uma versão publicada nunca muda.
  */
 
 export type TipoFormulario = "EVALUATION" | "FEEDBACK";
@@ -26,25 +28,52 @@ export function tipoDoSlug(slug: string): TipoFormulario | null {
   return TIPOS_FORMULARIO.find((t) => SLUG_TIPO[t] === slug) ?? null;
 }
 
-/** Escala de 1 a 5 usada em todas as perguntas. */
-export const ESCALA_LIKERT = [
+export type OpcaoEscala = { valor: number; rotulo: string };
+
+/** Escala de 1 a 5 da Avaliação. */
+export const ESCALA_LIKERT: readonly OpcaoEscala[] = [
   { valor: 1, rotulo: "Muito insatisfatório" },
   { valor: 2, rotulo: "Insatisfatório" },
   { valor: 3, rotulo: "Regular" },
   { valor: 4, rotulo: "Bom" },
   { valor: 5, rotulo: "Excelente" },
-] as const;
+];
+
+/** Escala de 1 a 5 do Feedback (frequência com que o preceptor faz o que a pergunta descreve). */
+export const ESCALA_FREQUENCIA: readonly OpcaoEscala[] = [
+  { valor: 1, rotulo: "Nunca" },
+  { valor: 2, rotulo: "Raramente" },
+  { valor: 3, rotulo: "Às vezes" },
+  { valor: 4, rotulo: "Frequentemente" },
+  { valor: 5, rotulo: "Sempre" },
+];
+
+export const ESCALA_DO_TIPO: Record<TipoFormulario, readonly OpcaoEscala[]> = {
+  EVALUATION: ESCALA_LIKERT,
+  FEEDBACK: ESCALA_FREQUENCIA,
+};
+
+/** Valor do campo e rótulo da opção "N/A Não observei" (só no Feedback; fica fora da média). */
+export const VALOR_NA = "na";
+export const ROTULO_NA = "Não observei";
+
+/** Se as perguntas de nota aceitam "N/A Não observei". */
+export function aceitaNaoObservei(tipo: TipoFormulario): boolean {
+  return tipo === "FEEDBACK";
+}
+
+/** Se o formulário aceita perguntas abertas (texto livre). */
+export function aceitaPerguntaAberta(tipo: TipoFormulario): boolean {
+  return tipo === "FEEDBACK";
+}
 
 /**
  * Avisos fixos, mostrados a quem responde. Não são editáveis pela coordenação: garantem a
- * transparência sobre o anonimato do Feedback (LGPD) e para onde vão os comentários.
+ * transparência sobre quem vê as respostas (LGPD).
  */
 export const AVISOS_FIXOS: Record<TipoFormulario, string[]> = {
   EVALUATION: ["Só você e a coordenação veem a sua avaliação."],
-  FEEDBACK: [
-    "Suas respostas são anônimas para o preceptor. A coordenação pode identificar o autor somente em situações excepcionais, com registro em auditoria.",
-    "Os comentários serão enviados diretamente ao preceptor.",
-  ],
+  FEEDBACK: ["Este questionário é anônimo."],
 };
 
 export const LIMITES = {
@@ -53,9 +82,14 @@ export const LIMITES = {
   perguntas: { min: 1, max: 20 },
   tituloPergunta: { min: 2, max: 200 },
   descricaoPergunta: { max: 1500 },
+  /** Resposta de uma pergunta aberta. */
+  textoResposta: { max: 2000 },
 } as const;
 
-export type Pergunta = { titulo: string; descricao: string | null };
+/** Nota (escala de 1 a 5) ou aberta (texto livre). */
+export type TipoPergunta = "nota" | "aberta";
+
+export type Pergunta = { tipo: TipoPergunta; titulo: string; descricao: string | null };
 
 export type ConteudoFormulario = {
   titulo: string;
@@ -77,12 +111,15 @@ export function partesDaDescricao(descricao: string | null): { texto: string | n
 }
 
 /** Limpa e valida o conteúdo enviado pelo editor. */
-export function validarFormulario(entrada: {
-  titulo: string;
-  instrucoes: string;
-  permiteComentario: boolean;
-  perguntas: { titulo: string; descricao: string }[];
-}): { ok: ConteudoFormulario } | { erro: string } {
+export function validarFormulario(
+  entrada: {
+    titulo: string;
+    instrucoes: string;
+    permiteComentario: boolean;
+    perguntas: { tipo?: TipoPergunta; titulo: string; descricao: string }[];
+  },
+  tipoFormulario: TipoFormulario = "EVALUATION",
+): { ok: ConteudoFormulario } | { erro: string } {
   const titulo = entrada.titulo.trim();
   if (titulo.length < LIMITES.titulo.min || titulo.length > LIMITES.titulo.max) {
     return { erro: `O título deve ter entre ${LIMITES.titulo.min} e ${LIMITES.titulo.max} caracteres.` };
@@ -112,8 +149,13 @@ export function validarFormulario(entrada: {
     if (descricao.length > LIMITES.descricaoPergunta.max) {
       return { erro: `Pergunta ${i + 1}: a descrição deve ter no máximo ${LIMITES.descricaoPergunta.max} caracteres.` };
     }
-    perguntas.push({ titulo: t, descricao: descricao || null });
+    const tipo = p.tipo ?? "nota";
+    if (tipo === "aberta" && !aceitaPerguntaAberta(tipoFormulario)) {
+      return { erro: `Pergunta ${i + 1}: perguntas abertas só existem no Feedback.` };
+    }
+    perguntas.push({ tipo, titulo: t, descricao: descricao || null });
   }
+  if (!perguntas.some((p) => p.tipo === "nota")) return { erro: "Inclua pelo menos uma pergunta de nota." };
   const titulos = perguntas.map((p) => p.titulo.toLocaleLowerCase("pt-BR"));
   if (new Set(titulos).size !== titulos.length) return { erro: "Há perguntas com o mesmo título." };
 
@@ -127,6 +169,8 @@ export function mesmoConteudo(a: ConteudoFormulario, b: ConteudoFormulario): boo
     a.instrucoes === b.instrucoes &&
     a.permiteComentario === b.permiteComentario &&
     a.perguntas.length === b.perguntas.length &&
-    a.perguntas.every((p, i) => p.titulo === b.perguntas[i].titulo && p.descricao === b.perguntas[i].descricao)
+    a.perguntas.every(
+      (p, i) => p.tipo === b.perguntas[i].tipo && p.titulo === b.perguntas[i].titulo && p.descricao === b.perguntas[i].descricao,
+    )
   );
 }

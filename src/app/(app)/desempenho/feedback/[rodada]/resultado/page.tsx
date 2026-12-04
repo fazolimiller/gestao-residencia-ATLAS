@@ -4,9 +4,16 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { formatarData, hojeBrasil, isoParaBr } from "@/lib/datas";
-import { carregarRodada, participantesDoFeedback, resultadosAnonimos } from "@/lib/desempenho/rodadas-consultas";
+import {
+  carregarRodada,
+  dimensoesDaRodada,
+  participantesDoFeedback,
+  respostasParaJulgar,
+  resultadosAnonimos,
+} from "@/lib/desempenho/rodadas-consultas";
 import { obterParametros } from "@/lib/desempenho/consultas";
-import { abaixoDoMinimo, formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
+import { abaixoDoMinimo, formatarNota } from "@/lib/desempenho/regras";
+import { motivoParaNaoFinalizarFeedback, resumoJulgamento } from "@/lib/desempenho/rodadas";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
@@ -14,6 +21,7 @@ import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
 import { BotaoExcluirRodada } from "@/components/desempenho/acoes-cartao";
 import { ResultadoFeedback } from "@/components/desempenho/resultado-feedback";
+import { RespostaParaJulgarCartao } from "@/components/desempenho/julgamento-feedback";
 
 export const metadata: Metadata = { title: "Resultado do Feedback" };
 
@@ -23,13 +31,21 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
   const rodada = await carregarRodada((await params).rodada, hoje);
   if (!rodada || rodada.tipo !== "FEEDBACK") notFound();
 
-  const [{ residentes, staff, progresso }, resultados, parametros] = await Promise.all([
+  const [{ residentes, staff, progresso }, resultados, parametros, paraJulgar] = await Promise.all([
     participantesDoFeedback(rodada, hoje),
     resultadosAnonimos(rodada),
     obterParametros(),
+    respostasParaJulgar(rodada),
   ]);
   const porAlvo = new Map(resultados.map((r) => [r.alvo, r]));
-  const dimensoes = rodada.perguntas.map((p) => p.titulo);
+  const dimensoes = dimensoesDaRodada(rodada);
+  const julgamento = resumoJulgamento(paraJulgar.map((r) => r.julgamento));
+  const motivoBloqueio = motivoParaNaoFinalizarFeedback(julgamento.aguardando);
+  // Numeração estável das respostas (ordem de chegada), sem nada que identifique quem respondeu.
+  const numeroDaResposta = new Map(paraJulgar.map((r, i) => [r.id, i + 1]));
+  const julgarPorAlvo = staff
+    .map((s) => ({ pessoa: s, respostas: paraJulgar.filter((r) => r.alvo === s.id) }))
+    .filter((g) => g.respostas.length > 0);
   const pendentes = residentes.filter((r) => (progresso.faltamPorRespondente.get(r.id) ?? 0) > 0);
 
   return (
@@ -42,8 +58,8 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
         Feedback
       </Link>
       <CabecalhoPagina
-        titulo={`Feedback · ${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
-        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. Notas de 0 a 10 (respostas de 1 a 5 normalizadas). As respostas são anônimas: identificar o autor de um comentário exige justificativa e fica registrado na auditoria.`}
+        titulo={`Feedback · ${rodada.rotulo}`}
+        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. O questionário é anônimo: nenhuma tela mostra quem respondeu. Aprove ou invalide cada resposta; só as aprovadas entram no resultado, que cada preceptor vê depois que a coordenação finalizar.`}
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -51,15 +67,35 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
         <span className="text-sm text-ink-secondary">
           {progresso.feitas} de {progresso.esperadas} respostas
         </span>
-        {!rodada.finalizada && (
-          <BotaoAcao
-            acao={finalizarRodada.bind(null, rodada.id)}
-            rotulo="Finalizar agora"
-            variante="secundario"
-            tituloConfirmacao="Finalizar o Feedback?"
-            confirmacao="Ninguém mais poderá responder, e cada preceptor passa a ver o próprio resultado."
-          />
+        {julgamento.aguardando > 0 && (
+          <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning">
+            {julgamento.aguardando === 1 ? "1 aguarda julgamento" : `${julgamento.aguardando} aguardam julgamento`}
+          </span>
         )}
+        {!rodada.finalizada &&
+          (motivoBloqueio ? (
+            <span className="inline-flex flex-col items-start gap-1">
+              <button
+                type="button"
+                disabled
+                aria-describedby="motivo-finalizar"
+                className="cursor-not-allowed rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-muted"
+              >
+                Finalizar
+              </button>
+              <span id="motivo-finalizar" className="text-xs text-ink-secondary">
+                {motivoBloqueio}
+              </span>
+            </span>
+          ) : (
+            <BotaoAcao
+              acao={finalizarRodada.bind(null, rodada.id)}
+              rotulo="Finalizar"
+              variante="secundario"
+              tituloConfirmacao="Finalizar o Feedback?"
+              confirmacao="Ninguém mais poderá responder e os julgamentos não mudam mais. Cada preceptor passa a ver o próprio resultado: notas e respostas abertas das respostas aprovadas."
+            />
+          ))}
         {rodada.finalizada && (
           <BotaoAcao
             acao={arquivarRodada.bind(null, rodada.id, !rodada.arquivadaEm)}
@@ -82,7 +118,7 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
           <BotaoExcluirRodada
             tipo="FEEDBACK"
             rodadaId={rodada.id}
-            rotuloQuadrimestre={`${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`}
+            rotuloPeriodo={rodada.rotulo}
             destino="/desempenho/feedback"
           />
         </span>
@@ -90,10 +126,53 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          <Cartao titulo={rodada.finalizada ? "Comparativo" : "Comparativo (prévia, rodada aberta)"}>
+          <Cartao titulo={rodada.finalizada ? "Respostas julgadas" : "Julgamento das respostas"}>
+            <p className="mb-3 text-xs text-ink-secondary">
+              {julgamento.aprovadas} {julgamento.aprovadas === 1 ? "aprovada" : "aprovadas"} · {julgamento.invalidadas}{" "}
+              {julgamento.invalidadas === 1 ? "invalidada" : "invalidadas"} · {julgamento.aguardando} aguardando. Invalidar
+              descarta o formulário inteiro do resultado; ele fica guardado e marcado, visível só para a coordenação.
+            </p>
+            {julgarPorAlvo.length === 0 ? (
+              <p className="text-sm text-ink-muted">Nenhuma resposta ainda.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {julgarPorAlvo.map(({ pessoa, respostas }) => {
+                  const aguardando = respostas.filter((r) => r.julgamento === "PENDING").length;
+                  return (
+                    <li key={pessoa.id}>
+                      <details open={!rodada.finalizada} className="rounded-xl border border-line px-4 py-2.5">
+                        <summary className="cursor-pointer text-sm font-medium text-navy">
+                          {pessoa.nome}{" "}
+                          <span className="font-normal text-ink-muted">
+                            · {respostas.length} {respostas.length === 1 ? "resposta" : "respostas"}
+                          </span>
+                          {aguardando > 0 && (
+                            <span className="ml-2 font-semibold text-warning">{aguardando} aguardando</span>
+                          )}
+                        </summary>
+                        <div className="flex flex-col gap-3 pt-3">
+                          {respostas.map((r) => (
+                            <RespostaParaJulgarCartao
+                              key={r.id}
+                              resposta={r}
+                              perguntas={rodada.perguntas}
+                              numero={numeroDaResposta.get(r.id)!}
+                              aberta={!rodada.finalizada}
+                            />
+                          ))}
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Cartao>
+
+          <Cartao titulo={rodada.finalizada ? "Comparativo" : "Comparativo (prévia, só respostas aprovadas)"}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
-                <caption className="sr-only">Nota de cada dimensão por pessoa do staff, de 0 a 10</caption>
+                <caption className="sr-only">Nota de cada pergunta por pessoa do staff, de 0 a 10</caption>
                 <thead className="border-b border-line text-xs text-ink-secondary">
                   <tr>
                     <th scope="col" className="py-2 pr-3 font-medium">Staff</th>
@@ -103,7 +182,7 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
                       </th>
                     ))}
                     <th scope="col" className="px-2 py-2 text-right font-semibold text-navy">Geral</th>
-                    <th scope="col" className="px-2 py-2 text-right font-medium">Respostas</th>
+                    <th scope="col" className="px-2 py-2 text-right font-medium">Aprovadas</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -148,12 +227,12 @@ export default async function ResultadoFeedbackPagina({ params }: PageProps<"/de
                       <summary className="cursor-pointer text-sm font-medium text-navy">
                         {s.nome}{" "}
                         <span className="font-normal text-ink-muted">
-                          · {r ? `${r.respostas} resposta(s), ${r.comentarios.length} comentário(s)` : "sem respostas"}
+                          · {r ? `${r.respostas} aprovada(s), ${r.abertas.reduce((n, a) => n + a.textos.length, 0)} texto(s)` : "sem respostas"}
                         </span>
                       </summary>
                       <div className="pt-3">
                         {r ? (
-                          <ResultadoFeedback dimensoes={dimensoes} resultado={r} notaMinima={parametros.notaMinima} identificar />
+                          <ResultadoFeedback dimensoes={dimensoes} resultado={r} notaMinima={parametros.notaMinima} coordenacao />
                         ) : (
                           <p className="text-xs text-ink-muted">Ainda sem respostas.</p>
                         )}

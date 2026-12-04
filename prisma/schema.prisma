@@ -853,12 +853,21 @@ model FormVersion {
   @@map("form_version")
 }
 
-// Pergunta com nota de 1 a 5 (Muito insatisfatório a Excelente). A descrição aparece como subtítulo.
+// Tipo de pergunta: nota (escala de 1 a 5) ou aberta (texto livre; só no Feedback).
+enum QuestionKind {
+  SCALE
+  TEXT
+}
+
+// Pergunta do formulário. Nota: escala de 1 a 5 (rótulos de cada tipo em
+// `src/lib/desempenho/formularios.ts`); no Feedback, também "N/A Não observei". Aberta: texto livre,
+// opcional. A descrição aparece como subtítulo.
 model FormQuestion {
-  id          String      @id @default(cuid())
+  id          String       @id @default(cuid())
   versionId   String
-  version     FormVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  version     FormVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
   position    Int
+  kind        QuestionKind @default(SCALE)
   title       String
   description String?
 
@@ -873,13 +882,19 @@ enum RoundStatus {
   FINALIZED
 }
 
-// Rodada de um formulário em um quadrimestre (uma Avaliação e um Feedback por quadrimestre).
-// Guarda a versão do formulário em vigor quando foi aberta. Termina quando todos respondem ou
-// quando a coordenação finaliza; o prazo vencido não fecha a rodada (só gera pendência).
+// Rodada de um formulário em um período do ano da residência: a Avaliação é por quadrimestre
+// (`period` 1 a 3, ligada ao `AcademicTerm`) e o Feedback é por semestre (`period` 1 = março a
+// agosto, 2 = setembro a fevereiro; sem `AcademicTerm`). Restrição na migração.
+// Guarda a versão do formulário em vigor quando foi aberta. A Avaliação termina quando todos
+// respondem ou quando a coordenação finaliza; o Feedback só quando a coordenação finaliza, depois de
+// julgar todas as respostas. O prazo vencido não fecha a rodada (só gera pendência).
 model FormRound {
-  id                String       @id @default(cuid())
-  termId            String
-  term              AcademicTerm @relation(fields: [termId], references: [id], onDelete: Restrict)
+  id                String        @id @default(cuid())
+  termId            String?
+  term              AcademicTerm? @relation(fields: [termId], references: [id], onDelete: Restrict)
+  // Ano em que o ano da residência começa (2026 = março/2026 a fevereiro/2027).
+  academicYear      Int
+  period            Int
   kind              FormKind
   versionId         String
   version           FormVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
@@ -898,13 +913,22 @@ model FormRound {
 
   responses FormResponse[]
 
-  @@unique([termId, kind])
+  @@unique([academicYear, period, kind])
   @@map("form_round")
 }
 
+// Julgamento de uma resposta do Feedback pela coordenação, antes de o preceptor ver o resultado.
+// Invalidada: sai da nota e o preceptor nunca a vê (fica guardada, marcada, para a coordenação).
+enum ResponseReview {
+  PENDING
+  APPROVED
+  INVALIDATED
+}
+
 // Resposta de uma pessoa sobre outra em uma rodada. Avaliação: staff (respondente) sobre residente
-// (alvo). Feedback: residente sobre o staff. Quem respondeu fica gravado, mas a tela do Feedback
-// nunca o mostra (anonimato na tela). `skipped` = optou por não avaliar essa pessoa.
+// (alvo). Feedback: residente sobre o staff. Quem respondeu fica gravado só para controlar quem
+// ainda falta responder; no Feedback, nenhuma tela mostra quem respondeu (questionário anônimo).
+// `skipped` = optou por não avaliar essa pessoa.
 model FormResponse {
   id             String    @id @default(cuid())
   roundId        String
@@ -917,6 +941,11 @@ model FormResponse {
   target         User      @relation("FormTarget", fields: [targetId], references: [id], onDelete: Cascade)
   skipped        Boolean   @default(false)
   comment        String?
+  // Só no Feedback (nulo na Avaliação e quando optou por não avaliar). Alterar a resposta volta a
+  // "aguardando julgamento".
+  review         ResponseReview?
+  reviewedById   String?
+  reviewedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -927,13 +956,15 @@ model FormResponse {
   @@map("form_response")
 }
 
-// Nota de 1 a 5 em uma pergunta.
+// Resposta a uma pergunta: nota de 1 a 5 (`score`; nulo = "N/A Não observei" no Feedback) ou o
+// texto de uma pergunta aberta (`text`). Pergunta aberta deixada em branco não gera linha.
 model FormAnswer {
   responseId String
   response   FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
   questionId String
   question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
-  score      Int
+  score      Int?
+  text       String?
 
   @@id([responseId, questionId])
   @@map("form_answer")

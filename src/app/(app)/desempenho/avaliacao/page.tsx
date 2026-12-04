@@ -9,7 +9,7 @@ import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeletorAnoResultados } from "@/components/desempenho/seletor-ano";
 import {
   AbertasEmOutrosAnos,
-  CartoesQuadrimestres,
+  CartoesPeriodos,
   ParaVoceResponder,
   type ItemParaResponder,
   type RodadaComProgresso,
@@ -72,7 +72,7 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
               quantidadeArquivadas={0}
             />
             <AbertasEmOutrosAnos tipo="EVALUATION" rodadas={rodadas} ano={ano} base="/desempenho/avaliacao" />
-            <CartoesQuadrimestres tipo="EVALUATION" ano={ano} rodadas={cartoes} base="/desempenho/avaliacao" hoje={hoje} />
+            <CartoesPeriodos tipo="EVALUATION" ano={ano} rodadas={cartoes} base="/desempenho/avaliacao" hoje={hoje} />
           </div>
         )}
       </div>

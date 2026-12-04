@@ -1,7 +1,6 @@
 import "server-only";
 import { cache } from "react";
 import { podeFazer, type Perfil } from "@/lib/rbac/permissoes";
-import { rotuloAnoResidencia, rotuloQuadrimestre } from "./regras";
 import { pendenciaDaRodada } from "./rodadas";
 import { participantesDaAvaliacao, participantesDoFeedback, rodadasDoTipo } from "./rodadas-consultas";
 
@@ -40,7 +39,7 @@ export const pendenciasDesempenho = cache(async function pendenciasDesempenho(
   ]);
 
   for (const rodada of [...avaliacoes, ...feedbacks]) {
-    const rotulo = `${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`;
+    const rotulo = `${rodada.rotulo}`;
     const ehAvaliacao = rodada.tipo === "EVALUATION";
 
     if (rodada.finalizada) {
@@ -61,7 +60,7 @@ export const pendenciasDesempenho = cache(async function pendenciasDesempenho(
     const pendencia = pendenciaDaRodada(
       {
         tipo: rodada.tipo,
-        rotuloQuadrimestre: rotulo,
+        rotuloPeriodo: rotulo,
         prazo: rodada.prazo,
         faltam: progresso.faltamPorRespondente.get(usuario.id) ?? 0,
       },

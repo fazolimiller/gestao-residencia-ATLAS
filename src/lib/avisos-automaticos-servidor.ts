@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import type { UsuarioSessao } from "@/lib/auth/sessao";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
-import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { participantesDaAvaliacao, participantesDoFeedback, rodadasDoTipo } from "@/lib/desempenho/rodadas-consultas";
 import {
   faixaDoPrazo,
@@ -30,7 +29,7 @@ async function andamentoParaGestao(tipo: TipoAvisoAutomatico, hoje: string) {
   const abertas = (await rodadasDoTipo(tipo, hoje)).filter((r) => !r.finalizada);
   return Promise.all(
     abertas.map(async (rodada) => {
-      const rotulo = `${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)}`;
+      const rotulo = `${rodada.rotulo}`;
       const pessoas =
         tipo === "EVALUATION"
           ? await participantesDaAvaliacao(rodada, hoje).then(({ avaliadores, progresso }) =>

@@ -3,9 +3,23 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { FormKind } from "@/generated/prisma/client";
 import { obterParametros, residentesDoQuadrimestre, type ResidenteLancamento } from "./consultas";
-import type { ConteudoFormulario } from "./formularios";
-import { notaEticaPonderada, progressoRodada, resultadoFeedback, situacaoRodada, type PapelAvaliador } from "./rodadas";
-import { ehNumeroQuadrimestre, type NumeroQuadrimestre, type SituacaoFormulario } from "./regras";
+import type { ConteudoFormulario, TipoPergunta } from "./formularios";
+import {
+  notaEticaPonderada,
+  progressoRodada,
+  resultadoFeedback,
+  resumoJulgamento,
+  situacaoRodada,
+  type Julgamento,
+  type PapelAvaliador,
+  type RespostaPergunta,
+} from "./rodadas";
+import {
+  rotuloAnoResidencia,
+  rotuloPeriodo as rotuloPeriodoDoTipo,
+  type NumeroQuadrimestre,
+  type SituacaoFormulario,
+} from "./regras";
 
 export type Avaliador = { id: string; nome: string; papel: PapelAvaliador };
 
@@ -23,7 +37,12 @@ export type RodadaResumo = {
   id: string;
   tipo: FormKind;
   anoResidencia: number;
-  numero: NumeroQuadrimestre;
+  /** Quadrimestre (1 a 3) na Avaliação; semestre (1 e 2) no Feedback. */
+  numero: number;
+  /** "2º Quadrimestre" ou "1º Semestre". */
+  rotuloPeriodo: string;
+  /** "2º Quadrimestre de 2026/2027". */
+  rotulo: string;
   prazo: string;
   finalizada: boolean;
   notasPublicadasEm: Date | null;
@@ -35,22 +54,26 @@ export type RodadaResumo = {
 type RodadaBruta = {
   id: string;
   kind: FormKind;
+  academicYear: number;
+  period: number;
   deadline: Date;
   status: "OPEN" | "FINALIZED";
   gradesPublishedAt: Date | null;
   archivedAt: Date | null;
-  term: { academicYear: number; number: number };
   version: { version: number };
 };
 
 function resumo(r: RodadaBruta, hoje: string): RodadaResumo {
   const prazo = r.deadline.toISOString().slice(0, 10);
   const finalizada = r.status === "FINALIZED";
+  const rotuloPeriodo = rotuloPeriodoDoTipo(r.kind, r.period);
   return {
     id: r.id,
     tipo: r.kind,
-    anoResidencia: r.term.academicYear,
-    numero: (ehNumeroQuadrimestre(r.term.number) ? r.term.number : 1) as NumeroQuadrimestre,
+    anoResidencia: r.academicYear,
+    numero: r.period,
+    rotuloPeriodo,
+    rotulo: `${rotuloPeriodo} de ${rotuloAnoResidencia(r.academicYear)}`,
     prazo,
     finalizada,
     notasPublicadasEm: r.gradesPublishedAt,
@@ -60,51 +83,43 @@ function resumo(r: RodadaBruta, hoje: string): RodadaResumo {
   };
 }
 
-const INCLUIR_RESUMO = {
-  term: { select: { academicYear: true, number: true } },
-  version: { select: { version: true } },
-} as const;
+const INCLUIR_RESUMO = { version: { select: { version: true } } } as const;
 
 /** Rodadas de um tipo, da mais recente para a mais antiga. */
 export async function rodadasDoTipo(tipo: FormKind, hoje: string): Promise<RodadaResumo[]> {
   const rodadas = await db.formRound.findMany({
     where: { kind: tipo },
     include: INCLUIR_RESUMO,
-    orderBy: [{ term: { academicYear: "desc" } }, { term: { number: "desc" } }],
+    orderBy: [{ academicYear: "desc" }, { period: "desc" }],
   });
   return rodadas.map((r) => resumo(r, hoje));
 }
 
-/** Situação de cada tipo de rodada por quadrimestre ("2026-3" → situação), para a tela de Quadrimestres. */
-export async function situacoesPorQuadrimestre(
-  hoje: string,
-): Promise<Map<string, { avaliacao: SituacaoFormulario; feedback: SituacaoFormulario }>> {
-  const rodadas = await db.formRound.findMany({ include: INCLUIR_RESUMO });
-  const mapa = new Map<string, { avaliacao: SituacaoFormulario; feedback: SituacaoFormulario }>();
-  for (const r of rodadas) {
-    const chave = `${r.term.academicYear}-${r.term.number}`;
-    const atual = mapa.get(chave) ?? { avaliacao: "nao_aberto", feedback: "nao_aberto" };
-    const s = resumo(r, hoje).situacao;
-    mapa.set(chave, r.kind === "EVALUATION" ? { ...atual, avaliacao: s } : { ...atual, feedback: s });
-  }
-  return mapa;
+/** Situação da Avaliação por quadrimestre ("2026-3" → situação), para a tela de Quadrimestres. */
+export async function situacoesPorQuadrimestre(hoje: string): Promise<Map<string, SituacaoFormulario>> {
+  const rodadas = await db.formRound.findMany({ where: { kind: "EVALUATION" }, include: INCLUIR_RESUMO });
+  return new Map(rodadas.map((r) => [`${r.academicYear}-${r.period}`, resumo(r, hoje).situacao]));
 }
 
+export type PerguntaDaRodada = { id: string; tipo: TipoPergunta; titulo: string; descricao: string | null };
+
 export type RodadaCompleta = RodadaResumo & {
-  perguntas: { id: string; titulo: string; descricao: string | null }[];
+  perguntas: PerguntaDaRodada[];
   conteudo: ConteudoFormulario;
 };
 
 export async function carregarRodada(id: string, hoje: string): Promise<RodadaCompleta | null> {
   const r = await db.formRound.findUnique({
     where: { id },
-    include: {
-      term: { select: { academicYear: true, number: true } },
-      version: { include: { questions: { orderBy: { position: "asc" } } } },
-    },
+    include: { version: { include: { questions: { orderBy: { position: "asc" } } } } },
   });
   if (!r) return null;
-  const perguntas = r.version.questions.map((q) => ({ id: q.id, titulo: q.title, descricao: q.description }));
+  const perguntas: PerguntaDaRodada[] = r.version.questions.map((q) => ({
+    id: q.id,
+    tipo: q.kind === "TEXT" ? "aberta" : "nota",
+    titulo: q.title,
+    descricao: q.description,
+  }));
   return {
     ...resumo(r, hoje),
     perguntas,
@@ -112,9 +127,27 @@ export async function carregarRodada(id: string, hoje: string): Promise<RodadaCo
       titulo: r.version.title,
       instrucoes: r.version.instructions,
       permiteComentario: r.version.allowComment,
-      perguntas: perguntas.map((p) => ({ titulo: p.titulo, descricao: p.descricao })),
+      perguntas: perguntas.map((p) => ({ tipo: p.tipo, titulo: p.titulo, descricao: p.descricao })),
     },
   };
+}
+
+type RespostaBruta = {
+  answers: { questionId: string; score: number | null; text: string | null }[];
+};
+
+/** Respostas na ordem das perguntas (pergunta aberta em branco = sem nota e sem texto). */
+function itensNaOrdem(perguntas: PerguntaDaRodada[], r: RespostaBruta): RespostaPergunta[] {
+  const porPergunta = new Map(r.answers.map((a) => [a.questionId, a]));
+  return perguntas.map((p) => {
+    const a = porPergunta.get(p.id);
+    return { nota: a?.score ?? null, texto: a?.text ?? null };
+  });
+}
+
+/** Só as notas das perguntas de nota, na ordem (nula = N/A). */
+function notasDasPerguntas(perguntas: PerguntaDaRodada[], itens: RespostaPergunta[]): (number | null)[] {
+  return perguntas.flatMap((p, i) => (p.tipo === "nota" ? [itens[i].nota] : []));
 }
 
 export type RespostaResumo = {
@@ -122,33 +155,40 @@ export type RespostaResumo = {
   papel: PapelAvaliador | "RESIDENT";
   alvo: string;
   pulou: boolean;
+  /** Notas das perguntas de nota, na ordem (sem os N/A). */
   notas: number[];
+  /** Resposta de cada pergunta, na ordem das perguntas. */
+  itens: RespostaPergunta[];
   comentario: string | null;
 };
 
-/** Respostas de uma rodada (com as notas na ordem das perguntas). O chamador garante quem pode ver. */
+/** Respostas de uma rodada (na ordem das perguntas). O chamador garante quem pode ver. */
 export async function respostasDaRodada(
-  roundId: string,
+  rodada: Pick<RodadaCompleta, "id" | "perguntas">,
   filtro: { respondente?: string; alvo?: string } = {},
 ): Promise<RespostaResumo[]> {
   const respostas = await db.formResponse.findMany({
-    where: { roundId, respondentId: filtro.respondente, targetId: filtro.alvo },
-    include: { answers: { include: { question: { select: { position: true } } } } },
+    where: { roundId: rodada.id, respondentId: filtro.respondente, targetId: filtro.alvo },
+    include: { answers: { select: { questionId: true, score: true, text: true } } },
   });
-  return respostas.map((r) => ({
-    respondente: r.respondentId,
-    papel: r.respondentRole as RespostaResumo["papel"],
-    alvo: r.targetId,
-    pulou: r.skipped,
-    notas: [...r.answers].sort((a, b) => a.question.position - b.question.position).map((a) => a.score),
-    comentario: r.comment,
-  }));
+  return respostas.map((r) => {
+    const itens = itensNaOrdem(rodada.perguntas, r);
+    return {
+      respondente: r.respondentId,
+      papel: r.respondentRole as RespostaResumo["papel"],
+      alvo: r.targetId,
+      pulou: r.skipped,
+      notas: notasDasPerguntas(rodada.perguntas, itens).filter((n): n is number => n !== null),
+      itens,
+      comentario: r.comment,
+    };
+  });
 }
 
 /** Avaliação: residentes avaliados na rodada (os do quadrimestre) e avaliadores, com o progresso. */
 export async function participantesDaAvaliacao(rodada: RodadaResumo, hoje: string) {
   const [residentes, avaliadores, respostas] = await Promise.all([
-    residentesDoQuadrimestre(rodada.anoResidencia, rodada.numero, hoje),
+    residentesDoQuadrimestre(rodada.anoResidencia, rodada.numero as NumeroQuadrimestre, hoje),
     avaliadoresAtivos(),
     db.formResponse.findMany({ where: { roundId: rodada.id }, select: { respondentId: true, targetId: true } }),
   ]);
@@ -164,7 +204,7 @@ export async function participantesDaAvaliacao(rodada: RodadaResumo, hoje: strin
 export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) {
   const [{ residentes }, respostas, parametros] = await Promise.all([
     participantesDaAvaliacao(rodada, hoje),
-    respostasDaRodada(rodada.id),
+    respostasDaRodada(rodada),
     obterParametros(),
   ]);
   return residentes.map((r) => {
@@ -178,14 +218,14 @@ export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) 
 }
 
 // ---------------------------------------------------------------------------
-// Feedback (residentes avaliam o staff). Anonimato na tela: as funções abaixo NUNCA devolvem
-// quem respondeu. Só a ação "Identificar autor" (com justificativa e auditoria) revela o autor.
+// Feedback (residentes avaliam o staff). Questionário anônimo: as funções abaixo NUNCA devolvem
+// quem respondeu (o respondente só serve para contar quem ainda falta responder).
 // ---------------------------------------------------------------------------
 
-/** Feedback: residentes do quadrimestre respondem sobre cada preceptor e coordenador ativo. */
+/** Feedback: residentes do ano da residência respondem sobre cada preceptor e coordenador ativo. */
 export async function participantesDoFeedback(rodada: RodadaResumo, hoje: string) {
   const [residentes, staff, respostas] = await Promise.all([
-    residentesDoQuadrimestre(rodada.anoResidencia, rodada.numero, hoje),
+    residentesDoQuadrimestre(rodada.anoResidencia, null, hoje),
     avaliadoresAtivos(),
     db.formResponse.findMany({ where: { roundId: rodada.id }, select: { respondentId: true, targetId: true } }),
   ]);
@@ -197,18 +237,43 @@ export async function participantesDoFeedback(rodada: RodadaResumo, hoje: string
   return { residentes, staff, progresso };
 }
 
-export type ComentarioAnonimo = { id: string; texto: string; data: Date };
+export type TextoAnonimo = { id: string; texto: string; data: Date };
+
+/** Respostas de uma pergunta aberta (ou do comentário livre das versões antigas). */
+export type PerguntaAberta = { titulo: string; textos: TextoAnonimo[] };
 
 export type ResultadoAnonimo = {
   alvo: string;
+  /** Média de cada pergunta de nota, de 0 a 10 (só as respostas aprovadas). */
   medias: (number | null)[];
   geral: number | null;
+  /** Respostas aprovadas (entram na nota). */
   respostas: number;
   naoAvaliaram: number;
-  comentarios: ComentarioAnonimo[];
+  aguardando: number;
+  invalidadas: number;
+  abertas: PerguntaAberta[];
 };
 
-/** Resultado do Feedback por membro do staff, sem identificar quem respondeu. */
+/** Títulos das perguntas de nota, na ordem (as colunas do resultado). */
+export function dimensoesDaRodada(rodada: Pick<RodadaCompleta, "perguntas">): string[] {
+  return rodada.perguntas.filter((p) => p.tipo === "nota").map((p) => p.titulo);
+}
+
+const SELECAO_ANONIMA = {
+  id: true,
+  targetId: true,
+  skipped: true,
+  comment: true,
+  review: true,
+  updatedAt: true,
+  answers: { select: { questionId: true, score: true, text: true } },
+} as const;
+
+/**
+ * Resultado do Feedback por membro do staff, sem identificar quem respondeu. Notas e respostas
+ * abertas vêm só das respostas aprovadas pela coordenação.
+ */
 export async function resultadosAnonimos(
   rodada: RodadaCompleta,
   filtro: { alvo?: string } = {},
@@ -216,36 +281,82 @@ export async function resultadosAnonimos(
   const respostas = await db.formResponse.findMany({
     where: { roundId: rodada.id, targetId: filtro.alvo },
     // Sem respondentId de propósito.
-    select: {
-      id: true,
-      targetId: true,
-      skipped: true,
-      comment: true,
-      updatedAt: true,
-      answers: { select: { score: true, question: { select: { position: true } } } },
-    },
+    select: SELECAO_ANONIMA,
   });
   const porAlvo = new Map<string, typeof respostas>();
   for (const r of respostas) porAlvo.set(r.targetId, [...(porAlvo.get(r.targetId) ?? []), r]);
 
   return [...porAlvo.entries()].map(([alvo, lista]) => {
-    const validas = lista.filter((r) => !r.skipped);
+    const julgamentos = resumoJulgamento(lista.filter((r) => !r.skipped).map((r) => r.review));
+    const aprovadas = lista
+      .filter((r) => !r.skipped && r.review === "APPROVED")
+      .map((r) => ({ id: r.id, data: r.updatedAt, comentario: r.comment, itens: itensNaOrdem(rodada.perguntas, r) }))
+      .sort((a, b) => a.data.getTime() - b.data.getTime());
     const calculo = resultadoFeedback(
-      validas.map((r) => ({
-        notas: [...r.answers].sort((a, b) => a.question.position - b.question.position).map((a) => a.score),
-      })),
-      rodada.perguntas.length,
+      aprovadas.map((r) => ({ notas: notasDasPerguntas(rodada.perguntas, r.itens) })),
+      dimensoesDaRodada(rodada).length,
     );
+    const abertas: PerguntaAberta[] = rodada.perguntas.flatMap((p, i) =>
+      p.tipo === "aberta"
+        ? [
+            {
+              titulo: p.titulo,
+              textos: aprovadas.flatMap((r) => (r.itens[i].texto ? [{ id: `${r.id}-${i}`, texto: r.itens[i].texto!, data: r.data }] : [])),
+            },
+          ]
+        : [],
+    );
+    if (rodada.conteudo.permiteComentario) {
+      abertas.push({
+        titulo: "Comentários",
+        textos: aprovadas.flatMap((r) => (r.comentario ? [{ id: r.id, texto: r.comentario, data: r.data }] : [])),
+      });
+    }
     return {
       alvo,
       ...calculo,
-      naoAvaliaram: lista.length - validas.length,
-      comentarios: validas
-        .filter((r) => r.comment)
-        .map((r) => ({ id: r.id, texto: r.comment!, data: r.updatedAt }))
-        .sort((a, b) => a.data.getTime() - b.data.getTime()),
+      naoAvaliaram: lista.filter((r) => r.skipped).length,
+      aguardando: julgamentos.aguardando,
+      invalidadas: julgamentos.invalidadas,
+      abertas,
     };
   });
+}
+
+export type RespostaParaJulgar = {
+  id: string;
+  alvo: string;
+  julgamento: Julgamento;
+  data: Date;
+  /** Resposta de cada pergunta, na ordem das perguntas. */
+  itens: RespostaPergunta[];
+  comentario: string | null;
+};
+
+/**
+ * Respostas do Feedback para a coordenação julgar (aprovar ou invalidar), sem quem respondeu.
+ * Quem optou por não avaliar não entra (não há o que julgar).
+ */
+export async function respostasParaJulgar(rodada: RodadaCompleta): Promise<RespostaParaJulgar[]> {
+  const respostas = await db.formResponse.findMany({
+    where: { roundId: rodada.id, skipped: false },
+    // Sem respondentId de propósito.
+    select: SELECAO_ANONIMA,
+    orderBy: { updatedAt: "asc" },
+  });
+  return respostas.map((r) => ({
+    id: r.id,
+    alvo: r.targetId,
+    julgamento: r.review ?? "PENDING",
+    data: r.updatedAt,
+    itens: itensNaOrdem(rodada.perguntas, r),
+    comentario: r.comment,
+  }));
+}
+
+/** Quantas respostas do Feedback ainda aguardam julgamento na rodada. */
+export async function respostasAguardandoJulgamento(roundId: string): Promise<number> {
+  return db.formResponse.count({ where: { roundId, skipped: false, review: "PENDING" } });
 }
 
 export type { ResidenteLancamento };

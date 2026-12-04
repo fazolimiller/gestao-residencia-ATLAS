@@ -9,7 +9,6 @@ import {
   participantesDaAvaliacao,
   respostasDaRodada,
 } from "@/lib/desempenho/rodadas-consultas";
-import { rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
 import { RespostaAvaliacao } from "./resposta";
@@ -27,7 +26,7 @@ export default async function AvaliarResidente({ params }: PageProps<"/desempenh
   if (!residente || residente.id === avaliador.id) notFound();
 
   // Só a resposta do próprio avaliador (ninguém vê a avaliação dos outros aqui).
-  const [minha] = await respostasDaRodada(rodada.id, { respondente: avaliador.id, alvo: residente.id });
+  const [minha] = await respostasDaRodada(rodada, { respondente: avaliador.id, alvo: residente.id });
 
   return (
     <>
@@ -40,7 +39,7 @@ export default async function AvaliarResidente({ params }: PageProps<"/desempenh
       </Link>
       <CabecalhoPagina
         titulo={residente.nome}
-        descricao={`${residente.anoResidente} · ${rotuloQuadrimestre(rodada.numero)} de ${rotuloAnoResidencia(rodada.anoResidencia)} · prazo ${isoParaBr(rodada.prazo)}`}
+        descricao={`${residente.anoResidente} · ${rodada.rotulo} · prazo ${isoParaBr(rodada.prazo)}`}
       />
       <div className="max-w-3xl">
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
@@ -56,7 +55,7 @@ export default async function AvaliarResidente({ params }: PageProps<"/desempenh
           residenteId={residente.id}
           nomeResidente={residente.nome}
           conteudo={rodada.conteudo}
-          respostas={minha && !minha.pulou ? minha.notas : undefined}
+          respostas={minha && !minha.pulou ? minha.itens : undefined}
           comentario={minha?.comentario ?? null}
           fechada={rodada.finalizada}
         />

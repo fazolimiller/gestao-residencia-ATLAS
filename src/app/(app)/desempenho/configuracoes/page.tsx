@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { CalendarRange, ClipboardCheck, MessageSquareHeart } from "lucide-react";
+import Link from "next/link";
+import { CalendarRange, ChevronRight, ClipboardCheck, MessageSquareHeart } from "lucide-react";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { hojeBrasil, isoParaBr } from "@/lib/datas";
@@ -44,8 +45,6 @@ function Selo({ situacao }: { situacao: SituacaoQuadrimestre }) {
   );
 }
 
-type SituacoesForms = { avaliacao: SituacaoFormulario; feedback: SituacaoFormulario };
-const SEM_RODADA: SituacoesForms = { avaliacao: "nao_aberto", feedback: "nao_aberto" };
 
 export default async function ConfiguracoesDesempenho() {
   await exigirPermissao("desempenho.gerenciar");
@@ -66,14 +65,14 @@ export default async function ConfiguracoesDesempenho() {
   const registroAtual = cadastrados.get(chave(atual.anoInicio, atual.numero));
   const periodoAtual = periodoDoQuadrimestre(atual.anoInicio, atual.numero);
   const progresso = situacaoDoQuadrimestre(atual.anoInicio, atual.numero, hoje);
-  const formsAtual = situacoes.get(chave(atual.anoInicio, atual.numero)) ?? SEM_RODADA;
+  const avaliacaoAtual = situacoes.get(chave(atual.anoInicio, atual.numero)) ?? "nao_aberto";
   const porcentagem = Math.round((progresso.diasDecorridos / progresso.diasTotais) * 100);
 
   return (
     <>
       <CabecalhoPagina
         titulo="Quadrimestres"
-        descricao="O ano da residência vai de março a fevereiro e tem três quadrimestres. Notas, avaliações e feedbacks ficam ligados a cada quadrimestre."
+        descricao="O ano da residência vai de março a fevereiro e tem três quadrimestres. As notas e a Avaliação ficam ligadas a cada quadrimestre; o Feedback é semestral."
       />
 
       {/* Quadrimestre atual em destaque */}
@@ -132,18 +131,21 @@ export default async function ConfiguracoesDesempenho() {
                 <p className="text-xs text-ink-muted">Preceptores e coordenação avaliam os residentes</p>
               </div>
             </div>
-            <SeloSituacaoFormulario situacao={formsAtual.avaliacao} />
+            <SeloSituacaoFormulario situacao={avaliacaoAtual} />
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
+          <Link
+            href="/desempenho/feedback"
+            className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-bg"
+          >
             <div className="flex items-center gap-3">
               <MessageSquareHeart size={20} strokeWidth={1.5} className="shrink-0 text-petrol" aria-hidden="true" />
               <div>
                 <p className="text-sm font-medium text-navy">Feedback</p>
-                <p className="text-xs text-ink-muted">Residentes avaliam o staff</p>
+                <p className="text-xs text-ink-muted">Residentes avaliam o staff, por semestre (não usa quadrimestres)</p>
               </div>
             </div>
-            <SeloSituacaoFormulario situacao={formsAtual.feedback} />
-          </div>
+            <ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
+          </Link>
         </div>
       </section>
 
@@ -166,7 +168,7 @@ export default async function ConfiguracoesDesempenho() {
                     numero={numero}
                     id={cadastrados.get(chave(ano, numero))?.id}
                     hoje={hoje}
-                    forms={situacoes.get(chave(ano, numero)) ?? SEM_RODADA}
+                    avaliacao={situacoes.get(chave(ano, numero)) ?? "nao_aberto"}
                   />
                 ))}
               </ul>
@@ -208,13 +210,13 @@ function CartaoQuadrimestre({
   numero,
   id,
   hoje,
-  forms,
+  avaliacao,
 }: {
   ano: number;
   numero: NumeroQuadrimestre;
   id?: string;
   hoje: string;
-  forms: SituacoesForms;
+  avaliacao: SituacaoFormulario;
 }) {
   const periodo = periodoDoQuadrimestre(ano, numero);
   const rotulo = rotuloQuadrimestre(numero);
@@ -252,13 +254,7 @@ function CartaoQuadrimestre({
         <div className="flex items-center justify-between gap-2">
           <dt className="text-ink-secondary">Avaliação</dt>
           <dd>
-            <SeloSituacaoFormulario situacao={forms.avaliacao} />
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-ink-secondary">Feedback</dt>
-          <dd>
-            <SeloSituacaoFormulario situacao={forms.feedback} />
+            <SeloSituacaoFormulario situacao={avaliacao} />
           </dd>
         </div>
       </dl>

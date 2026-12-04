@@ -2,13 +2,13 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2 } from "lucide-react";
 import { diasAte, formatarData, isoParaBr, textoPrazo } from "@/lib/datas";
 import { ROTULO_TIPO, type TipoFormulario } from "@/lib/desempenho/formularios";
-import { chaveQuadrimestre } from "@/lib/desempenho/notas";
 import {
-  NUMEROS_QUADRIMESTRE,
-  periodoDoQuadrimestre,
+  chavePeriodo,
+  intervaloDoPeriodo,
+  nomeDoPeriodo,
+  numerosDoPeriodo,
   rotuloAnoResidencia,
-  rotuloQuadrimestre,
-  type NumeroQuadrimestre,
+  rotuloPeriodo,
 } from "@/lib/desempenho/regras";
 import type { RodadaResumo } from "@/lib/desempenho/rodadas-consultas";
 import { SeloSituacaoFormulario } from "./selos";
@@ -19,25 +19,37 @@ export type RodadaComProgresso = RodadaResumo & {
   esperadas: number;
   /** Só na Avaliação (no Feedback, anônimo, nunca há nomes): quem ainda não terminou e quanto falta. */
   pendentes?: { nome: string; faltam: number; voce: boolean }[];
+  /** Só no Feedback: respostas que ainda aguardam o julgamento da coordenação. */
+  aguardando?: number;
+};
+
+/** Rótulos dos períodos na faixa do ano. */
+const ROTULOS_FAIXA: Record<TipoFormulario, string[]> = {
+  EVALUATION: ["1º · mar a jun", "2º · jul a out", "3º · nov a fev"],
+  FEEDBACK: ["1º · mar a ago", "2º · set a fev"],
+};
+
+const COLUNAS: Record<TipoFormulario, string> = {
+  EVALUATION: "grid-cols-3",
+  FEEDBACK: "grid-cols-2",
 };
 
 /**
- * Faixa do ano da residência (março a fevereiro) com os três quadrimestres e a marca de hoje, quando hoje
- * cai dentro do ano mostrado.
+ * Faixa do ano da residência (março a fevereiro) com os períodos (três quadrimestres na Avaliação, dois
+ * semestres no Feedback) e a marca de hoje, quando hoje cai dentro do ano mostrado.
  */
-function FaixaDoAno({ ano, hoje }: { ano: number; hoje: string }) {
+function FaixaDoAno({ tipo, ano, hoje }: { tipo: TipoFormulario; ano: number; hoje: string }) {
   const inicio = Date.parse(`${ano}-03-01T00:00:00Z`);
   const fim = Date.parse(`${ano + 1}-03-01T00:00:00Z`);
   const agora = Date.parse(`${hoje}T00:00:00Z`);
   const dentro = agora >= inicio && agora < fim;
   const pos = ((agora - inicio) / (fim - inicio)) * 100;
   const MESES = ["mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez", "jan", "fev"];
-  const ROTULOS = ["1º · mar a jun", "2º · jul a out", "3º · nov a fev"];
   return (
     <div aria-hidden="true" className="mb-4 rounded-2xl border border-line bg-surface px-5 pb-3 pt-6 shadow-card">
-      <div className="relative grid grid-cols-3 gap-1">
-        {NUMEROS_QUADRIMESTRE.map((n, i) => {
-          const periodo = periodoDoQuadrimestre(ano, n);
+      <div className={`relative grid gap-1 ${COLUNAS[tipo]}`}>
+        {numerosDoPeriodo(tipo).map((n, i) => {
+          const periodo = intervaloDoPeriodo(tipo, ano, n);
           const atual = dentro && hoje >= periodo.inicio && hoje <= periodo.fim;
           const passado = hoje > periodo.fim;
           return (
@@ -47,7 +59,7 @@ function FaixaDoAno({ ano, hoje }: { ano: number; hoje: string }) {
                 atual ? "bg-petrol text-white" : passado ? "bg-bg text-ink-muted" : "border border-dashed border-ink-muted/40 text-ink-muted"
               }`}
             >
-              {ROTULOS[i]}
+              {ROTULOS_FAIXA[tipo][i]}
               {atual && " · agora"}
             </div>
           );
@@ -106,11 +118,11 @@ function LinkPrincipal({ href, children }: { href: string; children: React.React
 }
 
 /**
- * Os três quadrimestres do ano escolhido, um cartão cada, com a situação da rodada (Avaliação ou
- * Feedback) e uma única ação principal: Abrir, Acompanhar ou Ver resultado. Arquivar e Excluir ficam no
- * menu "Mais ações" do cartão.
+ * Os períodos do ano escolhido (quadrimestres na Avaliação, semestres no Feedback), um cartão cada,
+ * com a situação da rodada e uma única ação principal: Abrir, Acompanhar ou Ver resultado. Arquivar e
+ * Excluir ficam no menu "Mais ações" do cartão.
  */
-export function CartoesQuadrimestres({
+export function CartoesPeriodos({
   tipo,
   ano,
   rodadas,
@@ -126,13 +138,13 @@ export function CartoesQuadrimestres({
 }) {
   const porNumero = new Map(rodadas.filter((r) => r.anoResidencia === ano).map((r) => [r.numero, r]));
   return (
-    <section aria-labelledby={`quadrimestres-${tipo}`}>
-      <h2 id={`quadrimestres-${tipo}`} className="mb-3 text-base font-semibold tracking-tight text-navy">
-        {ROTULO_TIPO[tipo]} nos quadrimestres de {rotuloAnoResidencia(ano)}
+    <section aria-labelledby={`periodos-${tipo}`}>
+      <h2 id={`periodos-${tipo}`} className="mb-3 text-base font-semibold tracking-tight text-navy">
+        {ROTULO_TIPO[tipo]} nos {nomeDoPeriodo(tipo)}s de {rotuloAnoResidencia(ano)}
       </h2>
-      <FaixaDoAno ano={ano} hoje={hoje} />
-      <ul className="grid gap-4 md:grid-cols-3">
-        {NUMEROS_QUADRIMESTRE.map((numero) => (
+      <FaixaDoAno tipo={tipo} ano={ano} hoje={hoje} />
+      <ul className={`grid gap-4 ${tipo === "EVALUATION" ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {numerosDoPeriodo(tipo).map((numero) => (
           <CartaoRodada key={numero} tipo={tipo} ano={ano} numero={numero} rodada={porNumero.get(numero)} base={base} hoje={hoje} />
         ))}
       </ul>
@@ -150,14 +162,14 @@ function CartaoRodada({
 }: {
   tipo: TipoFormulario;
   ano: number;
-  numero: NumeroQuadrimestre;
+  numero: number;
   rodada?: RodadaComProgresso;
   base: string;
   hoje: string;
 }) {
-  const periodo = periodoDoQuadrimestre(ano, numero);
+  const periodo = intervaloDoPeriodo(tipo, ano, numero);
   const atual = hoje >= periodo.inicio && hoje <= periodo.fim;
-  const rotulo = `${rotuloQuadrimestre(numero)} de ${rotuloAnoResidencia(ano)}`;
+  const rotulo = `${rotuloPeriodo(tipo, numero)} de ${rotuloAnoResidencia(ano)}`;
   const idTitulo = `cartao-${tipo}-${ano}-${numero}`;
   const destaque =
     rodada?.situacao === "aberto"
@@ -177,18 +189,18 @@ function CartaoRodada({
         <header className="flex items-start justify-between gap-2">
           <div>
             <h3 id={idTitulo} className="font-semibold text-navy">
-              {rotuloQuadrimestre(numero)}
+              {rotuloPeriodo(tipo, numero)}
             </h3>
             <p className="text-xs text-ink-muted">
               {isoParaBr(periodo.inicio)} a {isoParaBr(periodo.fim)}
-              {atual && <span className="font-semibold text-petrol-text"> · quadrimestre atual</span>}
+              {atual && <span className="font-semibold text-petrol-text"> · {nomeDoPeriodo(tipo)} atual</span>}
             </p>
           </div>
           {rodada && (
             <MenuRodada
               tipo={tipo}
               rodadaId={rodada.id}
-              rotuloQuadrimestre={rotulo}
+              rotuloPeriodo={rotulo}
               finalizada={rodada.finalizada}
               arquivada={rodada.arquivadaEm !== null}
             />
@@ -203,7 +215,7 @@ function CartaoRodada({
         </div>
 
         <div className="flex flex-1 flex-col gap-3 text-sm">
-          {!rodada && <p className="text-ink-muted">Ainda não aberta neste quadrimestre.</p>}
+          {!rodada && <p className="text-ink-muted">Ainda não aberta neste {nomeDoPeriodo(tipo)}.</p>}
 
           {rodada && !rodada.finalizada && (
             <>
@@ -221,6 +233,12 @@ function CartaoRodada({
                 {isoParaBr(rodada.prazo)}
               </p>
               <Progresso feitas={rodada.feitas} esperadas={rodada.esperadas} rotulo="Respostas" />
+              {rodada.aguardando !== undefined && rodada.aguardando > 0 && (
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
+                  <AlertTriangle size={14} aria-hidden="true" />
+                  {rodada.aguardando === 1 ? "1 resposta aguarda julgamento" : `${rodada.aguardando} respostas aguardam julgamento`}
+                </p>
+              )}
               {rodada.pendentes && rodada.pendentes.length > 0 && (
                 <div>
                   <p className="mb-1.5 text-xs text-ink-muted">Ainda não terminaram</p>
@@ -268,10 +286,11 @@ function CartaoRodada({
         </div>
 
         <div>
-          {!rodada && <AbrirNoCartao tipo={tipo} chave={chaveQuadrimestre(ano, numero)} rotuloQuadrimestre={rotulo} />}
+          {!rodada && <AbrirNoCartao tipo={tipo} chave={chavePeriodo(ano, numero)} rotuloPeriodo={rotulo} />}
           {rodada && !rodada.finalizada && (
             <LinkPrincipal href={`${base}/${rodada.id}/resultado`}>
-              Acompanhar<span className="sr-only"> o {rotulo}</span>
+              {tipo === "FEEDBACK" ? "Acompanhar e julgar" : "Acompanhar"}
+              <span className="sr-only"> o {rotulo}</span>
             </LinkPrincipal>
           )}
           {rodada?.finalizada && (
@@ -308,7 +327,7 @@ export function AbertasEmOutrosAnos({
       </span>
       {outras.map((r) => (
         <Link key={r.id} href={`${base}/${r.id}/resultado`} className="font-medium text-petrol-text hover:underline">
-          {rotuloQuadrimestre(r.numero)} · {rotuloAnoResidencia(r.anoResidencia)}
+          {r.rotuloPeriodo} · {rotuloAnoResidencia(r.anoResidencia)}
         </Link>
       ))}
     </div>
@@ -346,7 +365,7 @@ export function ParaVoceResponder({ itens, alvo, hoje }: { itens: ItemParaRespon
               <li key={rodada.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-navy">
-                    {rotuloQuadrimestre(rodada.numero)} · {rotuloAnoResidencia(rodada.anoResidencia)}
+                    {rodada.rotuloPeriodo} · {rotuloAnoResidencia(rodada.anoResidencia)}
                   </p>
                   <p className="text-[13px] text-ink-secondary">
                     {faltam === 0 ? (
@@ -379,7 +398,7 @@ export function ParaVoceResponder({ itens, alvo, hoje }: { itens: ItemParaRespon
                   {faltam === 0 ? "Revisar" : "Continuar"}
                   <span className="sr-only">
                     {" "}
-                    {rotuloQuadrimestre(rodada.numero)} · {rotuloAnoResidencia(rodada.anoResidencia)}
+                    {rodada.rotuloPeriodo} · {rotuloAnoResidencia(rodada.anoResidencia)}
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>

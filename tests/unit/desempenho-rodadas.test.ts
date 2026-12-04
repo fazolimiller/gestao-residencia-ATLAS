@@ -8,7 +8,10 @@ import {
   escolherAno,
   filtrarRodadas,
   pendenciaDaRodada,
+  lerRespostas,
+  motivoParaNaoFinalizarFeedback,
   resultadoFeedback,
+  resumoJulgamento,
   situacaoRodada,
 } from "@/lib/desempenho/rodadas";
 
@@ -106,10 +109,20 @@ describe("leitura das respostas", () => {
 });
 
 describe("resultado do Feedback", () => {
-  it("média por pergunta e geral de 0 a 10, ignorando quem não avaliou", () => {
+  it("média por pergunta e geral de 0 a 10", () => {
     // Médias de 1 a 5: 4,5; 4; 3,5 (geral 4) → 8,75; 7,5; 6,25 (geral 7,5).
-    const r = resultadoFeedback([{ notas: [5, 4, 3] }, { notas: [4, 4, 4] }, { notas: [] }], 3);
+    const r = resultadoFeedback([{ notas: [5, 4, 3] }, { notas: [4, 4, 4] }], 3);
     expect(r).toEqual({ medias: [8.75, 7.5, 6.25], geral: 7.5, respostas: 2 });
+  });
+
+  it("N/A (nota nula) fica fora da média da pergunta; a geral é a média das perguntas com nota", () => {
+    // Pergunta 1: só o 5 (10); pergunta 2: 3 e 1 → 2 (2,5); pergunta 3: ninguém deu nota.
+    const r = resultadoFeedback([{ notas: [5, 3, null] }, { notas: [null, 1, null] }], 3);
+    expect(r).toEqual({ medias: [10, 2.5, null], geral: 6.25, respostas: 2 });
+  });
+
+  it("todas N/A: sem nota geral", () => {
+    expect(resultadoFeedback([{ notas: [null, null] }], 2)).toEqual({ medias: [null, null], geral: null, respostas: 1 });
   });
 
   it("sem respostas, sem médias", () => {
@@ -119,7 +132,7 @@ describe("resultado do Feedback", () => {
 });
 
 describe("pendência da rodada", () => {
-  const base = { tipo: "EVALUATION" as const, rotuloQuadrimestre: "3º Quadrimestre de 2026/2027", prazo: "2026-12-03" };
+  const base = { tipo: "EVALUATION" as const, rotuloPeriodo: "3º Quadrimestre de 2026/2027", prazo: "2026-12-03" };
 
   it("em dia: aparece com o prazo", () => {
     expect(pendenciaDaRodada({ ...base, faltam: 5 }, "2026-11-26")).toEqual({
@@ -156,5 +169,63 @@ describe("seletor de ano e arquivados", () => {
     expect(filtrarRodadas(lista, { ano: 2026, arquivados: false })).toEqual([lista[0]]);
     expect(filtrarRodadas(lista, { ano: 2026, arquivados: true })).toEqual([lista[1]]);
     expect(filtrarRodadas(lista, { ano: 2025, arquivados: false })).toEqual([lista[2]]);
+  });
+});
+
+describe("respostas do Feedback (nota, N/A e abertas)", () => {
+  const perguntas = [{ tipo: "nota" as const }, { tipo: "nota" as const }, { tipo: "aberta" as const }];
+  const ler = (valores: Record<number, unknown>, aceitaNA = true) =>
+    lerRespostas(perguntas, aceitaNA, (i) => valores[i]);
+
+  it("lê notas, N/A e texto (aparado; vazio vira nulo)", () => {
+    expect(ler({ 1: "4", 2: "na", 3: "  Explica bem.  " })).toEqual({
+      ok: [
+        { nota: 4, texto: null },
+        { nota: null, texto: null },
+        { nota: null, texto: "Explica bem." },
+      ],
+    });
+    expect(ler({ 1: "1", 2: "5", 3: "   " })).toEqual({
+      ok: [
+        { nota: 1, texto: null },
+        { nota: 5, texto: null },
+        { nota: null, texto: null },
+      ],
+    });
+  });
+
+  it("pergunta aberta é opcional", () => {
+    expect(ler({ 1: "3", 2: "3" })).toHaveProperty("ok");
+  });
+
+  it("nota faltando ou fora de 1 a 5 aponta a pergunta", () => {
+    expect(ler({ 1: "3" })).toEqual({ faltando: 2 });
+    expect(ler({ 1: "6", 2: "3" })).toEqual({ faltando: 1 });
+  });
+
+  it("N/A só vale onde é aceito (no Feedback)", () => {
+    expect(ler({ 1: "na", 2: "3" }, false)).toEqual({ faltando: 1 });
+  });
+
+  it("texto longo demais dá erro", () => {
+    expect(ler({ 1: "3", 2: "3", 3: "x".repeat(2001) })).toHaveProperty("erro");
+    expect(ler({ 1: "3", 2: "3", 3: "x".repeat(2000) })).toHaveProperty("ok");
+  });
+});
+
+describe("julgamento das respostas do Feedback", () => {
+  it("conta aguardando, aprovadas e invalidadas (sem julgamento, como quem não avaliou, não conta)", () => {
+    expect(resumoJulgamento(["PENDING", "APPROVED", "APPROVED", "INVALIDATED", null])).toEqual({
+      aguardando: 1,
+      aprovadas: 2,
+      invalidadas: 1,
+    });
+    expect(resumoJulgamento([])).toEqual({ aguardando: 0, aprovadas: 0, invalidadas: 0 });
+  });
+
+  it("só finaliza com todas as respostas julgadas", () => {
+    expect(motivoParaNaoFinalizarFeedback(0)).toBeNull();
+    expect(motivoParaNaoFinalizarFeedback(1)).toMatch(/Falta julgar 1 resposta/);
+    expect(motivoParaNaoFinalizarFeedback(3)).toMatch(/3 respostas/);
   });
 });

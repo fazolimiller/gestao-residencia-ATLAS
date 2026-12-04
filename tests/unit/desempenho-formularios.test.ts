@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  AVISOS_FIXOS,
+  ESCALA_FREQUENCIA,
   ESCALA_LIKERT,
+  aceitaNaoObservei,
+  aceitaPerguntaAberta,
   mesmoConteudo,
   partesDaDescricao,
   tipoDoSlug,
@@ -26,8 +30,8 @@ describe("validação do formulário", () => {
         instrucoes: "Avalie de 1 a 5.",
         permiteComentario: true,
         perguntas: [
-          { titulo: "Supervisão e acessibilidade", descricao: "Envolvimento do staff.\nEstá disponível." },
-          { titulo: "Profissionalismo e ética", descricao: null },
+          { tipo: "nota", titulo: "Supervisão e acessibilidade", descricao: "Envolvimento do staff.\nEstá disponível." },
+          { tipo: "nota", titulo: "Profissionalismo e ética", descricao: null },
         ],
       },
     });
@@ -51,6 +55,24 @@ describe("validação do formulário", () => {
         ],
       }),
     ).toEqual({ erro: "Há perguntas com o mesmo título." });
+  });
+
+  it("aceita perguntas abertas só no Feedback, com pelo menos uma de nota", () => {
+    const comAberta = {
+      ...base,
+      perguntas: [
+        { tipo: "nota" as const, titulo: "Ensino", descricao: "" },
+        { tipo: "aberta" as const, titulo: "O que faz bem?", descricao: "" },
+      ],
+    };
+    const r = validarFormulario(comAberta, "FEEDBACK");
+    expect("ok" in r && r.ok.perguntas.map((p) => p.tipo)).toEqual(["nota", "aberta"]);
+    expect(validarFormulario(comAberta, "EVALUATION")).toEqual({
+      erro: "Pergunta 2: perguntas abertas só existem no Feedback.",
+    });
+    expect(
+      validarFormulario({ ...base, perguntas: [{ tipo: "aberta", titulo: "O que faz bem?", descricao: "" }] }, "FEEDBACK"),
+    ).toEqual({ erro: "Inclua pelo menos uma pergunta de nota." });
   });
 
   it("limita o número de perguntas", () => {
@@ -87,9 +109,24 @@ describe("demais regras", () => {
   });
 
   it("compara conteúdos", () => {
-    const a: ConteudoFormulario = { titulo: "T", instrucoes: null, permiteComentario: true, perguntas: [{ titulo: "P", descricao: null }] };
+    const a: ConteudoFormulario = { titulo: "T", instrucoes: null, permiteComentario: true, perguntas: [{ tipo: "nota", titulo: "P", descricao: null }] };
     expect(mesmoConteudo(a, { ...a })).toBe(true);
     expect(mesmoConteudo(a, { ...a, permiteComentario: false })).toBe(false);
-    expect(mesmoConteudo(a, { ...a, perguntas: [{ titulo: "P", descricao: "x" }] })).toBe(false);
+    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "nota", titulo: "P", descricao: "x" }] })).toBe(false);
+    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "aberta", titulo: "P", descricao: null }] })).toBe(false);
+  });
+});
+
+describe("escala e avisos do Feedback", () => {
+  it("escala de frequência de Nunca a Sempre, com N/A só no Feedback", () => {
+    expect(ESCALA_FREQUENCIA.map((e) => e.rotulo)).toEqual(["Nunca", "Raramente", "Às vezes", "Frequentemente", "Sempre"]);
+    expect(aceitaNaoObservei("FEEDBACK")).toBe(true);
+    expect(aceitaNaoObservei("EVALUATION")).toBe(false);
+    expect(aceitaPerguntaAberta("FEEDBACK")).toBe(true);
+    expect(aceitaPerguntaAberta("EVALUATION")).toBe(false);
+  });
+
+  it("o aviso do Feedback diz só que o questionário é anônimo", () => {
+    expect(AVISOS_FIXOS.FEEDBACK).toEqual(["Este questionário é anônimo."]);
   });
 });

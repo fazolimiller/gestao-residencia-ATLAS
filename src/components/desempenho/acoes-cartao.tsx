@@ -10,17 +10,17 @@ import { Campo, Erro } from "@/components/ui/campos";
 import { MenuAcoes } from "@/components/ui/menu-acoes";
 
 /**
- * Abertura de uma rodada direto no cartão do quadrimestre: o botão "Abrir" revela o campo de prazo
+ * Abertura de uma rodada direto no cartão do período (quadrimestre ou semestre): o botão "Abrir" revela o campo de prazo
  * (divulgação progressiva) e a confirmação.
  */
 export function AbrirNoCartao({
   tipo,
   chave,
-  rotuloQuadrimestre,
+  rotuloPeriodo,
 }: {
   tipo: TipoFormulario;
   chave: string;
-  rotuloQuadrimestre: string;
+  rotuloPeriodo: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [estado, enviar, pendente] = useFormulario(abrirRodada.bind(null, tipo), {});
@@ -34,18 +34,19 @@ export function AbrirNoCartao({
         className="w-full rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
       >
         Abrir {ROTULO_TIPO[tipo]}
-        <span className="sr-only"> do {rotuloQuadrimestre}</span>
+        <span className="sr-only"> do {rotuloPeriodo}</span>
       </button>
     );
   }
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-2.5">
-      <input type="hidden" name="quadrimestre" value={chave} />
+      <input type="hidden" name="periodo" value={chave} />
       <Campo rotulo="Prazo para responder" id={`prazo-${id}`} name="prazo" type="date" required />
       <p className="text-[11px] leading-snug text-ink-muted">
-        Usa a versão do formulário em uso hoje. Depois do prazo, continua aberta até todos responderem ou até a
-        coordenação finalizar.
+        Usa a versão do formulário em uso hoje. {tipo === "EVALUATION"
+          ? "Depois do prazo, continua aberta até todos responderem ou até a coordenação finalizar."
+          : "Fica aberta até a coordenação julgar as respostas e finalizar."}
       </p>
       <Erro mensagem={estado.erro} />
       <div className="flex gap-2">
@@ -72,7 +73,7 @@ export function AbrirNoCartao({
 function oQueApaga(tipo: TipoFormulario): string {
   return tipo === "EVALUATION"
     ? "a rodada, todas as respostas e as notas Ético-profissional que ela publicou no Histórico"
-    : "a rodada e todas as respostas, inclusive os comentários";
+    : "a rodada e todas as respostas, inclusive as respostas abertas";
 }
 
 /**
@@ -82,12 +83,12 @@ function oQueApaga(tipo: TipoFormulario): string {
 export function BotaoExcluirRodada({
   tipo,
   rodadaId,
-  rotuloQuadrimestre,
+  rotuloPeriodo,
   destino,
 }: {
   tipo: TipoFormulario;
   rodadaId: string;
-  rotuloQuadrimestre: string;
+  rotuloPeriodo: string;
   destino: string;
 }) {
   const router = useRouter();
@@ -102,7 +103,7 @@ export function BotaoExcluirRodada({
       rotulo={`Excluir ${nome}`}
       variante="discreto"
       perigo
-      tituloConfirmacao={`Excluir a ${nome} do ${rotuloQuadrimestre}?`}
+      tituloConfirmacao={`Excluir a ${nome} do ${rotuloPeriodo}?`}
       confirmacao={`Isto apaga ${oQueApaga(tipo)}. Não pode ser desfeito.`}
     />
   );
@@ -115,20 +116,20 @@ export function BotaoExcluirRodada({
 export function MenuRodada({
   tipo,
   rodadaId,
-  rotuloQuadrimestre,
+  rotuloPeriodo,
   finalizada,
   arquivada,
 }: {
   tipo: TipoFormulario;
   rodadaId: string;
-  rotuloQuadrimestre: string;
+  rotuloPeriodo: string;
   finalizada: boolean;
   arquivada: boolean;
 }) {
   const nome = ROTULO_TIPO[tipo];
   const apaga = oQueApaga(tipo);
   return (
-    <MenuAcoes rotulo={`Mais ações: ${nome} do ${rotuloQuadrimestre}`}>
+    <MenuAcoes rotulo={`Mais ações: ${nome} do ${rotuloPeriodo}`}>
       {finalizada && (
         <BotaoAcao
           acao={arquivarRodada.bind(null, rodadaId, !arquivada)}
@@ -147,7 +148,7 @@ export function MenuRodada({
         rotulo={`Excluir ${nome}`}
         variante="menu"
         perigo
-        tituloConfirmacao={`Excluir a ${nome} do ${rotuloQuadrimestre}?`}
+        tituloConfirmacao={`Excluir a ${nome} do ${rotuloPeriodo}?`}
         confirmacao={`Isto apaga ${apaga}. Não pode ser desfeito.`}
       />
     </MenuAcoes>
