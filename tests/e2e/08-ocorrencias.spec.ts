@@ -110,3 +110,57 @@ test("ocorrência: quem enviou pode cancelar antes da resposta; a coordenação 
   await ctxAutor.close();
   await ctxAdmin.close();
 });
+
+test("ocorrência anônima e sem pessoa envolvida: a coordenação não vê o nome e só identifica com justificativa", async ({ browser }) => {
+  const ctxAutor = await browser.newContext();
+  const ctxAdmin = await browser.newContext();
+  const autor = await ctxAutor.newPage();
+  const admin = await ctxAdmin.newPage();
+  const relato = "Falta frequente de material de via aérea difícil na sala de recuperação.";
+
+  await entrarComoResidente(autor, "r3.4@atlas.test");
+  await irPara(autor, "/desempenho/ocorrencias/nova");
+  // Sem escolher pessoa envolvida, marcando anônima.
+  await autor.getByLabel("Data do ocorrido").fill(isoParaBr(dataEm(-2)));
+  await autor.getByLabel("Local").fill("Sala de recuperação pós-anestésica");
+  await autor.getByLabel("Relato breve do ocorrido").fill(relato);
+  await autor.getByLabel("Enviar de forma anônima").check();
+  await autor.getByRole("button", { name: "Enviar à coordenação" }).click();
+  await expect(autor.getByText(/Ocorrência enviada à coordenação/)).toBeVisible();
+  await expect(autor.getByText("Nenhuma pessoa indicada")).toBeVisible();
+  await expect(autor.getByText("Você, de forma anônima (a coordenação não vê o seu nome)")).toBeVisible();
+  const url = autor.url().replace(/\?.*$/, "");
+  const protocolo = (await autor.getByRole("heading", { level: 1 }).textContent())!.replace("Ocorrência ", "").trim();
+
+  // Coordenação: na lista e na ocorrência aparece "Anônima", sem o nome de quem enviou.
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/ocorrencias?situacao=OPEN");
+  const linha = admin.getByRole("row").filter({ hasText: protocolo });
+  await expect(linha).toContainText("Anônima");
+  await expect(linha).toContainText("Nenhuma");
+  await expect(linha).not.toContainText("Residente R3 4");
+  await irPara(admin, url);
+  await expect(admin.getByText(relato)).toBeVisible();
+  await expect(admin.getByText("Residente R3 4")).toHaveCount(0);
+
+  // Identificar exige justificativa; com ela, o nome aparece e o acesso vai para a auditoria.
+  await admin.getByRole("button", { name: "Identificar autor" }).click();
+  await admin.getByRole("button", { name: "Confirmar e identificar" }).click();
+  await expect(admin.getByRole("alert").filter({ hasText: "pelo menos 10 caracteres" })).toBeVisible();
+  await admin.getByLabel(/Justificativa para identificar o autor/).fill("Apuração de situação grave pela COREME.");
+  await admin.getByRole("button", { name: "Confirmar e identificar" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "Residente R3 4" })).toBeVisible();
+  await irPara(admin, "/admin/auditoria");
+  await expect(admin.getByText("Autor de ocorrência anônima identificado").first()).toBeVisible();
+
+  // A coordenação responde; quem enviou (anônimo) recebe a resposta.
+  await irPara(admin, url);
+  await admin.getByLabel("Resposta a quem enviou").fill("Material reposto e conferência diária combinada com a enfermagem.");
+  await admin.getByRole("button", { name: "Enviar resposta e fechar" }).click();
+  await expect(admin.getByText(/Respondida por/)).toBeVisible();
+  await irPara(autor, url);
+  await expect(autor.getByText("Material reposto e conferência diária combinada com a enfermagem.")).toBeVisible();
+
+  await ctxAutor.close();
+  await ctxAdmin.close();
+});

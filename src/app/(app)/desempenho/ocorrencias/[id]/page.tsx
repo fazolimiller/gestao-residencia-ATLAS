@@ -8,7 +8,8 @@ import { formatarData, formatarDiaCalendario } from "@/lib/datas";
 import { formatarTamanho } from "@/lib/cientifico/arquivos";
 import { diasDecorridos, podeVerOcorrencia, textoAguardando } from "@/lib/ocorrencias/regras";
 import { podeFazer, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
-import { cancelarOcorrencia } from "@/server/ocorrencias-acoes";
+import { cancelarOcorrencia, identificarAutorOcorrencia } from "@/server/ocorrencias-acoes";
+import { IdentificarAutor } from "@/components/desempenho/identificar-autor";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloOcorrencia } from "@/components/desempenho/selo-ocorrencia";
@@ -76,10 +77,24 @@ export default async function DetalheOcorrencia({ params, searchParams }: PagePr
             </span>
           </div>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-            {coordenacao && campo("Enviada por", `${oc.reporter.name} (${ROTULO_PERFIL[oc.reporter.role]})`)}
+            {coordenacao &&
+              campo(
+                "Enviada por",
+                oc.anonymous ? (
+                  <>
+                    <span className="font-medium">Anônima</span>
+                    <IdentificarAutor identificar={identificarAutorOcorrencia.bind(null, oc.id)} />
+                  </>
+                ) : (
+                  `${oc.reporter.name} (${ROTULO_PERFIL[oc.reporter.role]})`
+                ),
+              )}
+            {!coordenacao && oc.anonymous && campo("Enviada por", "Você, de forma anônima (a coordenação não vê o seu nome)")}
             {campo(
               "Pessoa envolvida",
-              `${oc.involved.name} (${oc.involved.residentProfile ? oc.involved.residentProfile.year : ROTULO_PERFIL[oc.involved.role]})`,
+              oc.involved
+                ? `${oc.involved.name} (${oc.involved.residentProfile ? oc.involved.residentProfile.year : ROTULO_PERFIL[oc.involved.role]})`
+                : "Nenhuma pessoa indicada",
             )}
             {campo("Data do ocorrido", formatarDiaCalendario(oc.occurredOn))}
             {campo("Local", oc.location)}

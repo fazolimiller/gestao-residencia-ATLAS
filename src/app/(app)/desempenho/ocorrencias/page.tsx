@@ -55,6 +55,7 @@ export default async function Ocorrencias({ searchParams }: PageProps<"/desempen
         occurredOn: true,
         createdAt: true,
         respondedAt: true,
+        anonymous: true,
         reporter: { select: { name: true, role: true, residentProfile: { select: { year: true } } } },
         involved: { select: { name: true, role: true, residentProfile: { select: { year: true } } } },
       },
@@ -155,13 +156,25 @@ export default async function Ocorrencias({ searchParams }: PageProps<"/desempen
                         <span className="block text-xs text-ink-muted">enviada em {formatarData(o.createdAt)}</span>
                       </td>
                       <td className="px-5 py-3">
-                        <span className="block text-ink">{o.involved.name}</span>
-                        <span className="block text-xs text-ink-muted">{papel(o.involved)}</span>
+                        {o.involved ? (
+                          <>
+                            <span className="block text-ink">{o.involved.name}</span>
+                            <span className="block text-xs text-ink-muted">{papel(o.involved)}</span>
+                          </>
+                        ) : (
+                          <span className="block text-ink-muted">Nenhuma</span>
+                        )}
                       </td>
                       {coordenacao && (
                         <td className="px-5 py-3">
-                          <span className="block text-ink">{o.reporter.name}</span>
-                          <span className="block text-xs text-ink-muted">{papel(o.reporter)}</span>
+                          {o.anonymous ? (
+                            <span className="block font-medium text-ink-secondary">Anônima</span>
+                          ) : (
+                            <>
+                              <span className="block text-ink">{o.reporter.name}</span>
+                              <span className="block text-xs text-ink-muted">{papel(o.reporter)}</span>
+                            </>
+                          )}
                         </td>
                       )}
                       <td className="whitespace-nowrap px-5 py-3 tabular-nums text-ink-secondary">{formatarDiaCalendario(o.occurredOn)}</td>

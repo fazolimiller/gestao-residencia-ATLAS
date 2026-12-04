@@ -147,12 +147,13 @@ Há ainda dois subitens só da coordenação: **Formulários** (`/desempenho/for
 - **Correções:** a coordenação edita ou exclui um registro aceito, com motivo obrigatório; tudo vai para a auditoria.
 
 **Ocorrências.** Formulário enviado por residentes e preceptores à coordenação. A coordenação não cria ocorrências: só analisa e responde.
-- **Campos:** envolvido (escolhido entre os usuários cadastrados: residentes, preceptores ou coordenadores); outras pessoas relacionadas (texto livre, opcional); **data do ocorrido**; **local**; relato breve; **anexos** (PDF ou imagem, até 10 MB cada, no mesmo armazenamento privado do Científico).
+- **Campos:** envolvido, **opcional** (escolhido entre os usuários cadastrados: residentes, preceptores ou coordenadores; sem envolvido, a ocorrência é só o relato); outras pessoas relacionadas (texto livre, opcional); **data do ocorrido**; **local**; relato breve; **anexos** (PDF ou imagem, até 10 MB cada, no mesmo armazenamento privado do Científico).
 - **Protocolo** em cada ocorrência (ex.: OC-2026-014).
 - **Sigilo:** só quem enviou e a coordenação veem a ocorrência. O envolvido não é informado. Todos os coordenadores veem todas as ocorrências, inclusive as que citam um coordenador.
+- **Anônima (04/12/2026):** quem envia pode marcar "Enviar de forma anônima". O sistema guarda quem enviou (`occurrence.anonymous`), mas o nome não aparece em nenhuma tela; a coordenação vê "Anônima" e só identifica o autor em situação excepcional, com justificativa registrada na auditoria (`ocorrencia.autor_identificado`), como no Feedback. Quem enviou continua acompanhando, recebe a resposta e pode cancelar.
 - **Fluxo:** Aberta → Respondida (fechada), ou Cancelada. Quem enviou pode cancelar enquanto não houver resposta. A coordenação responde **uma vez**; a resposta não pode ser editada e mostra o nome do coordenador que a escreveu. Não há réplica. A coordenação é avisada no sino quando chega uma ocorrência nova, e quem enviou é avisado quando ela é respondida.
 
-**Auditoria:** lançamento e ajuste de notas, criação e finalização de quadrimestres e formulários, edição de formulários, identificação de autor de feedback e resposta a ocorrência.
+**Auditoria:** lançamento e ajuste de notas, criação e finalização de quadrimestres e formulários, edição de formulários, identificação de autor de feedback e de ocorrência anônima, e resposta a ocorrência.
 
 ### 3.6 Dashboard (Passo 4)
 **Implementado.** A tela Início é um painel que consolida as demais seções: "Hoje no serviço" (para todos os perfis; escala diária, noturno, folga e rotina: em dia útil, quem não está na escala diária, de folga ou em estágio, incluindo quem faz o noturno e quem está em estágio marcado "Rotina"; em sábado e feriado, quem foi escalado na rotina), "Estágios do mês" (quem está em cada estágio e as trocas dos próximos 15 dias), "Precisa da sua atenção" (pendências por perfil), "Sua escala" (para residentes: hoje, próxima escala, próxima folga e estágio atual), o painel de Avisos com prazos vencidos e próximos, e o acesso rápido.

@@ -1,9 +1,11 @@
 /**
  * Ocorrências (funções puras, sem banco nem sessão).
  *
- * Residentes e preceptores relatam um ocorrido à coordenação, citando a pessoa envolvida. Só quem
- * enviou e a coordenação veem a ocorrência; a pessoa envolvida não é informada. A coordenação
+ * Residentes e preceptores relatam um ocorrido à coordenação, citando ou não uma pessoa envolvida.
+ * Só quem enviou e a coordenação veem a ocorrência; a pessoa envolvida não é informada. A coordenação
  * responde uma única vez (sem réplica); quem enviou pode cancelar enquanto não houver resposta.
+ * Anônima: o nome de quem enviou não aparece para ninguém; a coordenação só o identifica em situação
+ * excepcional, com justificativa registrada na auditoria. Quem enviou continua acompanhando.
  */
 import { extensaoDe } from "@/lib/cientifico/arquivos";
 
@@ -31,7 +33,9 @@ export function formatarProtocolo(ano: number, numero: number): string {
 }
 
 export type DadosOcorrencia = {
-  envolvidoId: string;
+  /** Pessoa envolvida, opcional. */
+  envolvidoId: string | null;
+  anonima: boolean;
   outras: string | null;
   data: string; // aaaa-mm-dd
   local: string;
@@ -40,12 +44,11 @@ export type DadosOcorrencia = {
 
 /** Valida o formulário de nova ocorrência. `hoje` em aaaa-mm-dd (fuso da residência). */
 export function validarOcorrencia(
-  entrada: { envolvidoId: string; outras: string; data: string; local: string; relato: string },
+  entrada: { envolvidoId: string; outras: string; data: string; local: string; relato: string; anonima?: boolean },
   quemEnvia: string,
   hoje: string,
 ): { ok: DadosOcorrencia } | { erro: string } {
-  const envolvidoId = entrada.envolvidoId.trim();
-  if (!envolvidoId) return { erro: "Escolha a pessoa envolvida." };
+  const envolvidoId = entrada.envolvidoId.trim() || null;
   if (envolvidoId === quemEnvia) return { erro: "A pessoa envolvida não pode ser você." };
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(entrada.data)) return { erro: "Informe a data do ocorrido." };
@@ -68,7 +71,7 @@ export function validarOcorrencia(
   if (outras.length > LIMITES_OCORRENCIA.outras) {
     return { erro: `"Outras pessoas relacionadas" deve ter no máximo ${LIMITES_OCORRENCIA.outras} caracteres.` };
   }
-  return { ok: { envolvidoId, outras: outras || null, data: entrada.data, local, relato } };
+  return { ok: { envolvidoId, anonima: entrada.anonima === true, outras: outras || null, data: entrada.data, local, relato } };
 }
 
 /** Tipos aceitos nos anexos: PDF e imagens (PNG e JPG). */
@@ -109,6 +112,9 @@ export function validarAnexos(
   }
   return { ok };
 }
+
+/** Justificativa mínima para a coordenação identificar quem enviou uma ocorrência anônima. */
+export const MIN_JUSTIFICATIVA_IDENTIFICAR = 10;
 
 /** Quem pode ver uma ocorrência: quem enviou e a coordenação. A pessoa envolvida, não. */
 export function podeVerOcorrencia(

@@ -940,8 +940,12 @@ model Occurrence {
   protocol      String           @unique
   reporterId    String
   reporter      User             @relation("OccurrenceReporter", fields: [reporterId], references: [id])
-  involvedId    String
-  involved      User             @relation("OccurrenceInvolved", fields: [involvedId], references: [id])
+  // Anônima: ninguém vê quem enviou nas telas; a coordenação só identifica com justificativa
+  // registrada na auditoria. O autor continua acompanhando a própria ocorrência.
+  anonymous     Boolean          @default(false)
+  // Pessoa envolvida: opcional (a ocorrência pode ser só um relato).
+  involvedId    String?
+  involved      User?            @relation("OccurrenceInvolved", fields: [involvedId], references: [id], onDelete: Restrict)
   // Outras pessoas relacionadas (texto livre, opcional).
   otherPeople   String?
   occurredOn    DateTime         @db.Date

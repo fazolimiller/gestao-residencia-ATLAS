@@ -23,8 +23,19 @@ describe("protocolo", () => {
 describe("validação da ocorrência", () => {
   it("aceita e limpa os campos; outras pessoas vazio vira nulo", () => {
     expect(validarOcorrencia({ ...base, local: "  Centro cirúrgico, sala 3 " }, "u1", HOJE)).toEqual({
-      ok: { ...base, outras: null },
+      ok: { ...base, outras: null, anonima: false },
     });
+  });
+
+  it("pessoa envolvida é opcional: vazio vira nulo", () => {
+    expect(validarOcorrencia({ ...base, envolvidoId: " " }, "u1", HOJE)).toEqual({
+      ok: { ...base, envolvidoId: null, outras: null, anonima: false },
+    });
+  });
+
+  it("guarda a opção anônima só quando marcada", () => {
+    expect(validarOcorrencia({ ...base, anonima: true }, "u1", HOJE)).toHaveProperty("ok.anonima", true);
+    expect(validarOcorrencia({ ...base }, "u1", HOJE)).toHaveProperty("ok.anonima", false);
   });
 
   it("não aceita citar a si mesmo, data futura ou relato curto", () => {
@@ -34,7 +45,6 @@ describe("validação da ocorrência", () => {
     });
     expect(validarOcorrencia({ ...base, data: "2026-02-30" }, "u1", HOJE)).toEqual({ erro: "Informe uma data válida." });
     expect(validarOcorrencia({ ...base, relato: "curto" }, "u1", HOJE)).toEqual({ erro: "Descreva brevemente o ocorrido." });
-    expect(validarOcorrencia({ ...base, envolvidoId: " " }, "u1", HOJE)).toEqual({ erro: "Escolha a pessoa envolvida." });
     expect(validarOcorrencia({ ...base, local: "x" }, "u1", HOJE)).toHaveProperty("erro");
   });
 });

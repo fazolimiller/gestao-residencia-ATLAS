@@ -152,29 +152,18 @@ async function semearEscalas() {
   }
 }
 
-/** Pedidos de folga de demonstração (dois pendentes). */
-async function semearPedidos() {
-  if ((await db.leaveRequest.count({ where: { origin: "REQUESTED" } })) > 0) return;
+/** Pedidos de troca de demonstração (fictícios; dois aguardando resposta). */
+async function semearTrocas() {
+  if ((await db.swapRequest.count()) > 0) return;
   const alvo = async (nome: string) =>
     (await db.user.findFirst({ where: { name: nome, residentProfile: { isNot: null } }, select: { id: true } }))?.id;
   const pedidos = [
-    { nome: "Residente R1 1", ini: "2026-12-10", fim: "2026-12-11", tipo: "Congresso ou curso", motivo: "Congresso de anestesiologia." },
-    { nome: "Residente R2 3", ini: "2026-12-18", fim: "2026-12-18", tipo: "Folga", motivo: null },
+    { nome: "Residente R1 1", texto: "Pedido de troca do noturno de 10/12 com o Residente R1 3, que fica com o meu e eu com o dele em 17/12." },
+    { nome: "Residente R2 3", texto: "Gostaria de trocar a rotina de sábado 19/12 (7h às 13h) pela de 26/12, por compromisso familiar." },
   ];
   for (const p of pedidos) {
     const residentId = await alvo(p.nome);
-    if (!residentId) continue;
-    await db.leaveRequest.create({
-      data: {
-        residentId,
-        startDate: dia(p.ini),
-        endDate: dia(p.fim),
-        origin: "REQUESTED",
-        status: "PENDING",
-        leaveType: p.tipo,
-        justification: p.motivo,
-      },
-    });
+    if (residentId) await db.swapRequest.create({ data: { residentId, text: p.texto } });
   }
 }
 
@@ -649,7 +638,7 @@ async function main() {
   }
 
   await semearEscalas();
-  await semearPedidos();
+  await semearTrocas();
   await semearAvisos();
   await semearCientifico();
 

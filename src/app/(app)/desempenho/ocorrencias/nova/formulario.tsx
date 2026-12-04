@@ -24,12 +24,10 @@ export function FormularioOcorrencia({ pessoas }: { pessoas: { id: string; rotul
 
       <div>
         <label htmlFor="envolvido" className="block text-sm font-medium text-navy">
-          Pessoa envolvida
+          Pessoa envolvida (opcional)
         </label>
-        <select id="envolvido" name="envolvido" required defaultValue="" className={CLASSE}>
-          <option value="" disabled>
-            Escolha uma pessoa cadastrada
-          </option>
+        <select id="envolvido" name="envolvido" defaultValue="" aria-describedby="envolvido-ajuda" className={CLASSE}>
+          <option value="">Nenhuma pessoa (só o relato)</option>
           {grupos.map((g) => (
             <optgroup key={g} label={g}>
               {pessoas
@@ -42,6 +40,7 @@ export function FormularioOcorrencia({ pessoas }: { pessoas: { id: string; rotul
             </optgroup>
           ))}
         </select>
+        <p id="envolvido-ajuda" className="mt-1 text-xs text-ink-muted">Deixe em branco se o relato não for sobre uma pessoa.</p>
       </div>
 
       <div>
@@ -97,6 +96,17 @@ export function FormularioOcorrencia({ pessoas }: { pessoas: { id: string; rotul
         />
         <p id="anexos-ajuda" className="mt-1 text-xs text-ink-muted">
           Até 3 arquivos PDF, PNG ou JPG, com até 10 MB cada. Não inclua dados de pacientes.
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-line bg-bg px-3.5 py-3">
+        <label className="flex items-start gap-2.5 text-sm font-medium text-navy">
+          <input type="checkbox" name="anonima" value="1" aria-describedby="anonima-ajuda" className="mt-0.5 h-4 w-4 shrink-0 accent-petrol" />
+          Enviar de forma anônima
+        </label>
+        <p id="anonima-ajuda" className="mt-1 pl-6.5 text-xs text-ink-secondary">
+          A coordenação não vê o seu nome. Você continua acompanhando a ocorrência e recebe a resposta. Só em situação
+          excepcional a coordenação pode identificar quem enviou, com justificativa registrada na auditoria.
         </p>
       </div>
 

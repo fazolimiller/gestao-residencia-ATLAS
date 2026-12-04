@@ -9,7 +9,13 @@ import { nomeDeArquivoSeguro } from "@/lib/cientifico/arquivos";
 import { db } from "@/lib/db";
 import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import { idsPorPerfil, notificar } from "@/lib/notificacoes";
-import { formatarProtocolo, LIMITES_OCORRENCIA, validarAnexos, validarOcorrencia } from "@/lib/ocorrencias/regras";
+import {
+  formatarProtocolo,
+  LIMITES_OCORRENCIA,
+  MIN_JUSTIFICATIVA_IDENTIFICAR,
+  validarAnexos,
+  validarOcorrencia,
+} from "@/lib/ocorrencias/regras";
 
 export type EstadoOcorrencia = { erro?: string; ok?: string };
 
@@ -35,6 +41,7 @@ export async function enviarOcorrencia(_: EstadoOcorrencia, dados: FormData): Pr
       data: texto(dados, "data"),
       local: texto(dados, "local"),
       relato: texto(dados, "relato"),
+      anonima: dados.get("anonima") === "1",
     },
     autor.id,
     hoje,
@@ -42,8 +49,10 @@ export async function enviarOcorrencia(_: EstadoOcorrencia, dados: FormData): Pr
   if ("erro" in lido) return { erro: lido.erro };
   const o = lido.ok;
 
-  const envolvido = await db.user.findFirst({ where: { id: o.envolvidoId, active: true }, select: { id: true } });
-  if (!envolvido) return { erro: "Escolha uma pessoa cadastrada no sistema." };
+  if (o.envolvidoId) {
+    const envolvido = await db.user.findFirst({ where: { id: o.envolvidoId, active: true }, select: { id: true } });
+    if (!envolvido) return { erro: "Escolha uma pessoa cadastrada no sistema." };
+  }
 
   // Anexos: lidos, validados (inclusive o conteúdo) e guardados antes de gravar a ocorrência.
   const arquivos = dados.getAll("anexos").filter((a): a is File => a instanceof File && a.size > 0);
@@ -82,6 +91,7 @@ export async function enviarOcorrencia(_: EstadoOcorrencia, dados: FormData): Pr
           protocol: protocolo,
           reporterId: autor.id,
           involvedId: o.envolvidoId,
+          anonymous: o.anonima,
           otherPeople: o.outras,
           occurredOn: paraDiaCalendario(o.data)!,
           location: o.local,
@@ -152,4 +162,31 @@ export async function responderOcorrencia(id: string, _: EstadoOcorrencia, dados
   });
   revalidar();
   return { ok: "Resposta enviada. A ocorrência foi fechada." };
+}
+
+/**
+ * Revela quem enviou uma ocorrência anônima. Só a coordenação, em situação excepcional, com
+ * justificativa; o acesso fica registrado na auditoria (inclusive a justificativa) antes de revelar.
+ */
+export async function identificarAutorOcorrencia(id: string, justificativa: string): Promise<{ erro?: string; autor?: string }> {
+  const coordenador = await exigirPermissao("ocorrencia.responder");
+  const motivo = String(justificativa ?? "").trim();
+  if (motivo.length < MIN_JUSTIFICATIVA_IDENTIFICAR) {
+    return { erro: `Descreva a justificativa (pelo menos ${MIN_JUSTIFICATIVA_IDENTIFICAR} caracteres).` };
+  }
+  const oc = await db.occurrence.findUnique({
+    where: { id },
+    select: { protocol: true, anonymous: true, reporter: { select: { name: true } } },
+  });
+  if (!oc || !oc.anonymous) return { erro: "Ocorrência anônima não encontrada." };
+
+  await registrarAuditoria({
+    atorId: coordenador.id,
+    acao: "ocorrencia.autor_identificado",
+    entidade: "occurrence",
+    entidadeId: id,
+    resumo: { protocolo: oc.protocol, justificativa: motivo.slice(0, 500) },
+  });
+  revalidatePath("/admin/auditoria");
+  return { autor: oc.reporter.name };
 }
