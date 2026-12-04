@@ -60,6 +60,7 @@ const ROTULOS: Record<string, string> = {
   "aviso.excluido": "Aviso excluído",
   "aviso.fixado": "Aviso fixado",
   "aviso.desafixado": "Aviso desafixado",
+  "aviso.automatico_editado": "Aviso automático editado",
   "diaria.criada": "Escala diária atribuída",
   "diaria.removida": "Escala diária removida",
   "plantao.atribuido": "Plantão atribuído",

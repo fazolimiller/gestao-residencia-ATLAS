@@ -9,6 +9,7 @@ import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import { CATEGORIAS_AVISO } from "@/lib/avisos";
 import { destinatariosDoAviso, filtroDeAvisosVisiveis } from "@/lib/avisos-servidor";
 import { notificar } from "@/lib/notificacoes";
+import { ehTipoAvisoAutomatico, validarAvisoAutomatico } from "@/lib/avisos-automaticos";
 
 export type EstadoAviso = { erro?: string; ok?: string };
 
@@ -150,4 +151,30 @@ export async function marcarAvisoLido(id: string): Promise<void> {
     update: {},
   });
   revalidatePath("/");
+}
+
+/**
+ * Edita o título, o texto e o botão de um aviso automático (Avaliação ou Feedback). Só a coordenação.
+ * O público, o prazo e o link continuam automáticos; o aviso não pode ser excluído.
+ */
+export async function salvarAvisoAutomatico(tipo: string, _: EstadoAviso, dados: FormData): Promise<EstadoAviso> {
+  const ator = await exigirPermissao("aviso.publicar");
+  if (!ehTipoAvisoAutomatico(tipo)) return { erro: "Aviso automático não encontrado." };
+  const campo = (nome: string) => {
+    const v = dados.get(nome);
+    return typeof v === "string" ? v : "";
+  };
+  const lido = validarAvisoAutomatico({ titulo: campo("titulo"), texto: campo("texto"), botao: campo("botao") });
+  if ("erro" in lido) return { erro: lido.erro };
+
+  const textos = { title: lido.ok.titulo, body: lido.ok.texto, buttonLabel: lido.ok.botao, updatedById: ator.id };
+  await db.automaticAnnouncement.upsert({ where: { kind: tipo }, create: { kind: tipo, ...textos }, update: textos });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "aviso.automatico_editado",
+    entidade: "automatic_announcement",
+    entidadeId: tipo,
+  });
+  revalidarAvisos();
+  return { ok: "Aviso atualizado." };
 }

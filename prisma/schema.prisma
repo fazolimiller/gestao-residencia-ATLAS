@@ -49,14 +49,15 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  sessions          Session[]
-  accounts          Account[]
-  residentProfile   ResidentProfile?
-  staffProfile      StaffProfile?
-  termAcceptances   TermAcceptance[]
-  notifications     Notification[]
-  announcements     Announcement[]
-  announcementReads AnnouncementRead[]
+  sessions                      Session[]
+  accounts                      Account[]
+  residentProfile               ResidentProfile?
+  staffProfile                  StaffProfile?
+  termAcceptances               TermAcceptance[]
+  notifications                 Notification[]
+  announcements                 Announcement[]
+  announcementReads             AnnouncementRead[]
+  automaticAnnouncementsUpdated AutomaticAnnouncement[]
 
   occurrencesReported   Occurrence[]       @relation("OccurrenceReporter")
   occurrencesInvolving  Occurrence[]       @relation("OccurrenceInvolved")
@@ -483,6 +484,21 @@ model AnnouncementRead {
   @@id([announcementId, userId])
   @@index([userId])
   @@map("announcement_read")
+}
+
+// Aviso automático do Desempenho (um por tipo de formulário): aparece no quadro de avisos só para quem
+// ainda tem respostas pendentes numa rodada aberta. A coordenação edita o título, o texto e o botão;
+// sem registro, valem os textos padrão de `src/lib/avisos-automaticos.ts`.
+model AutomaticAnnouncement {
+  kind        FormKind @id
+  title       String
+  body        String
+  buttonLabel String
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+
+  @@map("automatic_announcement")
 }
 
 // Contadores do limite de tentativas de login (guardados no banco para valerem com várias instâncias).

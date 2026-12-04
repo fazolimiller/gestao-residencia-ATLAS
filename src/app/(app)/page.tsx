@@ -7,6 +7,7 @@ import { editorDaEscala } from "@/lib/escala/editor-servidor";
 import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { carregarAvisos } from "@/lib/avisos-servidor";
+import { carregarAvisosAutomaticos } from "@/lib/avisos-automaticos-servidor";
 import { prazosProximos, prazosVencidos } from "@/lib/cientifico/servidor";
 import { ddmm, hojeBrasil, isoParaBr, nomeDoDiaCompleto, SEMANA_CURTA } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
@@ -59,7 +60,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const diaNoServico = lerDiaNoServico(diaPedido, hoje);
   const mesAtual = hoje.slice(0, 7);
 
-  const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas, faltasPendentes] = await Promise.all([
+  const [avisos, prazosCientifico, proximosCientifico, desempenho, pedidosPendentes, ocorrenciasAbertas, faltasPendentes, automaticos] = await Promise.all([
     carregarAvisos(usuario),
     prazosVencidos(usuario.id, usuario.perfil),
     prazosProximos(usuario.id, usuario.perfil),
@@ -71,10 +72,12 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         : Promise.resolve(0),
     responderOcorrencias ? db.occurrence.count({ where: { status: "OPEN" } }) : Promise.resolve(0),
     apreciarFaltas ? contarPendentesFaltas() : Promise.resolve(0),
+    carregarAvisosAutomaticos(usuario, hoje),
   ]);
-  // Avaliação e Feedback: prazo vencido junto dos prazos vencidos; em aberto junto dos próximos.
-  const prazos = [...desempenho.vencidas, ...prazosCientifico];
-  const proximos = [...desempenho.abertas, ...proximosCientifico];
+  // Avaliação e Feedback a responder (no prazo ou vencidos) viram os avisos automáticos do quadro;
+  // aqui ficam só as notas da Avaliação a publicar (coordenação) e os prazos do Científico.
+  const prazos = [...desempenho.vencidas.filter((p) => !p.rodada), ...prazosCientifico];
+  const proximos = [...desempenho.abertas.filter((p) => !p.rodada), ...proximosCientifico];
 
   const primeiroNome = usuario.nome.split(" ")[0];
   const dataHoje = `${nomeDoDiaCompleto(diaDaSemanaNumero(hoje)).replace(/^./, (c) => c.toUpperCase())}, ${dataBr(hoje)}`;
@@ -207,7 +210,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         </div>
 
         <div className="order-1 flex flex-col gap-6 lg:order-2">
-          <PainelAvisos itens={avisos} prazos={prazos} proximos={proximos} coordenacao={podeFazer(usuario.perfil, "aviso.publicar")} />
+          <PainelAvisos itens={avisos} automaticos={automaticos} prazos={prazos} proximos={proximos} coordenacao={podeFazer(usuario.perfil, "aviso.publicar")} />
           <section className="hidden rounded-2xl border border-line bg-surface p-5 shadow-card lg:block">
             <h2 className="text-sm font-semibold text-navy">Acesso rápido</h2>
             <ul className="mt-3 grid grid-cols-2 gap-2">

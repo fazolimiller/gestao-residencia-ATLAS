@@ -348,7 +348,14 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
   await abrirNoCartao(admin, atual.numero, dataEm(10));
 
   // Residente responde sobre o Preceptor Um (com comentário) e opta por não avaliar o Preceptor Dois.
+  // No Início, o aviso automático do Feedback leva direto ao formulário.
   await entrarComoResidente(residente, "r3.1@atlas.test");
+  const avisoFeedback = residente
+    .getByRole("article")
+    .filter({ has: residente.getByRole("heading", { name: "Feedback ativo! Avalie seus preceptores" }) });
+  await expect(avisoFeedback).toContainText(`Até ${isoParaBr(dataEm(10))}`);
+  await avisoFeedback.getByRole("link", { name: "Responder o feedback" }).first().click();
+  await expect(residente).toHaveURL(/\/desempenho\/feedback\/[^/]+$/);
   await irPara(residente, "/desempenho/feedback");
   await abrirParaResponder(residente, rotuloAtual);
   const listaResidente = residente.url();
@@ -372,6 +379,8 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
 
   // Antes da finalização, o preceptor não vê o resultado deste quadrimestre.
   await entrarComoResidente(preceptor, "preceptor1@atlas.test");
+  await expect(preceptor.getByRole("complementary", { name: "Avisos" })).toBeVisible();
+  await expect(preceptor.getByRole("heading", { name: "Feedback ativo! Avalie seus preceptores" })).toHaveCount(0);
   await irPara(preceptor, "/desempenho/feedback");
   await expect(preceptor.getByText(comentario)).toHaveCount(0);
 
@@ -416,11 +425,13 @@ test("Feedback: residente avalia o staff de forma anônima; preceptor só vê o 
   await ctxPreceptor.close();
 });
 
-test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, também no sino; some quando a rodada termina", async ({ browser }) => {
+test("aviso automático da Avaliação: a coordenação edita no quadro de avisos; aparece só a quem falta avaliar; vencido, também no sino; some ao finalizar", async ({ browser }) => {
   const ctxAdmin = await browser.newContext();
   const ctxPreceptor = await browser.newContext();
+  const ctxResidente = await browser.newContext();
   const admin = await ctxAdmin.newPage();
   const preceptor = await ctxPreceptor.newPage();
+  const residente = await ctxResidente.newPage();
 
   // Um quadrimestre do ano atual que ainda não tem Avaliação (o seed usa o 2º de 2026/2027 e os
   // testes anteriores, o atual).
@@ -434,20 +445,39 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
         !(q.anoResidencia === atual.anoInicio && q.numero === atual.numero),
     )!;
   const rotulo = `${alvo.numero}º Quadrimestre de ${rotuloAnoResidencia(alvo.anoResidencia)}`;
+  const titulo = "Avalie os residentes (teste automático)";
 
+  // A coordenação edita o aviso automático pelo próprio quadro de avisos (não há botão de excluir).
   await entrarComoAdmin(admin);
+  const avisoAdmin = admin.getByRole("article").filter({ has: admin.getByRole("heading", { name: "Avaliação aberta" }) });
+  await expect(avisoAdmin).toContainText("Automático");
+  await avisoAdmin.getByRole("button", { name: /^Editar/ }).click();
+  await avisoAdmin.getByLabel("Título").fill(titulo);
+  await avisoAdmin.getByLabel("Texto do botão").fill("Ir para a avaliação");
+  await avisoAdmin.getByRole("button", { name: "Salvar" }).click();
+  const editado = admin.getByRole("article").filter({ has: admin.getByRole("heading", { name: titulo }) });
+  await expect(editado).toBeVisible();
+  await expect(editado.getByRole("button", { name: "Excluir" })).toHaveCount(0);
+
   await irPara(admin, "/desempenho/avaliacao");
   await abrirNoCartao(admin, alvo.numero, dataEm(3));
 
-  // Em dia: no Início (prazos em aberto), não no sino.
+  // Em dia: o preceptor vê o aviso fixado, com o prazo e o botão; não vai para o sino.
   await entrarComoResidente(preceptor, "preceptor2@atlas.test");
-  const emAberto = preceptor.getByRole("region", { name: /Prazos próximos/ });
-  await expect(emAberto).toContainText(`Avaliação do ${rotulo}:`);
-  await expect(emAberto).toContainText(`para avaliar até ${isoParaBr(dataEm(3))}`);
+  const aviso = preceptor.getByRole("article").filter({ has: preceptor.getByRole("heading", { name: titulo }) });
+  await expect(aviso).toContainText(`Até ${isoParaBr(dataEm(3))}`);
+  await expect(aviso).toContainText("para você avaliar");
+  await expect(aviso.getByRole("link", { name: "Ir para a avaliação" }).first()).toBeVisible();
+  await expect(aviso.getByText("Automático", { exact: true })).toHaveCount(0);
   await preceptor.getByRole("button", { name: /Notificações/ }).first().click();
   await expect(preceptor.getByText(`Avaliação do ${rotulo}: prazo vencido`)).toHaveCount(0);
 
-  // Prazo vencido (ajustado direto no banco de testes): vai também para o sino e continua aberta.
+  // O residente não vê o aviso da Avaliação.
+  await entrarComoResidente(residente, "r1.1@atlas.test");
+  await expect(residente.getByRole("complementary", { name: "Avisos" })).toBeVisible();
+  await expect(residente.getByRole("heading", { name: titulo })).toHaveCount(0);
+
+  // Prazo vencido (ajustado direto no banco de testes): o aviso fica vermelho, vai também para o sino e continua aberto.
   const banco = new Client({ connectionString: URL_BANCO_E2E });
   await banco.connect();
   await banco.query(
@@ -458,8 +488,7 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
   await banco.end();
 
   await irPara(preceptor, "/");
-  const vencidos = preceptor.getByRole("region", { name: /Prazos vencidos/ });
-  await expect(vencidos).toContainText(`Avaliação do ${rotulo}: prazo vencido em ${isoParaBr(dataEm(-1))}`);
+  await expect(aviso).toContainText(`Prazo vencido em ${isoParaBr(dataEm(-1))}`);
   await preceptor.getByRole("button", { name: /Notificações/ }).first().click();
   const noSino = preceptor.getByRole("link", { name: new RegExp(`Avaliação do ${rotulo}: prazo vencido`) }).first();
   await expect(noSino).toBeVisible();
@@ -467,7 +496,7 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
   await expect(preceptor).toHaveURL(/\/desempenho\/avaliacao\/[^/]+$/);
   await expect(preceptor.getByRole("heading", { level: 1, name: new RegExp(`Avaliação · ${alvo.numero}º Quadrimestre`) })).toBeVisible();
 
-  // A coordenação finaliza: a pendência some para o preceptor e vira "publique as notas" para ela.
+  // A coordenação finaliza: o aviso some para o preceptor e vira "publique as notas" para ela.
   await irPara(admin, "/desempenho/avaliacao");
   await cartao(admin, alvo.numero).getByRole("link", { name: /^Acompanhar/ }).click();
   await admin.getByRole("button", { name: "Finalizar agora" }).click();
@@ -475,7 +504,8 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
   await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
 
   await irPara(preceptor, "/");
-  await expect(preceptor.getByText(`Avaliação do ${rotulo}`)).toHaveCount(0);
+  await expect(preceptor.getByRole("complementary", { name: "Avisos" })).toBeVisible();
+  await expect(preceptor.getByText(`Prazo vencido em ${isoParaBr(dataEm(-1))}`)).toHaveCount(0);
   await irPara(admin, "/");
   await expect(admin.getByRole("region", { name: /Prazos próximos/ })).toContainText(
     `Avaliação do ${rotulo} finalizada: confira e publique as notas Ético-profissional.`,
@@ -483,6 +513,7 @@ test("pendências: Avaliação em aberto aparece no Início; com prazo vencido, 
 
   await ctxAdmin.close();
   await ctxPreceptor.close();
+  await ctxResidente.close();
 });
 
 test("resultados por ano da residência e arquivamento manual pela coordenação", async ({ browser }) => {

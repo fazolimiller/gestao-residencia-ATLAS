@@ -6,26 +6,32 @@ import { AlertTriangle, Bell, BellRing, CalendarClock, Plus, X } from "lucide-re
 import { AvisoItem } from "./aviso-item";
 import type { ItemAviso } from "@/lib/avisos";
 import { FormularioAviso } from "./formulario-aviso";
+import { AvisoAutomatico } from "./aviso-automatico";
+import type { ItemAvisoAutomatico } from "@/lib/avisos-automaticos";
 
 /**
  * Painel de avisos da tela Início: uma área flutuante (elevada, fixa ao rolar no computador) com o sino
  * e a lista de avisos. A coordenação publica por aqui; os demais só leem.
- * No topo ficam os prazos vencidos (trabalhos científicos e Avaliação/Feedback do Desempenho; somem
- * quando resolvidos) e os prazos em aberto (Avaliação/Feedback a responder e, para residentes, os
- * prazos dos trabalhos que vencem nos próximos 30 dias).
+ * No topo ficam os prazos vencidos dos trabalhos científicos (somem quando resolvidos) e os prazos
+ * próximos (para residentes, os dos trabalhos nos próximos 30 dias; para a coordenação, as notas da
+ * Avaliação a publicar). Depois vêm os avisos automáticos da Avaliação e do Feedback, fixados, para
+ * quem ainda tem formulário a responder (a coordenação vê sempre os dois), e então os avisos.
  */
 export function PainelAvisos({
   itens,
   coordenacao,
   prazos = [],
   proximos = [],
+  automaticos = [],
 }: {
   itens: ItemAviso[];
+  automaticos?: ItemAvisoAutomatico[];
   coordenacao: boolean;
   prazos?: { chave: string; mensagem: string; link: string }[];
   proximos?: { chave: string; mensagem: string; link: string }[];
 }) {
   const naoLidos = itens.filter((i) => !i.lido).length;
+  const formularios = automaticos.reduce((n, a) => n + a.pessoais.length, 0);
   const [novoAberto, setNovoAberto] = useState(false);
   const janela = useRef<HTMLDialogElement>(null);
 
@@ -65,9 +71,10 @@ export function PainelAvisos({
                   ? `${itens.length} publicado${itens.length === 1 ? "" : "s"}`
                   : naoLidos > 0
                     ? `${naoLidos} para ler`
-                    : prazos.length === 0 && proximos.length === 0
+                    : prazos.length === 0 && proximos.length === 0 && formularios === 0
                       ? "Tudo em dia"
                       : "",
+                !coordenacao && formularios > 0 ? `${formularios} formulário${formularios === 1 ? "" : "s"} a responder` : "",
                 prazos.length > 0 ? `${prazos.length} prazo${prazos.length === 1 ? "" : "s"} vencido${prazos.length === 1 ? "" : "s"}` : "",
                 proximos.length > 0 ? `${proximos.length} prazo${proximos.length === 1 ? "" : "s"} próximo${proximos.length === 1 ? "" : "s"}` : "",
               ]
@@ -122,10 +129,19 @@ export function PainelAvisos({
                 </li>
               ))}
             </ul>
-            <p className="px-4 pb-3 text-xs text-ink-muted">Avaliações e feedbacks a responder e prazos dos seus trabalhos nos próximos 30 dias.</p>
+            <p className="px-4 pb-3 text-xs text-ink-muted">
+              {coordenacao ? "Notas da Avaliação a publicar e prazos próximos." : "Prazos dos seus trabalhos nos próximos 30 dias."}
+            </p>
           </section>
         )}
-        {itens.length === 0 && prazos.length + proximos.length > 0 ? null : itens.length === 0 ? (
+        {automaticos.length > 0 && (
+          <ul className={`flex flex-col gap-2.5 ${itens.length > 0 ? "mb-2.5" : ""}`}>
+            {automaticos.map((a) => (
+              <AvisoAutomatico key={a.tipo} item={a} />
+            ))}
+          </ul>
+        )}
+        {itens.length === 0 && prazos.length + proximos.length + automaticos.length > 0 ? null : itens.length === 0 ? (
           <div className="flex flex-col items-center px-4 py-10 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-bg text-ink-muted">
               <Bell size={22} strokeWidth={1.5} aria-hidden="true" />
