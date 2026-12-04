@@ -54,15 +54,14 @@ function MiniLinha({ passos }: { passos: ResumoProjeto["passos"] }) {
         <i
           key={p.stage}
           className={`h-1.5 rounded-sm ${
+            // Na lista, "não se aplica" tem a mesma cor de concluída (a página do trabalho distingue as duas).
             p.atrasada
               ? "bg-danger"
-              : p.state === "DONE"
+              : p.state === "DONE" || p.state === "SKIPPED"
                 ? "bg-navy"
                 : p.state === "IN_PROGRESS"
                   ? "bg-petrol shadow-[0_0_0_2px_rgb(72_166_166/0.35)]"
-                  : p.state === "SKIPPED"
-                    ? "border border-dashed border-ink-muted"
-                    : "bg-line"
+                  : "bg-line"
           }`}
         />
       ))}

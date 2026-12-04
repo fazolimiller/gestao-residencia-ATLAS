@@ -424,6 +424,14 @@ export function faseDoProjeto(etapa: Etapa, situacao: SituacaoProjeto): Fase {
   return "PUBLICACAO";
 }
 
+/**
+ * Ordem da lista de Trabalhos: os em andamento primeiro e os encerrados (concluídos, suspensos ou
+ * cancelados) por último. Dentro de cada grupo, mantém a ordem recebida (a mais recente primeiro).
+ */
+export function ordenarAtivosPrimeiro<T extends { fase: Fase }>(trabalhos: readonly T[]): T[] {
+  return [...trabalhos.filter((t) => t.fase !== "ENCERRADO"), ...trabalhos.filter((t) => t.fase === "ENCERRADO")];
+}
+
 /** Dias de calendário entre duas datas (meia-noite UTC). Negativo se `data` já passou. */
 function diasAte(data: Date, hoje: Date): number {
   return Math.round((data.getTime() - hoje.getTime()) / 86_400_000);

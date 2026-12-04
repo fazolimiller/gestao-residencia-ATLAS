@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ETAPAS,
   faseDoProjeto,
+  ordenarAtivosPrimeiro,
   situacaoDoResidente,
   prazoRelativo,
   aplicarMudancaDeEtapa,
@@ -357,5 +358,24 @@ describe("situação do residente no relatório", () => {
     expect(situacaoDoResidente([t(false, false, 4), t(false, false, 200)])).toBe("PRAZO_PERTO");
     expect(situacaoDoResidente([t(false, false, 45), t(true, false, null)])).toBe("EM_DIA");
     expect(situacaoDoResidente([t(false, false, null)])).toBe("EM_DIA");
+  });
+});
+
+describe("ordem da lista de Trabalhos", () => {
+  it("em andamento primeiro, encerrados por último, mantendo a ordem dentro de cada grupo", () => {
+    const lista = [
+      { id: "concluido-recente", fase: "ENCERRADO" as const },
+      { id: "execucao", fase: "EXECUCAO" as const },
+      { id: "cancelado", fase: "ENCERRADO" as const },
+      { id: "projeto", fase: "PROJETO" as const },
+      { id: "publicacao", fase: "PUBLICACAO" as const },
+    ];
+    expect(ordenarAtivosPrimeiro(lista).map((t) => t.id)).toEqual([
+      "execucao",
+      "projeto",
+      "publicacao",
+      "concluido-recente",
+      "cancelado",
+    ]);
   });
 });

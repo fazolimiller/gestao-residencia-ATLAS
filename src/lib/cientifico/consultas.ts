@@ -4,6 +4,7 @@ import { contarComSubpastas, descendentes } from "@/lib/cientifico/pastas";
 import {
   ETAPAS,
   faseDoProjeto,
+  ordenarAtivosPrimeiro,
   type Fase,
   etapaAtrasada,
   projetoAtrasado,
@@ -94,7 +95,7 @@ export async function listarProjetos(args: {
 
   if (filtro === "atrasados") return resumos.filter((r) => r.atrasado);
   if (filtro === "concluidos") return resumos.filter((r) => r.etapaAtual === "CLOSED" && r.situacao === "ACTIVE");
-  return resumos;
+  return ordenarAtivosPrimeiro(resumos);
 }
 
 /** Próxima data a cumprir de um trabalho ativo: etapa aberta com data prevista mais próxima, ou o prazo final. */
