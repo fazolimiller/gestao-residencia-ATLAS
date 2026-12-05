@@ -17,6 +17,7 @@ export function BotaoAcao({
   perigo = false,
   variante = "secundario",
   mostrarSucesso = false,
+  rotuloAcessivel,
 }: {
   acao: () => Promise<Resultado>;
   rotulo: string;
@@ -26,6 +27,8 @@ export function BotaoAcao({
   /** "menu": item de menu suspenso (largura toda, sem borda). */
   variante?: "primario" | "secundario" | "discreto" | "menu";
   mostrarSucesso?: boolean;
+  /** Nome do botão para leitores de tela, quando o rótulo visível sozinho é ambíguo (ex.: numa lista). */
+  rotuloAcessivel?: string;
 }) {
   const [pendente, iniciar] = useTransition();
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -54,6 +57,7 @@ export function BotaoAcao({
       <button
         type="button"
         disabled={pendente}
+        aria-label={rotuloAcessivel}
         onClick={() => (confirmacao ? setConfirmando(true) : executar())}
         className={`rounded-lg disabled:opacity-60 ${ehMenu ? "px-2.5 py-2" : "px-3 py-1.5 text-xs font-medium"} ${classes}`}
       >

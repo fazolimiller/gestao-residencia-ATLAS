@@ -191,6 +191,7 @@ test("formulários versionados: coordenação edita o rascunho, publica a versã
   await avaliacao.getByRole("link", { name: /Continuar edição/ }).click();
   await admin.getByRole("button", { name: "Publicar versão 2" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Publicar versão 2" }).click();
+  await expect(admin.getByRole("dialog")).toHaveCount(0);
   await irPara(admin, "/desempenho/formularios");
   await expect(avaliacao.getByText("Versão 2 em uso")).toBeVisible();
   await expect(avaliacao.getByText("Postura no centro cirúrgico")).toBeVisible();
@@ -278,6 +279,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await minhas.getByRole("link", { name: /Residente R2 3/ }).click();
   await preceptor.getByRole("button", { name: "Não avaliar este residente" }).click();
   await preceptor.getByRole("dialog").getByRole("button", { name: "Não avaliar este residente" }).click();
+  await expect(preceptor.getByRole("dialog")).toHaveCount(0);
   await irPara(preceptor, listaPreceptor);
   await expect(minhas.getByRole("link", { name: /Residente R2 3/ })).toContainText("Não avaliado");
 
@@ -391,14 +393,18 @@ test("Feedback semestral: residente responde (N/A e abertas) ou não avalia; coo
   await expect(grupos.nth(1).getByRole("radio", { name: /^N\/A/ })).toBeChecked();
   await expect(residente.getByLabel(/O que este preceptor faz bem/)).toHaveValue(elogio);
 
+  // Na lista, cada pessoa tem Avaliar e Não avaliar (com confirmação); o formulário não tem mais Não avaliar.
+  await expect(residente.getByRole("button", { name: /Não avaliar/ })).toHaveCount(0);
   await irPara(residente, listaResidente);
-  await lista.getByRole("link", { name: /Preceptor Dois/ }).click();
-  await expect(residente.getByRole("heading", { name: "Preceptor Dois", level: 1 })).toBeVisible();
-  await residente.getByRole("button", { name: "Não avaliar" }).click();
-  await residente.getByRole("dialog").getByRole("button", { name: "Não avaliar" }).click();
-  await expect(residente.getByText("Registrado: você optou por não avaliar.")).toBeVisible();
-  await irPara(residente, listaResidente);
-  await expect(lista.getByRole("link", { name: /Preceptor Dois/ })).toContainText("Não avaliado");
+  const linhaDois = lista.getByRole("listitem").filter({ hasText: "Preceptor Dois" });
+  await expect(linhaDois.getByRole("link", { name: "Avaliar Preceptor Dois" })).toBeVisible();
+  await linhaDois.getByRole("button", { name: "Não avaliar Preceptor Dois" }).click();
+  const confirmar = residente.getByRole("dialog");
+  await expect(confirmar).toContainText("Se mudar de ideia, você pode avaliar até o término do prazo");
+  await confirmar.getByRole("button", { name: "Não avaliar" }).click();
+  await expect(linhaDois).toContainText("Não avaliado");
+  await expect(linhaDois.getByRole("button", { name: /Não avaliar/ })).toHaveCount(0);
+  await expect(linhaDois.getByRole("link", { name: "Avaliar Preceptor Dois" })).toBeVisible();
 
   // Outro residente responde sobre o Preceptor Um com um texto que a coordenação vai invalidar.
   await entrarComoResidente(outro, "r3.2@atlas.test");

@@ -2,16 +2,14 @@
 
 import Link from "next/link";
 import { useFormulario } from "@/lib/use-formulario";
-import { naoAvaliarStaff, salvarFeedback } from "@/server/rodadas-acoes";
+import { salvarFeedback } from "@/server/rodadas-acoes";
 import type { ConteudoFormulario } from "@/lib/desempenho/formularios";
 import { FormularioLikert, type RespostaAnterior } from "@/components/desempenho/formulario-likert";
-import { BotaoAcao } from "@/components/ui/botao-acao";
 import { BotaoPrimario, Erro } from "@/components/ui/campos";
 
 export function RespostaFeedback({
   rodadaId,
   alvoId,
-  nomeAlvo,
   conteudo,
   respostas,
   comentario,
@@ -19,7 +17,6 @@ export function RespostaFeedback({
 }: {
   rodadaId: string;
   alvoId: string;
-  nomeAlvo: string;
   conteudo: ConteudoFormulario;
   respostas?: RespostaAnterior[];
   comentario: string | null;
@@ -54,14 +51,6 @@ export function RespostaFeedback({
         <div className="w-56">
           <BotaoPrimario pendente={pendente}>{pendente ? "Enviando..." : "Enviar feedback"}</BotaoPrimario>
         </div>
-        <BotaoAcao
-          acao={naoAvaliarStaff.bind(null, rodadaId, alvoId)}
-          rotulo="Não avaliar"
-          variante="discreto"
-          mostrarSucesso
-          tituloConfirmacao={`Não avaliar ${nomeAlvo}?`}
-          confirmacao="Você não dará feedback a esta pessoa neste semestre. Enquanto o feedback estiver aberto, você pode voltar e avaliar."
-        />
       </div>
     </form>
   );

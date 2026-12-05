@@ -50,7 +50,6 @@ export default async function DarFeedback({ params }: PageProps<"/desempenho/fee
         <RespostaFeedback
           rodadaId={rodada.id}
           alvoId={alvo.id}
-          nomeAlvo={alvo.nome}
           conteudo={rodada.conteudo}
           respostas={minha && !minha.pulou ? minha.itens : undefined}
           comentario={minha?.comentario ?? null}

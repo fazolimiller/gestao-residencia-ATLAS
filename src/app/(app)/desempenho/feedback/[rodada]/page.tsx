@@ -10,6 +10,8 @@ import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { SeloResposta, SeloSituacaoFormulario, type SituacaoResposta } from "@/components/desempenho/selos";
 import { ProgressoResponder, pendentesPrimeiro } from "@/components/desempenho/progresso-responder";
+import { BotaoAcao } from "@/components/ui/botao-acao";
+import { naoAvaliarStaff } from "@/server/rodadas-acoes";
 
 export const metadata: Metadata = { title: "Dar feedback" };
 
@@ -35,6 +37,7 @@ export default async function FeedbackRodada({ params }: PageProps<"/desempenho/
   });
   const pendentes = lista.filter((l) => l.situacao === "pendente").length;
   const proximo = lista.find((l) => l.situacao === "pendente");
+  const aberta = !rodada.finalizada;
 
   return (
     <>
@@ -64,20 +67,38 @@ export default async function FeedbackRodada({ params }: PageProps<"/desempenho/
       />
       <ul className="max-w-3xl divide-y divide-line rounded-2xl border border-line bg-surface shadow-card">
         {pendentesPrimeiro(lista).map((s) => (
-          <li key={s.id}>
-            <Link
-              href={`/desempenho/feedback/${rodada.id}/${s.id}`}
-              className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-bg"
-            >
-              <span>
-                <span className="font-medium text-navy">{s.nome}</span>{" "}
-                <span className="text-xs text-ink-muted">({ROTULO_PERFIL[s.papel]})</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <SeloResposta situacao={s.situacao} />
-                <ChevronRight size={16} className="text-ink-muted" aria-hidden="true" />
-              </span>
-            </Link>
+          <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 text-sm">
+            <span className="min-w-0">
+              <span className="font-medium text-navy">{s.nome}</span>{" "}
+              <span className="text-xs text-ink-muted">({ROTULO_PERFIL[s.papel]})</span>
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              <SeloResposta situacao={s.situacao} />
+              {aberta && s.situacao !== "nao_avaliado" && (
+                <BotaoAcao
+                  acao={naoAvaliarStaff.bind(null, rodada.id, s.id)}
+                  rotulo="Não avaliar"
+                  rotuloAcessivel={`Não avaliar ${s.nome}`}
+                  variante="discreto"
+                  tituloConfirmacao={`Não avaliar ${s.nome}?`}
+                  confirmacao={`${
+                    s.situacao === "respondida" ? "O que você já respondeu sobre esta pessoa será descartado. " : ""
+                  }Se mudar de ideia, você pode avaliar até o término do prazo (${isoParaBr(rodada.prazo)}).`}
+                />
+              )}
+              <Link
+                href={`/desempenho/feedback/${rodada.id}/${s.id}`}
+                aria-label={`${s.situacao === "respondida" ? "Revisar" : aberta ? "Avaliar" : "Ver"} ${s.nome}`}
+                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                  s.situacao === "pendente" && aberta
+                    ? "border border-navy bg-navy text-white hover:bg-navy/90"
+                    : "border border-navy text-navy hover:bg-bg"
+                }`}
+              >
+                {s.situacao === "respondida" ? "Revisar" : aberta ? "Avaliar" : "Ver"}
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+            </span>
           </li>
         ))}
       </ul>
