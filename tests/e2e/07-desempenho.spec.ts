@@ -437,22 +437,30 @@ test("Feedback semestral: residente responde (N/A e abertas) ou não avalia; coo
   await expect(admin.getByRole("article").filter({ hasText: /Residente R3/ })).toHaveCount(0);
   await expect(admin.getByRole("button", { name: "Identificar autor" })).toHaveCount(0);
 
+  // A lista abre em "Aguardando"; cada linha abre a resposta inteira e tem Aprovar e Invalidar.
+  await expect(admin.getByRole("link", { name: "Aguardando (2)" })).toHaveAttribute("aria-current", "page");
   const respostaBoa = admin.getByRole("article").filter({ hasText: elogio });
-  await expect(respostaBoa).toContainText("Aguardando julgamento");
+  await respostaBoa.getByRole("button", { name: /^Resposta/ }).click();
   await expect(respostaBoa).toContainText("N/A · Não observei");
-  await respostaBoa.getByRole("button", { name: "Aprovar" }).click();
-  await expect(respostaBoa).toContainText("Aprovada");
+  await respostaBoa.getByRole("button", { name: /^Aprovar/ }).click();
+  // Julgada, sai de "Aguardando" e aparece em "Aprovadas".
+  await expect(respostaBoa).toHaveCount(0);
+  await admin.getByRole("link", { name: "Aprovadas (1)" }).click();
+  await expect(admin.getByRole("article").filter({ hasText: elogio })).toContainText("Aprovada");
 
+  await admin.getByRole("link", { name: "Aguardando (1)" }).click();
   const respostaRuim = admin.getByRole("article").filter({ hasText: ofensivo });
-  await respostaRuim.getByRole("button", { name: "Invalidar" }).click();
+  await respostaRuim.getByRole("button", { name: /^Invalidar/ }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Invalidar" }).click();
+  await expect(admin.getByText("Nada aguardando julgamento com esses filtros.")).toBeVisible();
+  await admin.getByRole("link", { name: "Invalidadas (1)" }).click();
   await expect(respostaRuim).toContainText("Invalidada");
 
   await admin.getByRole("button", { name: "Finalizar", exact: true }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Finalizar" }).click();
   await expect(admin.getByRole("heading", { name: "Comparativo", exact: true })).toBeVisible();
   // A invalidada continua guardada e visível para a coordenação, sem botões de julgamento.
-  await admin.locator("details", { hasText: ofensivo }).locator("summary").click();
+  await admin.getByRole("link", { name: "Todas (2)" }).click();
   await expect(respostaRuim).toContainText("Invalidada");
   await expect(admin.getByRole("button", { name: /^Aprovar|^Invalidar/ })).toHaveCount(0);
 

@@ -28,42 +28,24 @@ function rotuloNota(nota: number | null): string {
   return opcao ? `${nota} · ${opcao.rotulo}` : String(nota);
 }
 
-/**
- * Uma resposta do Feedback como a coordenação a julga: o que foi marcado e escrito, sem quem
- * respondeu. Aprovar faz a resposta entrar no resultado; invalidar descarta o formulário inteiro
- * do resultado (ele continua guardado, marcado como invalidado). Enquanto a rodada está aberta, a
- * decisão pode ser trocada.
- */
-export function RespostaParaJulgarCartao({
-  resposta,
-  perguntas,
-  numero,
-  aberta,
-}: {
-  resposta: RespostaParaJulgar;
-  perguntas: PerguntaDaRodada[];
-  numero: number;
-  aberta: boolean;
-}) {
+/** Textos escritos na resposta (perguntas abertas e comentário), na ordem do formulário. */
+export function textosDaResposta(resposta: RespostaParaJulgar, perguntas: PerguntaDaRodada[]): { titulo: string; texto: string }[] {
   const textos = perguntas.flatMap((p, i) =>
     p.tipo === "aberta" && resposta.itens[i].texto ? [{ titulo: p.titulo, texto: resposta.itens[i].texto! }] : [],
   );
   if (resposta.comentario) textos.push({ titulo: "Comentário", texto: resposta.comentario });
+  return textos;
+}
 
+/**
+ * A resposta inteira, como a coordenação a julga: o que foi marcado e escrito, sem quem respondeu.
+ */
+export function ConteudoResposta({ resposta, perguntas }: { resposta: RespostaParaJulgar; perguntas: PerguntaDaRodada[] }) {
+  const textos = textosDaResposta(resposta, perguntas);
   return (
-    <article
-      aria-label={`Resposta ${numero}`}
-      className={`rounded-xl border px-4 py-3 ${resposta.julgamento === "PENDING" ? "border-warning/40" : "border-line"}`}
-    >
-      <header className="flex flex-wrap items-center gap-2">
-        <h4 className="text-sm font-semibold text-navy">Resposta {numero}</h4>
-        <span className="text-xs text-ink-muted">Anônima · {formatarData(resposta.data)}</span>
-        <span className="sm:ml-auto">
-          <SeloJulgamento julgamento={resposta.julgamento} />
-        </span>
-      </header>
-
-      <dl className="mt-3 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[minmax(0,1fr)_auto]">
+    <>
+      <p className="text-xs text-ink-muted">Anônima · {formatarData(resposta.data)}</p>
+      <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[minmax(0,1fr)_auto]">
         {perguntas.map((p, i) =>
           p.tipo === "nota" ? (
             <div key={p.id} className="contents">
@@ -73,8 +55,7 @@ export function RespostaParaJulgarCartao({
           ) : null,
         )}
       </dl>
-
-      {textos.length > 0 && (
+      {textos.length > 0 ? (
         <div className="mt-3 flex flex-col gap-2">
           {textos.map((t) => (
             <div key={t.titulo} className="rounded-lg bg-bg px-3 py-2">
@@ -83,30 +64,42 @@ export function RespostaParaJulgarCartao({
             </div>
           ))}
         </div>
+      ) : (
+        <p className="mt-3 text-xs text-ink-muted">Sem respostas abertas.</p>
       )}
-      {textos.length === 0 && <p className="mt-3 text-xs text-ink-muted">Sem respostas abertas.</p>}
+    </>
+  );
+}
 
-      {aberta && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {resposta.julgamento !== "APPROVED" && (
-            <BotaoAcao
-              acao={julgarRespostaFeedback.bind(null, resposta.id, "APPROVED")}
-              rotulo={resposta.julgamento === "PENDING" ? "Aprovar" : "Aprovar mesmo assim"}
-              variante="secundario"
-            />
-          )}
-          {resposta.julgamento !== "INVALIDATED" && (
-            <BotaoAcao
-              acao={julgarRespostaFeedback.bind(null, resposta.id, "INVALIDATED")}
-              rotulo="Invalidar"
-              variante="discreto"
-              perigo
-              tituloConfirmacao={`Invalidar a resposta ${numero}?`}
-              confirmacao="O formulário inteiro sai do resultado (notas e textos). Ele continua guardado, marcado como invalidado e visível só para a coordenação. Enquanto o feedback estiver aberto, dá para aprovar de novo."
-            />
-          )}
-        </div>
+/**
+ * Aprovar faz a resposta entrar no resultado; invalidar descarta o formulário inteiro do resultado
+ * (ele continua guardado, marcado como invalidado). Enquanto a rodada está aberta, a decisão pode ser
+ * trocada; a que já foi tomada aparece como selo.
+ */
+export function AcoesJulgamento({ resposta, numero, aberta }: { resposta: RespostaParaJulgar; numero: number; aberta: boolean }) {
+  if (!aberta) return <SeloJulgamento julgamento={resposta.julgamento} />;
+  return (
+    <>
+      {resposta.julgamento !== "PENDING" && <SeloJulgamento julgamento={resposta.julgamento} />}
+      {resposta.julgamento !== "APPROVED" && (
+        <BotaoAcao
+          acao={julgarRespostaFeedback.bind(null, resposta.id, "APPROVED")}
+          rotulo={resposta.julgamento === "PENDING" ? "Aprovar" : "Aprovar mesmo assim"}
+          rotuloAcessivel={`${resposta.julgamento === "PENDING" ? "Aprovar" : "Aprovar mesmo assim"} a resposta ${numero}`}
+          variante="secundario"
+        />
       )}
-    </article>
+      {resposta.julgamento !== "INVALIDATED" && (
+        <BotaoAcao
+          acao={julgarRespostaFeedback.bind(null, resposta.id, "INVALIDATED")}
+          rotulo="Invalidar"
+          rotuloAcessivel={`Invalidar a resposta ${numero}`}
+          variante="discreto"
+          perigo
+          tituloConfirmacao={`Invalidar a resposta ${numero}?`}
+          confirmacao="O formulário inteiro sai do resultado (notas e textos). Ele continua guardado, marcado como invalidado e visível só para a coordenação. Enquanto o feedback estiver aberto, dá para aprovar de novo."
+        />
+      )}
+    </>
   );
 }
