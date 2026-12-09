@@ -13,6 +13,9 @@ enum Role {
   RESIDENT
   /// Concluiu a residência: só consulta o próprio histórico (Desempenho e Científico).
   GRADUATE
+  /// Matriz de escala: vaga de um R1 que ainda não tem nome. Não tem login; só existe nas escalas.
+  /// Ao cadastrar o R1, a coordenação escolhe a matriz e ela vira a conta da pessoa (Usuários › Nova conta).
+  PLACEHOLDER
 }
 
 enum ResidentYear {

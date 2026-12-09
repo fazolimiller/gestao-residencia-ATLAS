@@ -92,7 +92,7 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
 
   // Externos (ano "E") não têm Histórico.
   const residentes = await db.residentProfile.findMany({
-    where: { year: { not: "E" } },
+    where: { year: { not: "E" }, user: { role: { not: "PLACEHOLDER" } } },
     select: { userId: true, year: true, user: { select: { name: true, active: true } } },
   });
   const escolhido = residentes.find((r) => r.userId === filtros.residente);

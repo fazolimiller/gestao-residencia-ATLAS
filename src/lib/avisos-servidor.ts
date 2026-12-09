@@ -6,6 +6,7 @@ import { avisoExpirado, rotuloPublico, type PublicoAviso } from "@/lib/avisos";
 import { formatarData, formatarDiaCalendario, hojeBrasil, hojeDia } from "@/lib/datas";
 import { diaIso } from "@/lib/escala/servico";
 import type { ItemAviso } from "@/lib/avisos";
+import { ehPerfil } from "@/lib/rbac/permissoes";
 
 /** Filtro do banco: avisos destinados ao usuário e ainda não expirados (a coordenação vê todos). */
 export async function filtroDeAvisosVisiveis(usuario: UsuarioSessao): Promise<Prisma.AnnouncementWhereInput> {
@@ -30,7 +31,7 @@ export async function filtroDeAvisosVisiveis(usuario: UsuarioSessao): Promise<Pr
 /** Quem deve receber e ler o aviso (usuários ativos), sem contar o autor. */
 export async function destinatariosDoAviso(aviso: PublicoAviso, autorId: string): Promise<{ id: string; name: string }[]> {
   // Egressos não recebem avisos novos.
-  const base = { active: true, id: { not: autorId }, role: { not: "GRADUATE" as const } };
+  const base = { active: true, id: { not: autorId }, role: { notIn: ["GRADUATE", "PLACEHOLDER"] as ("GRADUATE" | "PLACEHOLDER")[] } };
   switch (aviso.audience) {
     case "ALL":
       return db.user.findMany({ where: base, select: { id: true, name: true }, orderBy: { name: "asc" } });
@@ -66,7 +67,7 @@ export async function carregarAvisos(usuario: UsuarioSessao): Promise<ItemAviso[
 
   const itens: ItemAviso[] = [];
   for (const a of avisos) {
-    const publico = { audience: a.audience, targetYear: a.targetYear, targetRole: a.targetRole };
+    const publico = { audience: a.audience, targetYear: a.targetYear, targetRole: ehPerfil(a.targetRole) ? a.targetRole : null };
     const expiraEm = a.expiresAt ? diaIso(a.expiresAt) : null;
 
     let gestao: ItemAviso["gestao"];

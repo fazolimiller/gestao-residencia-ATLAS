@@ -69,7 +69,7 @@ export async function salvarPeriodo(dados: DadosPeriodo): Promise<EstadoEscala> 
     where: { userId: v.residenteId },
     select: { user: { select: { active: true, role: true } } },
   });
-  if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") {
+  if (!residente || !podeReceberEscala(residente.user)) {
     return { erro: "Residente não encontrado, desativado ou egresso." };
   }
 
@@ -194,7 +194,7 @@ async function validarColunaEResidente(colunaTexto: string, residenteId: string)
     where: { userId: residenteId },
     select: { year: true, user: { select: { active: true, role: true } } },
   });
-  if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") return { erro: "Residente não encontrado, desativado ou egresso." } as const;
+  if (!residente || !podeReceberEscala(residente.user)) return { erro: "Residente não encontrado, desativado ou egresso." } as const;
   if (coluna.tipo === "LOCAL" && residente.year === "E") return { erro: "Residentes externos não entram na escala diária." } as const;
 
   if (coluna.tipo === "LOCAL") {
@@ -213,6 +213,11 @@ async function feriadosEntre(inicio: string, fim: string): Promise<Set<string>> 
     select: { date: true },
   });
   return new Set(lista.map((f) => diaIso(f.date)));
+}
+
+/** Residente ativo ou matriz (vaga de R1 sem nome); egressos e desativados não recebem escala. */
+function podeReceberEscala(u: { active: boolean; role: string }) {
+  return u.role === "PLACEHOLDER" || (u.active && u.role === "RESIDENT");
 }
 
 /** Rótulo de quem alterou, nas mensagens ao residente afetado. */
@@ -353,7 +358,7 @@ async function registrarFolga(
     where: { userId: residenteId },
     select: { user: { select: { active: true, role: true } } },
   });
-  if (!residente || !residente.user.active || residente.user.role !== "RESIDENT") return { erro: "Residente não encontrado, desativado ou egresso." };
+  if (!residente || !podeReceberEscala(residente.user)) return { erro: "Residente não encontrado, desativado ou egresso." };
 
   const sobrepostas = await db.leaveRequest.findMany({
     where: {

@@ -5,13 +5,14 @@ import { podeFazer } from "@/lib/rbac/permissoes";
 import { db } from "@/lib/db";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
-import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
+import { listarLocais, listarResidentesDoCiclo, mapasDeNomes } from "@/lib/escala/consultas";
 import { diaIso, paraDate, periodoParaRegra } from "@/lib/escala/servico";
 import { estagiosSobrepostos } from "@/lib/escala/regras";
 import { hojeBrasil } from "@/lib/datas";
 import { QuadroRodizio } from "./quadro-rodizio";
 import { Segmentado } from "@/components/ui/segmentado";
 import { CORES_SERVICO, corDoServico } from "@/lib/escala/cores";
+import { cicloDaData, fimDoCiclo, inicioDoCiclo, rotuloDoCiclo } from "@/lib/virada-ano";
 
 export const metadata: Metadata = { title: "Quadro de rodízio" };
 
@@ -20,15 +21,16 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
   const coordenacao = podeFazer(usuario.perfil, "escala.gerenciar");
 
   const filtros = await searchParams;
-  const anoAtual = Number(hojeBrasil().slice(0, 4));
-  const pedido = typeof filtros.ano === "string" ? Number(filtros.ano) : anoAtual;
-  const ano = Number.isInteger(pedido) && pedido >= 2020 && pedido <= 2100 ? pedido : anoAtual;
+  // O quadro segue o ano da residência: de 01/03 a 28 ou 29/02 (`ano` é o ano em que o ciclo começa).
+  const cicloAtual = cicloDaData(hojeBrasil());
+  const pedido = typeof filtros.ano === "string" ? Number(filtros.ano) : cicloAtual;
+  const ano = Number.isInteger(pedido) && pedido >= 2020 && pedido <= 2100 ? pedido : cicloAtual;
 
-  const inicioAno = paraDate(`${ano}-01-01`);
-  const fimAno = paraDate(`${ano}-12-31`);
+  const inicioAno = paraDate(inicioDoCiclo(ano));
+  const fimAno = paraDate(fimDoCiclo(ano));
 
   const [residentes, periodosDb, servicos, nomes] = await Promise.all([
-    listarResidentes(),
+    listarResidentesDoCiclo(ano),
     db.rotation.findMany({
       where: { startDate: { lte: fimAno }, endDate: { gte: inicioAno } },
       orderBy: { startDate: "asc" },
@@ -56,7 +58,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
     <>
       <CabecalhoPagina
         titulo="Quadro de rodízio"
-        descricao="Estágios e férias de cada residente ao longo do ano."
+        descricao={`Estágios e férias de cada residente no ano da residência ${rotuloDoCiclo(ano)} (março a fevereiro). O ano de cada residente é o desse período.`}
         acoes={
           <>
             <a
@@ -67,7 +69,7 @@ export default async function Rodizio({ searchParams }: PageProps<"/escalas/rodi
               <FileDown size={16} aria-hidden="true" />
               Exportar PDF
             </a>
-            <Segmentado rotulo="Escolher o ano" opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: `/escalas/rodizio?ano=${a}`, rotulo: a, ativo: a === ano }))} />
+            <Segmentado rotulo="Escolher o ano" opcoes={[ano - 1, ano, ano + 1].map((a) => ({ chave: String(a), href: `/escalas/rodizio?ano=${a}`, rotulo: rotuloDoCiclo(a), ativo: a === ano }))} />
           </>
         }
       />

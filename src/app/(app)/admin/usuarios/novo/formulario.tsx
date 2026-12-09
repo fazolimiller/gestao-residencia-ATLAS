@@ -4,6 +4,7 @@ import { useFormulario } from "@/lib/use-formulario";
 import { useState } from "react";
 import { criarUsuario } from "@/server/usuarios-acoes";
 import { BotaoPrimario, Campo, Erro } from "@/components/ui/campos";
+import { isoParaBr } from "@/lib/datas";
 
 const SELECT =
   "mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink";
@@ -21,9 +22,13 @@ const OPCOES_ACESSO = [
   },
 ] as const;
 
-export function FormularioNovoUsuario({ googleAtivo }: { googleAtivo: boolean }) {
+export type MatrizOpcao = { id: string; nome: string; inicio: string };
+
+export function FormularioNovoUsuario({ googleAtivo, matrizes }: { googleAtivo: boolean; matrizes: MatrizOpcao[] }) {
   const [estado, acao, pendente] = useFormulario(criarUsuario, {});
   const [perfil, setPerfil] = useState("RESIDENT");
+  const [matrizId, setMatrizId] = useState("");
+  const matriz = matrizes.find((m) => m.id === matrizId);
 
   return (
     <form onSubmit={acao} className="flex flex-col gap-4">
@@ -44,6 +49,26 @@ export function FormularioNovoUsuario({ googleAtivo }: { googleAtivo: boolean })
         </select>
       </div>
       {perfil === "RESIDENT" && (
+        <div>
+          <label htmlFor="matriz" className="block text-sm font-medium text-navy">Matriz de escala</label>
+          <select id="matriz" name="matriz" value={matrizId} onChange={(e) => setMatrizId(e.target.value)} aria-describedby="matriz-ajuda" className={SELECT}>
+            <option value="">Sem matriz</option>
+            {matrizes.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </select>
+          <p id="matriz-ajuda" className="mt-1 text-xs leading-relaxed text-ink-secondary">
+            {matriz
+              ? `A pessoa entra como R1 em ${isoParaBr(matriz.inicio)} e fica com toda a escala já feita na ${matriz.nome}, que sai da lista de matrizes.`
+              : matrizes.length > 0
+                ? "Para um R1 que já foi escalado numa matriz, escolha a matriz: a escala passa para a conta."
+                : "Nenhuma matriz aberta. As matrizes de escala ficam em Usuários, abaixo da lista de contas."}
+          </p>
+        </div>
+      )}
+      {perfil === "RESIDENT" && !matriz && (
         <>
           <div>
             <label htmlFor="ano" className="block text-sm font-medium text-navy">Ano da residência</label>

@@ -27,7 +27,7 @@ function dados(qtd: number, extra: Partial<DadosRodizioPdf> = {}): DadosRodizioP
 describe("gerarPdfRodizio", () => {
   it("gera um PDF válido, com título do ano, e quebra em páginas quando há muitos residentes", async () => {
     const um = await PDFDocument.load(await gerarPdfRodizio(dados(9)));
-    expect(um.getTitle()).toBe("Quadro de rodízio 2026");
+    expect(um.getTitle()).toBe("Quadro de rodízio 2026/27");
     expect(um.getPageCount()).toBe(1);
 
     const muitos = await PDFDocument.load(await gerarPdfRodizio(dados(60)));

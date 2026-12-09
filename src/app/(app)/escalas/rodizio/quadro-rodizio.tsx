@@ -15,7 +15,16 @@ import { rotuloQueCabe } from "@/lib/escala/rotulo-barra";
 type Medidor = (texto: string, tamanho: number) => number;
 const MEDIDOR_ESTIMADO: Medidor = (t, tamanho) => t.length * tamanho * 0.58;
 
-export type ResidenteQuadro = { id: string; nome: string; ano: "R1" | "R2" | "R3" | "E" };
+export type ResidenteQuadro = {
+  id: string;
+  nome: string;
+  /** O ano do residente no ciclo do quadro (não o de hoje). */
+  ano: "R1" | "R2" | "R3" | "E";
+  /** Matriz de escala: vaga de um R1 que ainda não tem nome. */
+  matriz?: boolean;
+  /** Egressos aparecem só para consulta. */
+  editavel?: boolean;
+};
 export type ServicoQuadro = { id: string; nome: string; tipo: "INTERNAL" | "EXTERNAL" };
 export type PeriodoQuadro = {
   id: string;
@@ -30,10 +39,17 @@ export type PeriodoQuadro = {
   fim: string;
 };
 
-const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** Meses do ano da residência, que vira em 01/03: de março a fevereiro. */
+const MESES = ["mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez", "jan", "fev"];
 const FERIAS = "FERIAS";
 
-function limitesMes(ano: number, mes: number) {
+/** Ano e mês (0 = janeiro) da coluna `i` do quadro do ciclo `ciclo`. */
+function mesDaColuna(ciclo: number, i: number) {
+  return { ano: ciclo + (i >= 10 ? 1 : 0), mes: (i + 2) % 12 };
+}
+
+function limitesMes(ciclo: number, i: number) {
+  const { ano, mes } = mesDaColuna(ciclo, i);
   const ultimo = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
   const mm = String(mes + 1).padStart(2, "0");
   return { ini: `${ano}-${mm}-01`, fim: `${ano}-${mm}-${String(ultimo).padStart(2, "0")}` };
@@ -136,10 +152,10 @@ export function QuadroRodizio({
     setEdicao({ residenteId, escolha: "", inicio, fim: fimPadrao(inicio), fimManual: false });
   }
 
-  /** Atalho da linha: começa logo depois do último período do residente (ou no 1º de janeiro). */
+  /** Atalho da linha: começa logo depois do último período do residente (ou em 1º de março). */
   function proximo(residenteId: string) {
     const ultimo = periodosDe(residenteId).reduce((m, p) => (p.fim > m ? p.fim : m), "");
-    novo(residenteId, ultimo ? ultimo : `${ano}-01-01`);
+    novo(residenteId, ultimo ? ultimo : `${ano}-03-01`);
   }
 
   function editar(p: PeriodoQuadro) {
@@ -201,16 +217,17 @@ export function QuadroRodizio({
     .map((a) => ({ ano: a, residentes: residentes.filter((r) => r.ano === a) }))
     .filter((g) => g.ano !== "E" || g.residentes.length > 0);
 
-  // Escala horizontal: cada dia do ano é uma fração da largura da trilha.
-  const inicioAno = Date.UTC(ano, 0, 1);
-  const diasNoAno = (Date.UTC(ano + 1, 0, 1) - inicioAno) / DIA_MS;
+  // Escala horizontal: cada dia do ciclo (01/03 a 28 ou 29/02) é uma fração da largura da trilha.
+  const inicioAno = Date.UTC(ano, 2, 1);
+  const diasNoAno = (Date.UTC(ano + 1, 2, 1) - inicioAno) / DIA_MS;
   const posicao = (iso: string) => {
     const d = (Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - inicioAno) / DIA_MS;
     return Math.min(Math.max(d, 0), diasNoAno);
   };
   const pct = (dias: number) => `${(dias / diasNoAno) * 100}%`;
-  const hojeNoAno = hoje.startsWith(`${ano}-`) ? posicao(hoje) : null;
-  const mesAtual = hojeNoAno !== null ? Number(hoje.slice(5, 7)) - 1 : -1;
+  const hojeNoAno = hoje >= `${ano}-03-01` && hoje < `${ano + 1}-03-01` ? posicao(hoje) : null;
+  const mesAtual = hojeNoAno !== null ? (Number(hoje.slice(5, 7)) + 9) % 12 : -1;
+  const rotuloCiclo = `${ano}/${String(ano + 1).slice(2)}`;
   const gradeMeses = {
     backgroundImage: "linear-gradient(to right, var(--atlas-border) 1px, transparent 1px)",
     backgroundSize: `${100 / 12}% 100%`,
@@ -245,7 +262,7 @@ export function QuadroRodizio({
 
       <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
         <table className="w-full min-w-[1100px] table-fixed border-collapse text-left text-xs">
-          <caption className="sr-only">Quadro de rodízio de {ano}</caption>
+          <caption className="sr-only">Quadro de rodízio de {rotuloCiclo} (março a fevereiro)</caption>
           <colgroup>
             <col className="w-48" />
             <col />
@@ -278,19 +295,27 @@ export function QuadroRodizio({
                   <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                     <EtiquetaAno ano={g.ano} />
                     {g.residentes.length} residente{g.residentes.length === 1 ? "" : "s"}
+                    {g.residentes.some((r) => r.matriz) && (
+                      <span className="font-normal normal-case tracking-normal text-ink-muted">
+                        · {g.residentes.filter((r) => r.matriz).length === 1 ? "1 matriz" : `${g.residentes.filter((r) => r.matriz).length} matrizes`} sem nome
+                      </span>
+                    )}
                   </span>
                 </th>
               </tr>
               {g.residentes.map((r) => {
                 const faixas = distribuirEmFaixas(periodosDe(r.id));
+                const editavelLinha = editavel && r.editavel !== false;
                 const nFaixas = Math.max(1, ...faixas.map((f) => f.faixa + 1));
                 const alturaFaixa = nFaixas === 1 ? 30 : 20;
                 return (
                   <tr key={r.id} className="border-b border-line last:border-0">
                     <th scope="row" className="sticky left-0 z-10 border-r border-line bg-surface px-4 py-0 text-left text-[13px] font-medium text-navy">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate">{r.nome}</span>
-                        {editavel && (
+                        <span className={`truncate ${r.matriz ? "italic text-ink-secondary" : ""}`} title={r.matriz ? "Matriz: vaga de R1 ainda sem nome" : undefined}>
+                          {r.nome}
+                        </span>
+                        {editavelLinha && (
                           <button
                             type="button"
                             onClick={() => proximo(r.id)}
@@ -304,14 +329,14 @@ export function QuadroRodizio({
                       </span>
                     </th>
                     <td className="relative p-0" style={{ ...gradeMeses, height: nFaixas * (alturaFaixa + 4) + 10 }}>
-                      {editavel && (
+                      {editavelLinha && (
                         <div className="absolute inset-0 grid grid-cols-12">
                           {MESES.map((m, mes) => (
                             <button
                               key={m}
                               type="button"
                               onClick={() => novo(r.id, limitesMes(ano, mes).ini)}
-                              aria-label={`Adicionar estágio ou férias para ${r.nome} em ${m} de ${ano}`}
+                              aria-label={`Adicionar estágio ou férias para ${r.nome} em ${m} de ${mesDaColuna(ano, mes).ano}`}
                               className="group/mes flex items-end justify-center pb-0.5 focus-visible:outline-offset-[-2px]"
                             >
                               <Plus
@@ -352,7 +377,7 @@ export function QuadroRodizio({
                             <span className="sr-only">{rotulo}</span>
                           </>
                         );
-                        return editavel ? (
+                        return editavelLinha ? (
                           <button
                             key={p.id}
                             type="button"
@@ -399,7 +424,7 @@ export function QuadroRodizio({
         </div>
         <div className="relative overflow-x-auto px-3 pb-4 pt-2">
           <table className="w-full min-w-[900px] table-fixed border-separate border-spacing-[3px] text-left text-xs">
-            <caption className="sr-only">Quantos residentes em cada serviço por mês em {ano}</caption>
+            <caption className="sr-only">Quantos residentes em cada serviço por mês em {rotuloCiclo}</caption>
             <colgroup>
               <col className="w-44" />
             </colgroup>

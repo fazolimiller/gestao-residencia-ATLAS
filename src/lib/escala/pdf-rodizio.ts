@@ -9,6 +9,7 @@ export type CorBarra = CorServico | "ferias";
 export type PeriodoRodizioPdf = { inicio: string; fim: string; rotulo: string; cor: CorBarra };
 
 export type DadosRodizioPdf = {
+  /** Ano em que começa o ciclo (o quadro vai de 01/03 desse ano a 28 ou 29/02 do seguinte). */
   ano: number;
   geradoEm: string;
   /** Na ordem em que saem (já agrupados por ano de residência). */
@@ -51,7 +52,8 @@ const CORES_PDF: Record<CorBarra, { fundo: RGB; texto: RGB; filete?: RGB }> = {
   ferias: { fundo: hex("f4ecdb"), texto: NAVY, filete: OURO },
 };
 
-const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** Ano da residência: de março a fevereiro. */
+const MESES = ["mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez", "jan", "fev"];
 const A4_PAISAGEM: [number, number] = [841.89, 595.28];
 const MARGEM = 36;
 const LARGURA_NOME = 150;
@@ -77,9 +79,14 @@ function caber(texto: string, fonte: PDFFont, tamanho: number, largura: number):
   return "";
 }
 
-/** Dias desde 1º de janeiro (0 = 1º/jan). */
+/** Dias desde 1º de março do ciclo (0 = 1º/mar). */
 function diaDoAno(iso: string, ano: number): number {
-  return Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(ano, 0, 1)) / 86_400_000);
+  return Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(ano, 2, 1)) / 86_400_000);
+}
+
+/** Primeiro dia (aaaa-mm-dd) da coluna `i` do quadro do ciclo `ano`. */
+function primeiroDiaDaColuna(ano: number, i: number): string {
+  return `${ano + (i >= 10 ? 1 : 0)}-${String(((i + 2) % 12) + 1).padStart(2, "0")}-01`;
 }
 
 /** Põe períodos que se cruzam em faixas diferentes da mesma linha, como no quadro da tela. */
@@ -95,10 +102,11 @@ export function faixasDoResidente(periodos: PeriodoRodizioPdf[]): { periodo: Per
     });
 }
 
-/** Quadro de rodízio do ano em PDF (A4 paisagem): uma linha por residente, uma coluna por mês. */
+/** Quadro de rodízio do ano da residência em PDF (A4 paisagem, março a fevereiro): uma linha por residente, uma coluna por mês. */
 export async function gerarPdfRodizio(dados: DadosRodizioPdf): Promise<Uint8Array> {
   const { ano } = dados;
-  const titulo = `Quadro de rodízio ${ano}`;
+  const titulo = `Quadro de rodízio ${ano}/${String(ano + 1).slice(2)}`;
+  const hojeNoCiclo = !!dados.hoje && dados.hoje >= `${ano}-03-01` && dados.hoje < `${ano + 1}-03-01`;
   const pdf = await PDFDocument.create();
   pdf.setTitle(titulo);
   pdf.setAuthor(NOME_SISTEMA);
@@ -112,9 +120,9 @@ export async function gerarPdfRodizio(dados: DadosRodizioPdf): Promise<Uint8Arra
   const util = largura - MARGEM * 2;
   const x0 = MARGEM + LARGURA_NOME;
   const larguraAno = util - LARGURA_NOME;
-  const diasNoAno = diaDoAno(`${ano}-12-31`, ano) + 1;
+  const diasNoAno = diaDoAno(`${ano + 1}-03-01`, ano);
   const xDoDia = (d: number) => x0 + (Math.min(Math.max(d, 0), diasNoAno) / diasNoAno) * larguraAno;
-  const inicioDoMes = MESES.map((_, m) => diaDoAno(`${ano}-${String(m + 1).padStart(2, "0")}-01`, ano));
+  const inicioDoMes = MESES.map((_, m) => diaDoAno(primeiroDiaDaColuna(ano, m), ano));
 
   const paginas: { pagina: PDFPage; topoTabela: number }[] = [];
 
@@ -155,7 +163,7 @@ export async function gerarPdfRodizio(dados: DadosRodizioPdf): Promise<Uint8Arra
       pagina.drawLine({ start: { x, y: topo }, end: { x, y: fim }, thickness: 0.4, color: BORDA });
     }
     pagina.drawLine({ start: { x: x0, y: topo }, end: { x: x0, y: fim }, thickness: 0.6, color: BORDA });
-    if (dados.hoje && dados.hoje.startsWith(`${ano}-`)) {
+    if (dados.hoje && hojeNoCiclo) {
       const x = xDoDia(diaDoAno(dados.hoje, ano) + 0.5);
       pagina.drawLine({ start: { x, y: topo }, end: { x, y: fim }, thickness: 0.9, color: PERIGO });
     }
@@ -206,7 +214,7 @@ export async function gerarPdfRodizio(dados: DadosRodizioPdf): Promise<Uint8Arra
     pagina.drawLine({ start: { x: MARGEM, y }, end: { x: MARGEM + util, y }, thickness: 0.4, color: BORDA });
   }
   if (dados.residentes.length === 0) {
-    pagina.drawText("Nenhum residente ativo.", { x: MARGEM + 4, y: y - 14, size: 8.5, font: regular, color: MUDO });
+    pagina.drawText("Nenhum residente neste ano da residência.", { x: MARGEM + 4, y: y - 14, size: 8.5, font: regular, color: MUDO });
     y -= 20;
   }
   fecharPagina();
@@ -231,7 +239,7 @@ export async function gerarPdfRodizio(dados: DadosRodizioPdf): Promise<Uint8Arra
     }
     const numero = `Página ${i + 1} de ${paginas.length}`;
     p.drawText(numero, { x: largura - MARGEM - regular.widthOfTextAtSize(numero, 7.5), y: MARGEM - 10, size: 7.5, font: regular, color: MUDO });
-    if (dados.hoje?.startsWith(`${ano}-`)) {
+    if (hojeNoCiclo) {
       p.drawLine({ start: { x: MARGEM, y: MARGEM - 7 }, end: { x: MARGEM, y: MARGEM - 1 }, thickness: 0.9, color: PERIGO });
       p.drawText("Hoje", { x: MARGEM + 4, y: MARGEM - 9, size: 7, font: regular, color: MUDO });
     }

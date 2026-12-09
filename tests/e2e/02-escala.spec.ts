@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
+import { entrarComoAdmin, entrarComoResidente, irPara, rotuloNoMes } from "./ajudantes";
 
 /** Mês sem dados de demonstração: três meses à frente de hoje. */
 function mesAlvo() {
@@ -23,7 +23,7 @@ test("a coordenação monta a escala do mês e ela vale na hora: o residente vê
   await entrarComoAdmin(admin);
   await irPara(admin, `/escalas/mes?mes=${mes}`);
   await admin.getByRole("button", { name: `Adicionar residente em Noturno 19h–22h em ${dia}` }).click();
-  await admin.getByLabel(`Escolher residente para Noturno 19h–22h em ${dia}`).selectOption({ label: `${nome} (R1)` });
+  await admin.getByLabel(`Escolher residente para Noturno 19h–22h em ${dia}`).selectOption({ label: rotuloNoMes("R1", 1, mes) });
   await admin.getByRole("button", { name: `Confirmar residente em Noturno 19h–22h em ${dia}` }).click();
   const linha = admin.getByRole("row").filter({ has: admin.getByRole("rowheader", { name: new RegExp(`^${dia}`) }) });
   await expect(linha).toContainText(nome);

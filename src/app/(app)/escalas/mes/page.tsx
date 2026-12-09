@@ -11,7 +11,8 @@ import { NavegadorMes } from "@/components/escala/navegador-mes";
 import { ListaAlertas } from "@/components/escala/lista-alertas";
 import { LegendaAnos } from "@/components/escala/etiqueta-ano";
 import { hojeBrasil, SEMANA_CURTA, ddmm } from "@/lib/datas";
-import { listarLocais, listarResidentes, mapasDeNomes } from "@/lib/escala/consultas";
+import { listarLocais, listarResidentesDoCiclo, mapasDeNomes } from "@/lib/escala/consultas";
+import { cicloDaData } from "@/lib/virada-ano";
 import { dataCurta } from "@/lib/escala/descricao";
 import { colunaAplicavel, diaDaSemanaNumero, diasEntre, ehDiaUtil, ehDomingo, type TipoColuna } from "@/lib/escala/regras";
 import { calcularAlertasDoMes, diaIso, limitesDoMes, normalizarMes, paraDate } from "@/lib/escala/servico";
@@ -91,7 +92,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
       orderBy: { createdAt: "asc" },
     }),
     db.holiday.findMany({ where: { date: intervalo } }),
-    listarResidentes(),
+    // Com o ano que cada um tem neste mês (o mês de 2027 já mostra quem será R2 e as matrizes dos R1).
+    listarResidentesDoCiclo(cicloDaData(inicio)),
     // Quem edita vê os alertas.
     podeEditar ? calcularAlertasDoMes(mes) : Promise.resolve([]),
     mapasDeNomes(),
@@ -187,7 +189,8 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
     );
   });
 
-  const residentesLista = residentes.map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }));
+  // Só quem pode receber escala entra nas listas de escolha (egressos aparecem só no que já foi escalado).
+  const residentesLista = residentes.filter((r) => r.editavel).map((r) => ({ id: r.id, nome: r.nome, ano: r.ano }));
   // Externos (ano "E") não entram na escala diária (Endoscopia, Ambulatório...): só noturno, rotina e folgas.
   const residentesDiaria = residentesLista.filter((r) => r.ano !== "E");
   const colunasLocais = colunas.filter((c) => c.tipo === "LOCAL");

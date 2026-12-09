@@ -63,3 +63,16 @@ export function formatoBr(data: string): string {
   const [a, m, d] = data.split("-");
   return `${d}/${m}/${a}`;
 }
+
+/**
+ * Rótulo do residente do seed na lista de escolha da escala de `mes` (aaaa-mm): o ano é o que ele
+ * terá naquele mês (a residência vira em 01/03). Ex.: "Residente R1 1 (R2)" num mês do ciclo seguinte.
+ */
+export function rotuloNoMes(ano: "R1" | "R2", numero: number, mes: string): string {
+  const ciclo = (iso: string) => Number(iso.slice(0, 4)) - (Number(iso.slice(5, 7)) >= 3 ? 0 : 1);
+  const avanco = ciclo(`${mes}-01`) - ciclo(dataEm(0));
+  const anos = ["R1", "R2", "R3"];
+  const noMes = anos[anos.indexOf(ano) + avanco];
+  if (!noMes) throw new Error(`O ${ano} ${numero} já terá concluído a residência em ${mes}.`);
+  return `Residente ${ano} ${numero} (${noMes})`;
+}

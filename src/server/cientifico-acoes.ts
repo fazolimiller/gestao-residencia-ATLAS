@@ -10,6 +10,7 @@ import { lerArquivo } from "@/lib/cientifico/conteudo";
 import { db } from "@/lib/db";
 import { paraDiaCalendario } from "@/lib/datas";
 import { notificar } from "@/lib/notificacoes";
+import { ehPerfil } from "@/lib/rbac/permissoes";
 import {
   ESTADOS_ETAPA,
   ETAPAS,
@@ -77,7 +78,7 @@ const esquemaNovoProjeto = z.object(camposDoProjeto).superRefine(validarDatasETi
 
 async function pessoasAtivas(ids: string[]): Promise<Map<string, PessoaDaEquipe>> {
   const usuarios = await db.user.findMany({ where: { id: { in: ids }, active: true, role: { in: ["COORDINATOR", "PRECEPTOR", "RESIDENT"] } }, select: { id: true, role: true } });
-  return new Map(usuarios.map((u) => [u.id, { id: u.id, perfil: u.role }]));
+  return new Map(usuarios.flatMap((u) => (ehPerfil(u.role) ? [[u.id, { id: u.id, perfil: u.role }] as const] : [])));
 }
 
 /** Cria um trabalho. Residente: é o responsável e autor. Preceptor: é o orientador e escolhe o residente. Coordenação: escolhe toda a equipe. */

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dataEm, entrarComoAdmin, entrarComoResidente, irPara } from "./ajudantes";
+import { dataEm, entrarComoAdmin, entrarComoResidente, irPara, rotuloNoMes } from "./ajudantes";
 import { isoParaBr } from "../../src/lib/datas";
 
 /** Mês sem dados de demonstração nem dos outros testes: quatro meses à frente de hoje. */
@@ -41,14 +41,14 @@ test("a coordenação libera um residente para editar a escala com prazo; o que 
   await irPara(liberado, `/escalas/mes?mes=${mes}`);
   await expect(liberado.getByText(/A coordenação liberou você para editar/)).toBeVisible();
   await liberado.getByRole("button", { name: `Adicionar residente em Noturno 19h–22h em ${dia}` }).click();
-  await liberado.getByLabel(`Escolher residente para Noturno 19h–22h em ${dia}`).selectOption({ label: "Residente R3 1 (R3)" });
+  await liberado.getByLabel(`Escolher residente para Noturno 19h–22h em ${dia}`).selectOption({ label: rotuloNoMes("R1", 3, mes) });
   await liberado.getByRole("button", { name: `Confirmar residente em Noturno 19h–22h em ${dia}` }).click();
   const linhaDia = (p: typeof liberado) => p.getByRole("row").filter({ has: p.getByRole("rowheader", { name: new RegExp(`^${dia}`) }) });
-  await expect(linhaDia(liberado)).toContainText("Residente R3 1");
+  await expect(linhaDia(liberado)).toContainText("Residente R1 3");
 
   // Folga de meio período: entra só na coluna 7h–13h; tirada dali, some.
   await liberado.getByRole("button", { name: `Adicionar residente em Folga 7h–13h em ${dia}` }).click();
-  await liberado.getByLabel(`Escolher residente para Folga 7h–13h em ${dia}`).selectOption({ label: "Residente R1 2 (R1)" });
+  await liberado.getByLabel(`Escolher residente para Folga 7h–13h em ${dia}`).selectOption({ label: rotuloNoMes("R1", 2, mes) });
   await liberado.getByRole("button", { name: `Confirmar residente em Folga 7h–13h em ${dia}` }).click();
   await expect(liberado.getByRole("button", { name: `Remover Residente R1 2 de Folga 7h–13h em ${dia}` })).toBeVisible();
   await expect(liberado.getByRole("button", { name: `Remover Residente R1 2 de Folga 13h–19h em ${dia}` })).toHaveCount(0);
@@ -59,24 +59,24 @@ test("a coordenação libera um residente para editar a escala com prazo; o que 
   const sabado = primeiroDiaDaSemana(mes, 6);
   const domingo = primeiroDiaDaSemana(mes, 0);
   await liberado.getByRole("button", { name: `Adicionar residente em Rotina 7h–13h em ${sabado}` }).click();
-  await liberado.getByLabel(`Escolher residente para Rotina 7h–13h em ${sabado}`).selectOption({ label: "Residente R3 1 (R3)" });
+  await liberado.getByLabel(`Escolher residente para Rotina 7h–13h em ${sabado}`).selectOption({ label: rotuloNoMes("R1", 3, mes) });
   await liberado.getByRole("button", { name: `Confirmar residente em Rotina 7h–13h em ${sabado}` }).click();
-  await expect(liberado.getByRole("button", { name: `Remover Residente R3 1 de Rotina 7h–13h em ${sabado}` })).toBeVisible();
+  await expect(liberado.getByRole("button", { name: `Remover Residente R1 3 de Rotina 7h–13h em ${sabado}` })).toBeVisible();
   await expect(liberado.getByRole("button", { name: new RegExp(`em ${domingo}$`) })).toHaveCount(0);
 
   await irPara(liberado, "/escalas/rodizio");
   await expect(liberado.getByRole("button", { name: /Adicionar estágio|Novo período/ })).toHaveCount(0);
 
   // 3) Vale na hora: o residente afetado vê e é avisado; outro residente vê, mas não edita.
-  await entrarComoResidente(afetado, "r3.1@atlas.test");
+  await entrarComoResidente(afetado, "r1.3@atlas.test");
   await irPara(afetado, `/escalas/mes?mes=${mes}`);
-  await expect(linhaDia(afetado)).toContainText("Residente R3 1");
+  await expect(linhaDia(afetado)).toContainText("Residente R1 3");
   await afetado.getByRole("button", { name: /Notificações/ }).first().click();
   await expect(afetado.getByText(/Residente R2 2 escalou você em .*(escala do noturno)/)).toBeVisible();
 
   await entrarComoResidente(outro, "r1.2@atlas.test");
   await irPara(outro, `/escalas/mes?mes=${mes}`);
-  await expect(linhaDia(outro)).toContainText("Residente R3 1");
+  await expect(linhaDia(outro)).toContainText("Residente R1 3");
   await expect(outro.getByRole("button", { name: /Adicionar residente/ })).toHaveCount(0);
 
   // 4) A coordenação encerra antes do prazo: a edição some na hora.

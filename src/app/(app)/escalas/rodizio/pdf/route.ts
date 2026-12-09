@@ -4,7 +4,8 @@ import { obterUsuario } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { hojeBrasil } from "@/lib/datas";
-import { listarResidentes } from "@/lib/escala/consultas";
+import { listarResidentesDoCiclo } from "@/lib/escala/consultas";
+import { cicloDaData, fimDoCiclo, inicioDoCiclo } from "@/lib/virada-ano";
 import { corDoServico } from "@/lib/escala/cores";
 import { gerarPdfRodizio, type PeriodoRodizioPdf } from "@/lib/escala/pdf-rodizio";
 import { diaIso, paraDate } from "@/lib/escala/servico";
@@ -12,7 +13,7 @@ import { nomeParaPdf } from "@/lib/nome-curto";
 
 export const runtime = "nodejs";
 
-/** Exporta o quadro de rodízio do ano em PDF. Mesma visibilidade da tela: todos os logados, menos o egresso. */
+/** Exporta o quadro de rodízio do ano da residência (março a fevereiro) em PDF. Mesma visibilidade da tela: todos os logados, menos o egresso. */
 export async function GET(request: Request) {
   const usuario = await obterUsuario();
   if (!usuario) return new Response("Faça login para exportar o quadro de rodízio.", { status: 401 });
@@ -22,14 +23,15 @@ export async function GET(request: Request) {
   if (usuario.perfil === "GRADUATE") return new Response("Sem acesso ao quadro de rodízio.", { status: 403 });
 
   const hoje = hojeBrasil();
-  const anoAtual = Number(hoje.slice(0, 4));
+  // Ano da residência (01/03 a 28 ou 29/02), pelo ano em que começa.
+  const cicloAtual = cicloDaData(hoje);
   const pedido = Number(new URL(request.url).searchParams.get("ano"));
-  const ano = Number.isInteger(pedido) && pedido >= 2020 && pedido <= 2100 ? pedido : anoAtual;
+  const ano = Number.isInteger(pedido) && pedido >= 2020 && pedido <= 2100 ? pedido : cicloAtual;
 
   const [residentes, periodosDb] = await Promise.all([
-    listarResidentes(),
+    listarResidentesDoCiclo(ano),
     db.rotation.findMany({
-      where: { startDate: { lte: paraDate(`${ano}-12-31`) }, endDate: { gte: paraDate(`${ano}-01-01`) } },
+      where: { startDate: { lte: paraDate(fimDoCiclo(ano)) }, endDate: { gte: paraDate(inicioDoCiclo(ano)) } },
       orderBy: { startDate: "asc" },
       select: {
         residentId: true,
@@ -69,7 +71,7 @@ export async function GET(request: Request) {
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="rodizio-${ano}.pdf"`,
+      "Content-Disposition": `attachment; filename="rodizio-${ano}-${ano + 1}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

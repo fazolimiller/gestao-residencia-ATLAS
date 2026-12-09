@@ -56,10 +56,10 @@ test("o quadro de rodízio exporta o ano escolhido em PDF", async ({ browser }) 
   await entrarComoResidente(page, "r2.1@atlas.test");
   await irPara(page, "/escalas/rodizio?ano=2026");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Exportar PDF" }).click()]);
-  expect(download.suggestedFilename()).toBe("rodizio-2026.pdf");
+  expect(download.suggestedFilename()).toBe("rodizio-2026-2027.pdf");
   const destino = path.join(PASTA, "rodizio.pdf");
   await download.saveAs(destino);
   const doc = await PDFDocument.load(await readFile(destino));
-  expect(doc.getTitle()).toBe("Quadro de rodízio 2026");
+  expect(doc.getTitle()).toBe("Quadro de rodízio 2026/27");
   await ctx.close();
 });

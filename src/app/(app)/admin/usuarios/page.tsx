@@ -12,6 +12,9 @@ import { ehPerfil, ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { AcoesUsuario } from "./acoes-usuario";
+import { MatrizesEscala } from "./matrizes";
+import { ciclosParaMatrizes } from "@/lib/matrizes";
+import { cicloDaData } from "@/lib/virada-ano";
 import { Segmentado } from "@/components/ui/segmentado";
 import { FaixaNumeros } from "@/components/ui/faixa-numeros";
 
@@ -46,7 +49,31 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
   const perfil = PERFIS.find((p) => p.v === f.perfil)?.v ?? "";
   const situacao = SITUACOES.find((s) => s.v === f.situacao)?.v ?? "";
 
+  const matrizesDb = await db.user.findMany({
+    where: { role: "PLACEHOLDER" },
+    select: {
+      id: true,
+      name: true,
+      residentProfile: {
+        select: { startDate: true, _count: { select: { rotations: true, shiftAssignments: true, dailyAssignments: true, leaves: true } } },
+      },
+    },
+  });
+  const matrizes = matrizesDb
+    .map((m) => {
+      const c = m.residentProfile?._count;
+      return {
+        id: m.id,
+        nome: m.name,
+        ciclo: cicloDaData((m.residentProfile?.startDate ?? new Date()).toISOString().slice(0, 10)),
+        itens: c ? c.rotations + c.shiftAssignments + c.dailyAssignments + c.leaves : 0,
+      };
+    })
+    .sort((a, b) => a.ciclo - b.ciclo || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+
+  // As matrizes de escala (vagas sem nome) ficam na seção própria, fora da lista de contas.
   const todos = await db.user.findMany({
+    where: { role: { not: "PLACEHOLDER" } },
     orderBy: [{ role: "asc" }, { name: "asc" }],
     select: {
       id: true,
@@ -104,13 +131,21 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
         titulo="Usuários"
         descricao="Contas, perfis e acessos. Não há cadastro público: a coordenação cria as contas."
         acoes={
-          <Link
+          <>
+            <a
+              href="#matrizes"
+              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-medium text-navy hover:border-ink-muted/40"
+            >
+              Matrizes de escala{matrizes.length > 0 ? ` (${matrizes.length})` : ""}
+            </a>
+            <Link
             href="/admin/usuarios/novo"
             className="inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-navy/90"
           >
             <Plus size={16} aria-hidden="true" />
             Nova conta
           </Link>
+          </>
         }
       />
 
@@ -277,6 +312,8 @@ export default async function Usuarios({ searchParams }: PageProps<"/admin/usuar
           </div>
         )}
       </section>
+
+      <MatrizesEscala matrizes={matrizes} ciclos={ciclosParaMatrizes(cicloDaData(hoje))} />
     </>
   );
 }

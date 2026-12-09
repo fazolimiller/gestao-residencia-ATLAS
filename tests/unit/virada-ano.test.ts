@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   anoDaCasa,
+  anoNoCiclo,
+  cicloDeReferencia,
+  fimDoCiclo,
+  rotuloDoCiclo,
   cicloDaData,
   fimDoCicloAnterior,
   instanteInicioDoCiclo,
@@ -76,5 +80,54 @@ describe("residente Externo (E)", () => {
     expect(anoDaCasa("E")).toBeNull();
     expect(anoDaCasa("R1")).toBe("R1");
     expect(anoDaCasa("R3")).toBe("R3");
+  });
+});
+
+describe("ano do residente em outro ciclo", () => {
+  it("o residente de hoje evolui nos ciclos seguintes e sai depois do R3", () => {
+    const ref = cicloDeReferencia({ tipo: "RESIDENT", inicio: "2026-03-01", fim: null }, 2026);
+    expect(ref).toBe(2026);
+    expect(anoNoCiclo("R1", ref, 2026)).toBe("R1");
+    expect(anoNoCiclo("R1", ref, 2027)).toBe("R2");
+    expect(anoNoCiclo("R1", ref, 2028)).toBe("R3");
+    expect(anoNoCiclo("R1", ref, 2029)).toBeNull();
+    expect(anoNoCiclo("R1", ref, 2025)).toBeNull();
+    expect(anoNoCiclo("R3", ref, 2025)).toBe("R2");
+  });
+
+  it("quem repete o ano segue o ano corrigido no cadastro", () => {
+    // Entrou em 2025, mas a coordenação o deixou como R1 em 2026.
+    const ref = cicloDeReferencia({ tipo: "RESIDENT", inicio: "2025-03-01", fim: null }, 2026);
+    expect(anoNoCiclo("R1", ref, 2027)).toBe("R2");
+  });
+
+  it("o R1 cadastrado antes de começar vale a partir do ciclo do início", () => {
+    const ref = cicloDeReferencia({ tipo: "RESIDENT", inicio: "2027-03-01", fim: null }, 2026);
+    expect(ref).toBe(2027);
+    expect(anoNoCiclo("R1", ref, 2026)).toBeNull();
+    expect(anoNoCiclo("R1", ref, 2027)).toBe("R1");
+  });
+
+  it("a matriz é R1 no ciclo em que começa, mesmo depois de o ciclo passar", () => {
+    const ref = cicloDeReferencia({ tipo: "PLACEHOLDER", inicio: "2027-03-01", fim: null }, 2028);
+    expect(ref).toBe(2027);
+    expect(anoNoCiclo("R1", ref, 2028)).toBe("R2");
+  });
+
+  it("o egresso era R3 no ciclo em que concluiu", () => {
+    const ref = cicloDeReferencia({ tipo: "GRADUATE", inicio: "2024-03-01", fim: "2027-02-28" }, 2027);
+    expect(ref).toBe(2026);
+    expect(anoNoCiclo("R3", ref, 2026)).toBe("R3");
+    expect(anoNoCiclo("R3", ref, 2024)).toBe("R1");
+    expect(anoNoCiclo("R3", ref, 2027)).toBeNull();
+  });
+
+  it("o Externo é sempre E", () => {
+    expect(anoNoCiclo("E", 2026, 2030)).toBe("E");
+  });
+
+  it("fim e rótulo do ciclo", () => {
+    expect(fimDoCiclo(2027)).toBe("2028-02-29");
+    expect(rotuloDoCiclo(2027)).toBe("2027/28");
   });
 });

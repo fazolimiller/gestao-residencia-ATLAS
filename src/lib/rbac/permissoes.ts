@@ -109,9 +109,11 @@ export function ehPerfil(valor: unknown): valor is Perfil {
   return valor === "COORDINATOR" || valor === "PRECEPTOR" || valor === "RESIDENT" || valor === "GRADUATE";
 }
 
-export const ROTULO_PERFIL: Record<Perfil, string> = {
+/** Rótulo de cada perfil. A matriz (PLACEHOLDER) não é um perfil de login: é a vaga de escala de um R1 sem nome. */
+export const ROTULO_PERFIL: Record<Perfil | "PLACEHOLDER", string> = {
   COORDINATOR: "Coordenador",
   PRECEPTOR: "Preceptor",
   RESIDENT: "Residente",
   GRADUATE: "Egresso",
+  PLACEHOLDER: "Matriz",
 };

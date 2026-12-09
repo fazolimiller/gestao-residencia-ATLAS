@@ -29,9 +29,13 @@ const esquemaNovo = z
     ano: z.enum(["R1", "R2", "R3", "E"]).optional(),
     inicio: z.string().optional(),
     acesso: z.enum(["google", "senha"]).default("senha"),
+    /** Matriz de escala que vira a conta da pessoa (só para R1). */
+    matriz: z.string().max(100).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.perfil !== "RESIDENT") return;
+    // Com matriz, o ano (R1) e o início (01/03 do ano de entrada) vêm da própria matriz.
+    if (v.matriz) return;
     if (!v.ano) ctx.addIssue({ code: "custom", path: ["ano"], message: "Informe o ano do residente." });
     if (!v.inicio || Number.isNaN(Date.parse(v.inicio))) {
       ctx.addIssue({ code: "custom", path: ["inicio"], message: "Informe a data de início da residência." });
@@ -55,6 +59,7 @@ export async function criarUsuario(
     ano: vazioParaUndefined(dados.get("ano")),
     inicio: vazioParaUndefined(dados.get("inicio")),
     acesso: vazioParaUndefined(dados.get("acesso")),
+    matriz: vazioParaUndefined(dados.get("matriz")),
   });
   if (!lido.success) return { erro: lido.error.issues[0].message };
   const v = lido.data;
@@ -65,9 +70,57 @@ export async function criarUsuario(
     return { erro: "Já existe uma conta com este e-mail." };
   }
 
+  const matriz =
+    v.perfil === "RESIDENT" && v.matriz
+      ? await db.user.findUnique({ where: { id: v.matriz }, select: { id: true, name: true, role: true, residentProfile: { select: { year: true } } } })
+      : null;
+  if (v.perfil === "RESIDENT" && v.matriz && (!matriz || matriz.role !== "PLACEHOLDER" || !matriz.residentProfile)) {
+    return { erro: "Essa matriz não está mais disponível. Recarregue a página e escolha outra." };
+  }
+
   // "Só Google": sem senha no Atlas; a pessoa entra pelo Google e, no primeiro acesso, só aceita o termo.
   const senha = soGoogle ? null : gerarSenhaTemporaria();
   const hash = senha ? await (await auth.$context).password.hash(senha) : null;
+
+  if (matriz) {
+    // A matriz vira a conta da pessoa: mesmo id, então estágios, plantões, escala diária e folgas já
+    // escalados nela passam a ser dela. O ano (R1) e o início (01/03 do ano de entrada) continuam os da matriz.
+    const id = matriz.id;
+    const virou = await db.$transaction(async (tx) => {
+      const r = await tx.user.updateMany({
+        where: { id, role: "PLACEHOLDER" },
+        data: {
+          name: v.nome,
+          email: v.email,
+          emailVerified: true,
+          role: "RESIDENT",
+          active: true,
+          mustChangePassword: !soGoogle,
+          createdAt: new Date(),
+        },
+      });
+      if (r.count > 0 && hash) {
+        await tx.account.create({ data: { id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: hash } });
+      }
+      return r.count;
+    });
+    if (virou === 0) return { erro: "Essa matriz não está mais disponível. Recarregue a página e escolha outra." };
+
+    await registrarAuditoria({
+      atorId: ator.id,
+      acao: "usuario.criado",
+      entidade: "user",
+      entidadeId: id,
+      resumo: { perfil: v.perfil, ano: matriz.residentProfile!.year, acesso: v.acesso, matriz: matriz.name },
+    });
+    revalidatePath("/admin/usuarios");
+    revalidatePath("/escalas/rodizio");
+    revalidatePath("/escalas/mes");
+    const escala = `A escala da ${matriz.name} passou para a conta.`;
+    if (!senha) return { ok: `Conta criada. ${escala} A pessoa entra com "Entrar com Google", usando a conta Google deste e-mail.` };
+    return { ok: `Conta criada. ${escala} Anote a senha temporária: ela não será exibida de novo.`, senhaTemporaria: senha };
+  }
+
   const id = randomUUID();
 
   await db.user.create({
@@ -110,7 +163,7 @@ export async function alternarAtivo(usuarioId: string): Promise<EstadoUsuario> {
     where: { id: usuarioId },
     select: { id: true, active: true, role: true },
   });
-  if (!alvo) return { erro: "Usuário não encontrado." };
+  if (!alvo || alvo.role === "PLACEHOLDER") return { erro: "Usuário não encontrado." };
 
   if (alvo.active) {
     if (alvo.id === ator.id) return { erro: "Você não pode desativar a própria conta." };
@@ -166,7 +219,7 @@ export async function excluirUsuario(usuarioId: string): Promise<EstadoUsuario> 
       },
     },
   });
-  if (!alvo) return { erro: "Usuário não encontrado." };
+  if (!alvo || alvo.role === "PLACEHOLDER") return { erro: "Usuário não encontrado." };
 
   const c = alvo._count;
   const motivo = motivoParaNaoExcluir({
@@ -216,9 +269,9 @@ export async function redefinirSenha(usuarioId: string): Promise<EstadoUsuario> 
 
   const alvo = await db.user.findUnique({
     where: { id: usuarioId },
-    select: { id: true, accounts: { where: { providerId: "credential" }, select: { id: true } } },
+    select: { id: true, role: true, accounts: { where: { providerId: "credential" }, select: { id: true } } },
   });
-  if (!alvo) return { erro: "Usuário não encontrado." };
+  if (!alvo || alvo.role === "PLACEHOLDER") return { erro: "Usuário não encontrado." };
   const conta = alvo.accounts[0];
 
   const senha = gerarSenhaTemporaria();
