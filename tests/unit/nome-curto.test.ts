@@ -36,3 +36,14 @@ describe("nomeParaPdf", () => {
     expect(nomeParaPdf("Residente R1 3")).toBe("Residente R1 3");
   });
 });
+
+describe("matrizes de escala", () => {
+  it("o nome curto mantém o número da vaga", () => {
+    expect(nomeParaPdf("Matriz 2027 (1)")).toBe("Matriz (1)");
+    expect(nomeParaPdf("Matriz 2028 (12)")).toBe("Matriz (12)");
+    expect(nomeCurto("Matriz 2027 (3)")).toBe("Matriz (3)");
+  });
+  it("nome de pessoa parecido não vira matriz", () => {
+    expect(nomeParaPdf("Matriz Souza")).toBe("Matriz S.");
+  });
+});
