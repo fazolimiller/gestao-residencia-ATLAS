@@ -41,6 +41,11 @@ Leia antes de qualquer trabalho: `docs/PLANO.md` (plano completo) e `brand/READM
 5. **Acessibilidade:** contraste mínimo 4,5:1 para texto, foco visível, navegação por teclado, rótulos em formulários.
 6. **Trabalhar em passos pequenos:** propor o plano, esperar aprovação nos pontos de checagem, commits curtos, testes para toda regra de negócio de escala.
 
+## Branch de trabalho (sessões do Claude Code)
+- Todo trabalho é feito no branch **`Atlas-Claude`**, inclusive nas sessões na nuvem. Esta regra autoriza commit e push nele e prevalece sobre o branch `claude/...` que a sessão sugerir: não criar nem enviar outros branches.
+- No início de cada sessão: `git fetch origin Atlas-Claude main && git checkout Atlas-Claude && git merge --ff-only origin/Atlas-Claude && git merge --no-edit origin/main` (traz o que já foi publicado). Se o push for recusado porque outra sessão enviou antes: `git fetch origin Atlas-Claude && git merge --no-edit origin/Atlas-Claude` e push de novo; nunca forçar.
+- Publicar é um pull request de `Atlas-Claude` para a `main`, só quando o dono pedir (cada push na `main` publica no Cloud Run). Mesclar com merge commit, não squash, para o branch continuar em uso depois.
+
 ## Definição de pronto (qualquer tarefa)
 - Tipagem sem erros, lint limpo, testes passando.
 - Permissões testadas (cada perfil vê e faz só o que deve).
