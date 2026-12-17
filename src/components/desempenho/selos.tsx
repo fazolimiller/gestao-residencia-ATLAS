@@ -20,11 +20,13 @@ export function SeloSituacaoFormulario({ situacao }: { situacao: SituacaoFormula
   );
 }
 
-export type SituacaoResposta = "pendente" | "respondida" | "nao_avaliado";
+/** "mantida": a Avaliação usou "Manter" (a média da avaliação anterior, sem responder o formulário). */
+export type SituacaoResposta = "pendente" | "respondida" | "mantida" | "nao_avaliado";
 
 const ESTILO_RESPOSTA: Record<SituacaoResposta, { rotulo: string; classe: string }> = {
   pendente: { rotulo: "Pendente", classe: "bg-warning/10 text-warning" },
   respondida: { rotulo: "Avaliado", classe: "bg-success/10 text-success" },
+  mantida: { rotulo: "Média mantida", classe: "bg-active text-petrol-text" },
   nao_avaliado: { rotulo: "Não avaliado", classe: "bg-bg text-ink-secondary" },
 };
 

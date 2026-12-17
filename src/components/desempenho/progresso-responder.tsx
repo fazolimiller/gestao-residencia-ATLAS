@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { diasAte, isoParaBr, textoPrazo } from "@/lib/datas";
 import type { SituacaoResposta } from "./selos";
 
-const ORDEM: Record<SituacaoResposta, number> = { pendente: 0, respondida: 1, nao_avaliado: 2 };
+const ORDEM: Record<SituacaoResposta, number> = { pendente: 0, respondida: 1, mantida: 1, nao_avaliado: 2 };
 
 /** Pendentes primeiro (na ordem original), depois respondidas e não avaliadas. */
 export function pendentesPrimeiro<T extends { situacao: SituacaoResposta }>(lista: T[]): T[] {

@@ -244,6 +244,11 @@ async function abrirParaResponder(page: Page, rotulo: string) {
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(rotulo.replace(" · ", " de ")) })).toBeVisible();
 }
 
+/** Linha de um residente na lista "Avaliar residentes". */
+function linhaResidente(page: Page, nome: string) {
+  return page.getByRole("main").getByRole("listitem").filter({ has: page.getByText(nome, { exact: true }) });
+}
+
 /** Marca a mesma nota em todas as perguntas do formulário (1 a 10 na Avaliação, 1 a 5 no Feedback). */
 async function marcarTodas(page: Page, nota: number) {
   const grupos = page.getByRole("main").getByRole("group");
@@ -273,8 +278,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await irPara(preceptor, "/desempenho/avaliacao");
   await abrirParaResponder(preceptor, rotuloAtual);
   const listaPreceptor = preceptor.url();
-  const minhas = preceptor.getByRole("main");
-  await minhas.getByRole("link", { name: /Residente R2 2/ }).click();
+  await linhaResidente(preceptor, "Residente R2 2").getByRole("link", { name: "Avaliar Residente R2 2" }).click();
   await expect(preceptor.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
   await expect(preceptor.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
   await marcarTodas(preceptor, 8);
@@ -283,18 +287,17 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await expect(preceptor.getByText("Avaliação salva.")).toBeVisible();
 
   await irPara(preceptor, listaPreceptor);
-  await expect(minhas.getByRole("link", { name: /Residente R2 2/ })).toContainText("Avaliado");
-  await minhas.getByRole("link", { name: /Residente R2 3/ }).click();
-  await preceptor.getByRole("button", { name: "Não avaliar este residente" }).click();
-  await preceptor.getByRole("dialog").getByRole("button", { name: "Não avaliar este residente" }).click();
+  await expect(linhaResidente(preceptor, "Residente R2 2")).toContainText("Avaliado");
+  // "Não avaliar" direto na lista (com confirmação).
+  await linhaResidente(preceptor, "Residente R2 3").getByRole("button", { name: "Não avaliar Residente R2 3" }).click();
+  await preceptor.getByRole("dialog").getByRole("button", { name: "Não avaliar" }).click();
   await expect(preceptor.getByRole("dialog")).toHaveCount(0);
-  await irPara(preceptor, listaPreceptor);
-  await expect(minhas.getByRole("link", { name: /Residente R2 3/ })).toContainText("Não avaliado");
+  await expect(linhaResidente(preceptor, "Residente R2 3")).toContainText("Não avaliado");
 
   // Coordenação também avalia o residente (peso 10), finaliza e publica.
   await irPara(admin, "/desempenho/avaliacao");
   await abrirParaResponder(admin, rotuloAtual);
-  await admin.getByRole("main").getByRole("link", { name: /Residente R2 2/ }).click();
+  await linhaResidente(admin, "Residente R2 2").getByRole("link", { name: "Avaliar Residente R2 2" }).click();
   await expect(admin.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
   await marcarTodas(admin, 9);
   await admin.getByRole("button", { name: "Salvar avaliação" }).click();
@@ -347,6 +350,63 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await ctxAdmin.close();
   await ctxPreceptor.close();
   await ctxResidente.close();
+});
+
+test("Avaliação: lista mostra a média anterior do avaliador; Manter copia só a média; Salvar e ir para o próximo", async ({ browser }) => {
+  const ctxAdmin = await browser.newContext();
+  const ctxPreceptor = await browser.newContext();
+  const admin = await ctxAdmin.newPage();
+  const preceptor = await ctxPreceptor.newPage();
+  const atual = quadrimestreDaData(dataEm(0));
+  const rotuloAtual = `${atual.numero}º Quadrimestre · ${rotuloAnoResidencia(atual.anoInicio)}`;
+
+  await entrarComoAdmin(admin);
+  await irPara(admin, "/desempenho/avaliacao");
+  await abrirNoCartao(admin, atual.numero, dataEm(7));
+
+  // O seed tem a Avaliação do 2º quadrimestre de 2026/2027, em que o Preceptor Um avaliou os R1.
+  await entrarComoResidente(preceptor, "preceptor1@atlas.test");
+  await irPara(preceptor, "/desempenho/avaliacao");
+  await abrirParaResponder(preceptor, rotuloAtual);
+  const lista = preceptor.url();
+  const r1 = linhaResidente(preceptor, "Residente R1 1");
+  // Notas do seed para o R1 1: 8, 9, 10, 5, 6, 7, 8, 9 → média 7,75.
+  await expect(r1).toContainText("Sua avaliação anterior: 7,75 · 2º Quadrimestre de 2026/2027");
+  await expect(linhaResidente(preceptor, "Residente R2 1")).toContainText("Sem avaliação anterior sua");
+  await expect(linhaResidente(preceptor, "Residente R2 1").getByRole("button", { name: /^Manter/ })).toHaveCount(0);
+
+  // Manter: grava só a média, num clique.
+  await r1.getByRole("button", { name: "Manter a média 7,75 de Residente R1 1" }).click();
+  await expect(r1).toContainText("Média mantida 7,75");
+  await expect(r1.getByRole("button")).toHaveCount(0);
+
+  // Salvar e ir para o próximo: abre o próximo pendente, sem voltar à lista.
+  await linhaResidente(preceptor, "Residente R1 2").getByRole("link", { name: "Avaliar Residente R1 2" }).click();
+  await expect(preceptor.getByRole("heading", { level: 1, name: "Residente R1 2" })).toBeVisible();
+  await marcarTodas(preceptor, 9);
+  await preceptor.getByRole("button", { name: "Salvar e ir para o próximo" }).click();
+  await expect(preceptor.getByRole("status").filter({ hasText: "Avaliação de Residente R1 2 salva." })).toBeVisible();
+  await expect(preceptor.getByRole("heading", { level: 1, name: "Residente R1 3" })).toBeVisible();
+  // O formulário do próximo começa vazio.
+  await expect(preceptor.getByRole("main").getByRole("radio", { checked: true })).toHaveCount(0);
+
+  // A página do residente com média mantida explica que responder o formulário a substitui.
+  await irPara(preceptor, lista);
+  await linhaResidente(preceptor, "Residente R1 1").getByRole("link", { name: "Revisar Residente R1 1" }).click();
+  await expect(preceptor.getByText("Você manteve a média 7,75 (2º Quadrimestre de 2026/2027).")).toBeVisible();
+
+  // A coordenação vê a média mantida no resultado.
+  await irPara(admin, "/desempenho/avaliacao");
+  await cartao(admin, atual.numero).getByRole("link", { name: /^Acompanhar/ }).click();
+  await expect(admin.getByRole("main")).toContainText("Média mantida 7,75 (2º Quadrimestre de 2026/2027)");
+
+  // Limpa: exclui a rodada aberta para os testes seguintes.
+  await admin.getByRole("button", { name: "Excluir Avaliação" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Excluir Avaliação" }).click();
+  await expect(admin).toHaveURL(/\/desempenho\/avaliacao$/);
+
+  await ctxAdmin.close();
+  await ctxPreceptor.close();
 });
 
 test("Feedback semestral: residente responde (N/A e abertas) ou não avalia; coordenação julga e só então finaliza; preceptor vê só o aprovado", async ({ browser }) => {

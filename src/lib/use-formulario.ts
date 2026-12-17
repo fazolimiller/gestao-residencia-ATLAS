@@ -17,7 +17,8 @@ export function useFormulario(
 
   function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const dados = new FormData(evento.currentTarget);
+    // Inclui o botão que enviou (ex.: "Salvar e ir para o próximo" manda `seguir=proximo`).
+    const dados = new FormData(evento.currentTarget, (evento.nativeEvent as SubmitEvent).submitter);
     startTransition(() => executar(dados));
   }
 
