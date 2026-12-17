@@ -5,6 +5,7 @@ import type { FormKind } from "@/generated/prisma/client";
 import { obterParametros, residentesDoQuadrimestre, type ResidenteLancamento } from "./consultas";
 import type { ConteudoFormulario, TipoPergunta } from "./formularios";
 import {
+  avaliacaoAnterior,
   notaEticaPonderada,
   progressoRodada,
   resultadoFeedback,
@@ -156,8 +157,10 @@ export type RespostaResumo = {
   papel: PapelAvaliador | "RESIDENT";
   alvo: string;
   pulou: boolean;
-  /** Notas das perguntas de nota, na ordem (sem os N/A). */
+  /** Notas das perguntas de nota, na ordem (sem os N/A). Com média mantida, só essa média. */
   notas: number[];
+  /** Avaliação: média mantida da avaliação anterior ("Manter"), sem notas por pergunta. */
+  mantida: { media: number; rotulo: string | null } | null;
   /** Resposta de cada pergunta, na ordem das perguntas. */
   itens: RespostaPergunta[];
   comentario: string | null;
@@ -170,16 +173,31 @@ export async function respostasDaRodada(
 ): Promise<RespostaResumo[]> {
   const respostas = await db.formResponse.findMany({
     where: { roundId: rodada.id, respondentId: filtro.respondente, targetId: filtro.alvo },
-    include: { answers: { select: { questionId: true, score: true, text: true } } },
+    include: {
+      answers: { select: { questionId: true, score: true, text: true } },
+      keptFrom: { select: { kind: true, period: true, academicYear: true } },
+    },
   });
   return respostas.map((r) => {
     const itens = itensNaOrdem(rodada.perguntas, r);
+    const mantida =
+      r.keptScore === null
+        ? null
+        : {
+            media: Number(r.keptScore),
+            rotulo: r.keptFrom
+              ? `${rotuloPeriodoDoTipo(r.keptFrom.kind, r.keptFrom.period)} de ${rotuloAnoResidencia(r.keptFrom.academicYear)}`
+              : null,
+          };
     return {
       respondente: r.respondentId,
       papel: r.respondentRole as RespostaResumo["papel"],
       alvo: r.targetId,
       pulou: r.skipped,
-      notas: notasDasPerguntas(rodada.perguntas, itens).filter((n): n is number => n !== null),
+      mantida,
+      notas: mantida
+        ? [mantida.media]
+        : notasDasPerguntas(rodada.perguntas, itens).filter((n): n is number => n !== null),
       itens,
       comentario: r.comment,
     };
@@ -216,6 +234,64 @@ export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) 
     );
     return { residente: r, ...calculo };
   });
+}
+
+export type MediaAnterior = { media: number; rodadaId: string; rotulo: string };
+
+/**
+ * Média da avaliação anterior mais recente que o avaliador fez a cada residente (antes desta rodada),
+ * para mostrar na lista e para o "Manter". Residente sem avaliação anterior com nota fica de fora.
+ */
+export async function mediasAnteriores(
+  rodada: Pick<RodadaResumo, "anoResidencia" | "numero">,
+  avaliadorId: string,
+  residenteIds: string[],
+): Promise<Map<string, MediaAnterior>> {
+  if (residenteIds.length === 0) return new Map();
+  const respostas = await db.formResponse.findMany({
+    where: {
+      respondentId: avaliadorId,
+      targetId: { in: residenteIds },
+      skipped: false,
+      round: {
+        kind: "EVALUATION",
+        OR: [
+          { academicYear: { lt: rodada.anoResidencia } },
+          { academicYear: rodada.anoResidencia, period: { lt: rodada.numero } },
+        ],
+      },
+    },
+    select: {
+      targetId: true,
+      keptScore: true,
+      answers: { select: { score: true } },
+      round: { select: { id: true, kind: true, academicYear: true, period: true } },
+    },
+  });
+  const porResidente = new Map<string, typeof respostas>();
+  for (const r of respostas) porResidente.set(r.targetId, [...(porResidente.get(r.targetId) ?? []), r]);
+
+  const medias = new Map<string, MediaAnterior>();
+  for (const [residente, lista] of porResidente) {
+    const anterior = avaliacaoAnterior(
+      lista.map((r) => ({
+        anoResidencia: r.round.academicYear,
+        numero: r.round.period,
+        mantida: r.keptScore === null ? null : Number(r.keptScore),
+        notas: r.answers.map((a) => a.score).filter((n): n is number => n !== null),
+        round: r.round,
+      })),
+      rodada,
+    );
+    if (anterior) {
+      medias.set(residente, {
+        media: anterior.media,
+        rodadaId: anterior.round.id,
+        rotulo: `${rotuloPeriodoDoTipo(anterior.round.kind, anterior.round.period)} de ${rotuloAnoResidencia(anterior.round.academicYear)}`,
+      });
+    }
+  }
+  return medias;
 }
 
 // ---------------------------------------------------------------------------

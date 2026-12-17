@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  avaliacaoAnterior,
+  mediaDaResposta,
+  proximoPendente,
   lerComentario,
   lerNotasAvaliacao,
   notaEticaPonderada,
@@ -229,5 +232,48 @@ describe("julgamento das respostas do Feedback", () => {
     expect(motivoParaNaoFinalizarFeedback(0)).toBeNull();
     expect(motivoParaNaoFinalizarFeedback(1)).toMatch(/Falta julgar 1 resposta/);
     expect(motivoParaNaoFinalizarFeedback(3)).toMatch(/3 respostas/);
+  });
+});
+
+describe("Manter a média anterior", () => {
+  it("média da resposta: a mantida ou a média das perguntas (duas casas); sem notas, nenhuma", () => {
+    expect(mediaDaResposta({ mantida: 8.5, notas: [] })).toBe(8.5);
+    expect(mediaDaResposta({ mantida: null, notas: [8, 7, 8] })).toBe(7.67);
+    expect(mediaDaResposta({ mantida: null, notas: [] })).toBeNull();
+  });
+
+  it("usa a avaliação mais recente antes da atual em que o avaliador deu nota", () => {
+    const respostas = [
+      { anoResidencia: 2025, numero: 3, mantida: null, notas: [6, 6] },
+      { anoResidencia: 2026, numero: 1, mantida: null, notas: [9, 8] },
+      // Optou por não avaliar no 2º quadrimestre: não conta.
+      { anoResidencia: 2026, numero: 2, mantida: null, notas: [] },
+      // Rodadas iguais ou posteriores à atual não contam.
+      { anoResidencia: 2026, numero: 3, mantida: null, notas: [2, 2] },
+    ];
+    expect(avaliacaoAnterior(respostas, { anoResidencia: 2026, numero: 3 })).toMatchObject({ numero: 1, media: 8.5 });
+    // De um ano para o outro (1º quadrimestre olha o ano anterior).
+    expect(avaliacaoAnterior(respostas, { anoResidencia: 2026, numero: 1 })).toMatchObject({ anoResidencia: 2025, media: 6 });
+    expect(avaliacaoAnterior(respostas, { anoResidencia: 2025, numero: 3 })).toBeNull();
+  });
+
+  it("uma média mantida também pode ser mantida de novo", () => {
+    expect(avaliacaoAnterior([{ anoResidencia: 2026, numero: 2, mantida: 7.25, notas: [] }], { anoResidencia: 2026, numero: 3 })).toMatchObject({
+      media: 7.25,
+    });
+  });
+});
+
+describe("próximo residente pendente", () => {
+  const ordem = ["a", "b", "c", "d"];
+  it("o primeiro pendente depois do atual", () => {
+    expect(proximoPendente(ordem, new Set(["c", "d"]), "a")).toBe("c");
+  });
+  it("volta ao começo da lista quando não há pendente depois", () => {
+    expect(proximoPendente(ordem, new Set(["a", "b"]), "c")).toBe("a");
+  });
+  it("ignora o próprio atual e devolve null sem pendentes", () => {
+    expect(proximoPendente(ordem, new Set(["b"]), "b")).toBeNull();
+    expect(proximoPendente(ordem, new Set(), "a")).toBeNull();
   });
 });

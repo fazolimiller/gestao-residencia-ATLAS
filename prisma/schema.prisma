@@ -902,12 +902,12 @@ model FormRound {
   period            Int
   kind              FormKind
   versionId         String
-  version           FormVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  version           FormVersion   @relation(fields: [versionId], references: [id], onDelete: Restrict)
   // Último dia para responder (data de calendário).
-  deadline          DateTime     @db.Date
-  status            RoundStatus  @default(OPEN)
+  deadline          DateTime      @db.Date
+  status            RoundStatus   @default(OPEN)
   openedById        String?
-  openedAt          DateTime     @default(now())
+  openedAt          DateTime      @default(now())
   finalizedById     String?
   finalizedAt       DateTime?
   // Avaliação: quando as notas Ético-profissional foram publicadas no Histórico.
@@ -916,7 +916,9 @@ model FormRound {
   archivedAt        DateTime?
   archivedById      String?
 
-  responses FormResponse[]
+  responses FormResponse[] @relation("RoundResponses")
+  // Respostas de rodadas seguintes que mantiveram a média dada nesta.
+  keptIn    FormResponse[] @relation("KeptFrom")
 
   @@unique([academicYear, period, kind])
   @@map("form_round")
@@ -935,24 +937,30 @@ enum ResponseReview {
 // ainda falta responder; no Feedback, nenhuma tela mostra quem respondeu (questionário anônimo).
 // `skipped` = optou por não avaliar essa pessoa.
 model FormResponse {
-  id             String    @id @default(cuid())
+  id             String          @id @default(cuid())
   roundId        String
-  round          FormRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  round          FormRound       @relation("RoundResponses", fields: [roundId], references: [id], onDelete: Cascade)
   respondentId   String
-  respondent     User      @relation("FormRespondent", fields: [respondentId], references: [id], onDelete: Cascade)
+  respondent     User            @relation("FormRespondent", fields: [respondentId], references: [id], onDelete: Cascade)
   // Perfil de quem respondeu no momento da resposta (define o peso na nota Ético-profissional).
   respondentRole Role
   targetId       String
-  target         User      @relation("FormTarget", fields: [targetId], references: [id], onDelete: Cascade)
-  skipped        Boolean   @default(false)
+  target         User            @relation("FormTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  skipped        Boolean         @default(false)
+  // Avaliação: "Manter" grava só a média (1 a 10) da avaliação anterior desse avaliador a esse
+  // residente, sem notas por pergunta (o formulário pode ter mudado). Nulo = respondeu o formulário.
+  keptScore      Decimal?        @db.Decimal(4, 2)
+  // Rodada de onde veio a média mantida (nula se a rodada for excluída depois).
+  keptFromId     String?
+  keptFrom       FormRound?      @relation("KeptFrom", fields: [keptFromId], references: [id], onDelete: SetNull)
   comment        String?
   // Só no Feedback (nulo na Avaliação e quando optou por não avaliar). Alterar a resposta volta a
   // "aguardando julgamento".
   review         ResponseReview?
   reviewedById   String?
   reviewedAt     DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   answers FormAnswer[]
 

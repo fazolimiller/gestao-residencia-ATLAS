@@ -145,7 +145,9 @@ export default async function ResultadoAvaliacao({ params }: PageProps<"/desempe
                               <span className="tabular-nums text-ink-secondary">
                                 {r.pulou
                                   ? "Optou por não avaliar"
-                                  : `${r.notas.join(" · ")} (média ${formatarNota(r.notas.reduce((a, b) => a + b, 0) / r.notas.length)} de 10)`}
+                                  : r.mantida
+                                    ? `Média mantida ${formatarNota(r.mantida.media)}${r.mantida.rotulo ? ` (${r.mantida.rotulo})` : ""}`
+                                    : `${r.notas.join(" · ")} (média ${formatarNota(r.notas.reduce((a, b) => a + b, 0) / r.notas.length)} de 10)`}
                               </span>
                             </div>
                             {r.comentario && <p className="mt-1 text-ink-secondary">“{r.comentario}”</p>}

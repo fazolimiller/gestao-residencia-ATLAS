@@ -224,3 +224,46 @@ export function filtrarRodadas<T extends { anoResidencia: number; arquivadaEm: D
 ): T[] {
   return rodadas.filter((r) => r.anoResidencia === filtro.ano && (r.arquivadaEm !== null) === filtro.arquivados);
 }
+
+// ---------------------------------------------------------------------------
+// Avaliação: "Manter" a média anterior e "Salvar e ir para o próximo"
+// ---------------------------------------------------------------------------
+
+/**
+ * Média de uma resposta da Avaliação (1 a 10, duas casas): a média mantida, se o avaliador usou
+ * "Manter", ou a média das notas das perguntas. Sem notas (optou por não avaliar), não há média.
+ */
+export function mediaDaResposta(r: { mantida: number | null; notas: number[] }): number | null {
+  if (r.mantida !== null) return r.mantida;
+  if (r.notas.length === 0) return null;
+  return arredondar(r.notas.reduce((a, b) => a + b, 0) / r.notas.length);
+}
+
+/**
+ * Avaliação anterior que o "Manter" copia: a mais recente, antes da rodada atual, em que o avaliador
+ * deu nota ao residente (as que ele pulou não contam; uma média mantida conta como nota). Só a média
+ * é copiada, para não depender das perguntas, que podem mudar entre versões do formulário.
+ */
+export function avaliacaoAnterior<T extends { anoResidencia: number; numero: number; mantida: number | null; notas: number[] }>(
+  respostas: T[],
+  atual: { anoResidencia: number; numero: number },
+): (T & { media: number }) | null {
+  const antes = (r: T) =>
+    r.anoResidencia < atual.anoResidencia || (r.anoResidencia === atual.anoResidencia && r.numero < atual.numero);
+  const candidatas = respostas
+    .filter(antes)
+    .map((r) => ({ ...r, media: mediaDaResposta(r) }))
+    .filter((r): r is T & { media: number } => r.media !== null)
+    .sort((a, b) => b.anoResidencia - a.anoResidencia || b.numero - a.numero);
+  return candidatas[0] ?? null;
+}
+
+/**
+ * Próximo residente a avaliar depois de `atual`, na ordem da lista: o primeiro pendente que vem
+ * depois dele; se não houver, volta ao começo da lista. Sem pendentes, devolve null.
+ */
+export function proximoPendente(ordem: string[], pendentes: Set<string>, atual: string): string | null {
+  const i = ordem.indexOf(atual);
+  const depois = [...ordem.slice(i + 1), ...ordem.slice(0, Math.max(i, 0))];
+  return depois.find((id) => id !== atual && pendentes.has(id)) ?? null;
+}

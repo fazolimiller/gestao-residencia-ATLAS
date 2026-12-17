@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -9,12 +10,20 @@ import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import {
   calcularNotasEticas,
   carregarRodada,
+  mediasAnteriores,
   participantesDaAvaliacao,
   participantesDoFeedback,
   respostasAguardandoJulgamento,
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
-import { lerComentario, lerNotasAvaliacao, lerRespostas, motivoParaNaoFinalizarFeedback } from "@/lib/desempenho/rodadas";
+import {
+  lerComentario,
+  lerNotasAvaliacao,
+  lerRespostas,
+  motivoParaNaoFinalizarFeedback,
+  proximoPendente,
+} from "@/lib/desempenho/rodadas";
+import { ANOS_RESIDENTE } from "@/lib/desempenho/notas";
 import {
   anosOferecidos,
   formatarNota,
@@ -194,7 +203,8 @@ export async function salvarAvaliacao(
         targetId: residenteId,
         comment: comentario,
       },
-      update: { respondentRole: avaliador.perfil, skipped: false, comment: comentario },
+      // Responder o formulário substitui uma média mantida.
+      update: { respondentRole: avaliador.perfil, skipped: false, comment: comentario, keptScore: null, keptFromId: null },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
@@ -204,10 +214,73 @@ export async function salvarAvaliacao(
   });
   const terminou = await finalizarSeCompleta(rodada);
   revalidar();
+  // "Salvar e ir para o próximo": abre o próximo residente pendente (ou a lista, se não falta ninguém).
+  if (dados.get("seguir") === "proximo") {
+    const proximo = terminou ? null : await proximoResidentePendente(rodada, avaliador.id, residenteId);
+    redirect(`/desempenho/avaliacao/${roundId}${proximo ? `/${proximo}` : ""}?salvo=${residenteId}`);
+  }
   return {
     ok: terminou
       ? "Avaliação salva. Todos responderam e a rodada foi finalizada."
       : "Avaliação salva. Você pode alterá-la enquanto a rodada estiver aberta.",
+  };
+}
+
+/** Próximo residente que o avaliador ainda não avaliou, na ordem da lista (R1, R2, R3). */
+async function proximoResidentePendente(rodada: RodadaCompleta, avaliadorId: string, atual: string) {
+  const [{ residentes }, feitas] = await Promise.all([
+    participantesDaAvaliacao(rodada, hojeBrasil()),
+    db.formResponse.findMany({ where: { roundId: rodada.id, respondentId: avaliadorId }, select: { targetId: true } }),
+  ]);
+  const ordem = ANOS_RESIDENTE.flatMap((ano) => residentes.filter((r) => r.anoResidente === ano))
+    .map((r) => r.id)
+    .filter((id) => id !== avaliadorId);
+  const respondidos = new Set(feitas.map((f) => f.targetId));
+  return proximoPendente(ordem, new Set(ordem.filter((id) => !respondidos.has(id))), atual);
+}
+
+/**
+ * "Manter": grava como resposta desta rodada só a média da avaliação anterior mais recente que o
+ * avaliador fez ao residente (sem notas por pergunta, que podem ter mudado de uma versão do formulário
+ * para outra). Enquanto a rodada estiver aberta, responder o formulário substitui a média mantida.
+ */
+export async function manterMediaAnterior(roundId: string, residenteId: string): Promise<EstadoRodada> {
+  const avaliador = await exigirPermissao("desempenho.avaliar");
+  if (avaliador.id === residenteId) return { erro: "Ninguém avalia a si mesmo." };
+  const r = await rodadaDeAvaliacaoAberta(roundId, residenteId);
+  if ("erro" in r) return r;
+  const anterior = (await mediasAnteriores(r.rodada, avaliador.id, [residenteId])).get(residenteId);
+  if (!anterior) return { erro: "Não há avaliação anterior sua para este residente." };
+
+  await db.$transaction(async (tx) => {
+    const resposta = await tx.formResponse.upsert({
+      where: { roundId_respondentId_targetId: { roundId, respondentId: avaliador.id, targetId: residenteId } },
+      create: {
+        roundId,
+        respondentId: avaliador.id,
+        respondentRole: avaliador.perfil,
+        targetId: residenteId,
+        keptScore: anterior.media,
+        keptFromId: anterior.rodadaId,
+      },
+      update: {
+        respondentRole: avaliador.perfil,
+        skipped: false,
+        comment: null,
+        keptScore: anterior.media,
+        keptFromId: anterior.rodadaId,
+      },
+      select: { id: true },
+    });
+    await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
+  });
+  const terminou = await finalizarSeCompleta(r.rodada);
+  revalidar();
+  const media = formatarNota(anterior.media);
+  return {
+    ok: terminou
+      ? `Média ${media} mantida. Todos responderam e a rodada foi finalizada.`
+      : `Média ${media} mantida (${anterior.rotulo}).`,
   };
 }
 
@@ -220,7 +293,7 @@ export async function naoAvaliarResidente(roundId: string, residenteId: string):
     const resposta = await tx.formResponse.upsert({
       where: { roundId_respondentId_targetId: { roundId, respondentId: avaliador.id, targetId: residenteId } },
       create: { roundId, respondentId: avaliador.id, respondentRole: avaliador.perfil, targetId: residenteId, skipped: true },
-      update: { skipped: true, comment: null },
+      update: { skipped: true, comment: null, keptScore: null, keptFromId: null },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
