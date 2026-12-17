@@ -101,7 +101,7 @@ export async function situacoesPorQuadrimestre(hoje: string): Promise<Map<string
   return new Map(rodadas.map((r) => [`${r.academicYear}-${r.period}`, resumo(r, hoje).situacao]));
 }
 
-export type PerguntaDaRodada = { id: string; tipo: TipoPergunta; titulo: string; descricao: string | null };
+export type PerguntaDaRodada = { id: string; tipo: TipoPergunta; titulo: string; descricao: string | null; secao: string | null };
 
 export type RodadaCompleta = RodadaResumo & {
   perguntas: PerguntaDaRodada[];
@@ -119,6 +119,7 @@ export async function carregarRodada(id: string, hoje: string): Promise<RodadaCo
     tipo: q.kind === "TEXT" ? "aberta" : "nota",
     titulo: q.title,
     descricao: q.description,
+    secao: q.section,
   }));
   return {
     ...resumo(r, hoje),
@@ -127,7 +128,7 @@ export async function carregarRodada(id: string, hoje: string): Promise<RodadaCo
       titulo: r.version.title,
       instrucoes: r.version.instructions,
       permiteComentario: r.version.allowComment,
-      perguntas: perguntas.map((p) => ({ tipo: p.tipo, titulo: p.titulo, descricao: p.descricao })),
+      perguntas: perguntas.map((p) => ({ tipo: p.tipo, titulo: p.titulo, descricao: p.descricao, secao: p.secao })),
     },
   };
 }

@@ -3,9 +3,9 @@
  *
  * Dois tipos: Avaliação (preceptores e coordenação avaliam os residentes; gera a nota
  * Ético-profissional) e Feedback (residentes avaliam o staff, de forma anônima).
- * Pergunta de nota: escala de 1 a 5 (na Avaliação, de Muito insatisfatório a Excelente; no Feedback,
- * de Nunca a Sempre, com "N/A Não observei"). Pergunta aberta: texto livre e opcional (só no
- * Feedback). Uma versão publicada nunca muda.
+ * Pergunta de nota: na Avaliação, escala de 1 (Muito insatisfatório) a 10 (Excelente); no Feedback,
+ * de 1 a 5, de Nunca a Sempre, com "N/A Não observei". Pergunta aberta: texto livre e opcional (só no
+ * Feedback). As perguntas podem ser agrupadas em seções. Uma versão publicada nunca muda.
  */
 
 export type TipoFormulario = "EVALUATION" | "FEEDBACK";
@@ -30,14 +30,11 @@ export function tipoDoSlug(slug: string): TipoFormulario | null {
 
 export type OpcaoEscala = { valor: number; rotulo: string };
 
-/** Escala de 1 a 5 da Avaliação. */
-export const ESCALA_LIKERT: readonly OpcaoEscala[] = [
-  { valor: 1, rotulo: "Muito insatisfatório" },
-  { valor: 2, rotulo: "Insatisfatório" },
-  { valor: 3, rotulo: "Regular" },
-  { valor: 4, rotulo: "Bom" },
-  { valor: 5, rotulo: "Excelente" },
-];
+/** Escala de 1 a 10 da Avaliação: só as pontas têm rótulo (1 Muito insatisfatório, 10 Excelente). */
+export const ESCALA_AVALIACAO: readonly OpcaoEscala[] = Array.from({ length: 10 }, (_, i) => ({
+  valor: i + 1,
+  rotulo: i === 0 ? "Muito insatisfatório" : i === 9 ? "Excelente" : "",
+}));
 
 /** Escala de 1 a 5 do Feedback (frequência com que o preceptor faz o que a pergunta descreve). */
 export const ESCALA_FREQUENCIA: readonly OpcaoEscala[] = [
@@ -49,7 +46,7 @@ export const ESCALA_FREQUENCIA: readonly OpcaoEscala[] = [
 ];
 
 export const ESCALA_DO_TIPO: Record<TipoFormulario, readonly OpcaoEscala[]> = {
-  EVALUATION: ESCALA_LIKERT,
+  EVALUATION: ESCALA_AVALIACAO,
   FEEDBACK: ESCALA_FREQUENCIA,
 };
 
@@ -82,14 +79,16 @@ export const LIMITES = {
   perguntas: { min: 1, max: 20 },
   tituloPergunta: { min: 2, max: 200 },
   descricaoPergunta: { max: 1500 },
+  secao: { max: 120 },
   /** Resposta de uma pergunta aberta. */
   textoResposta: { max: 2000 },
 } as const;
 
-/** Nota (escala de 1 a 5) ou aberta (texto livre). */
+/** Nota (escala do tipo de formulário) ou aberta (texto livre). */
 export type TipoPergunta = "nota" | "aberta";
 
-export type Pergunta = { tipo: TipoPergunta; titulo: string; descricao: string | null };
+/** `secao`: título da seção a que a pergunta pertence (nulo = sem seção). */
+export type Pergunta = { tipo: TipoPergunta; titulo: string; descricao: string | null; secao: string | null };
 
 export type ConteudoFormulario = {
   titulo: string;
@@ -116,7 +115,7 @@ export function validarFormulario(
     titulo: string;
     instrucoes: string;
     permiteComentario: boolean;
-    perguntas: { tipo?: TipoPergunta; titulo: string; descricao: string }[];
+    perguntas: { tipo?: TipoPergunta; titulo: string; descricao: string; secao?: string }[];
   },
   tipoFormulario: TipoFormulario = "EVALUATION",
 ): { ok: ConteudoFormulario } | { erro: string } {
@@ -153,7 +152,11 @@ export function validarFormulario(
     if (tipo === "aberta" && !aceitaPerguntaAberta(tipoFormulario)) {
       return { erro: `Pergunta ${i + 1}: perguntas abertas só existem no Feedback.` };
     }
-    perguntas.push({ tipo, titulo: t, descricao: descricao || null });
+    const secao = (p.secao ?? "").trim().replace(/\s+/g, " ");
+    if (secao.length > LIMITES.secao.max) {
+      return { erro: `Pergunta ${i + 1}: a seção deve ter no máximo ${LIMITES.secao.max} caracteres.` };
+    }
+    perguntas.push({ tipo, titulo: t, descricao: descricao || null, secao: secao || null });
   }
   if (!perguntas.some((p) => p.tipo === "nota")) return { erro: "Inclua pelo menos uma pergunta de nota." };
   const titulos = perguntas.map((p) => p.titulo.toLocaleLowerCase("pt-BR"));
@@ -170,7 +173,27 @@ export function mesmoConteudo(a: ConteudoFormulario, b: ConteudoFormulario): boo
     a.permiteComentario === b.permiteComentario &&
     a.perguntas.length === b.perguntas.length &&
     a.perguntas.every(
-      (p, i) => p.tipo === b.perguntas[i].tipo && p.titulo === b.perguntas[i].titulo && p.descricao === b.perguntas[i].descricao,
+      (p, i) =>
+        p.tipo === b.perguntas[i].tipo &&
+        p.titulo === b.perguntas[i].titulo &&
+        p.descricao === b.perguntas[i].descricao &&
+        p.secao === b.perguntas[i].secao,
     )
   );
+}
+
+/**
+ * Perguntas agrupadas por seção, na ordem do formulário: perguntas seguidas com a mesma seção formam
+ * um grupo (seção nula = grupo sem título). `indice` é a posição da pergunta no formulário (0, 1, 2...).
+ */
+export function gruposPorSecao<P extends { secao: string | null }>(
+  perguntas: P[],
+): { secao: string | null; perguntas: { pergunta: P; indice: number }[] }[] {
+  const grupos: { secao: string | null; perguntas: { pergunta: P; indice: number }[] }[] = [];
+  perguntas.forEach((pergunta, indice) => {
+    const ultimo = grupos.at(-1);
+    if (ultimo && ultimo.secao === pergunta.secao) ultimo.perguntas.push({ pergunta, indice });
+    else grupos.push({ secao: pergunta.secao, perguntas: [{ pergunta, indice }] });
+  });
+  return grupos;
 }

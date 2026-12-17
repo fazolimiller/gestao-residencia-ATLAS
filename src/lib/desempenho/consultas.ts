@@ -146,7 +146,7 @@ function paraVersao(v: {
   instructions: string | null;
   allowComment: boolean;
   publishedAt: Date | null;
-  questions: { kind: "SCALE" | "TEXT"; title: string; description: string | null }[];
+  questions: { kind: "SCALE" | "TEXT"; title: string; description: string | null; section: string | null }[];
 }): VersaoFormulario {
   return {
     id: v.id,
@@ -159,6 +159,7 @@ function paraVersao(v: {
       tipo: q.kind === "TEXT" ? ("aberta" as const) : ("nota" as const),
       titulo: q.title,
       descricao: q.description,
+      secao: q.section,
     })),
   };
 }

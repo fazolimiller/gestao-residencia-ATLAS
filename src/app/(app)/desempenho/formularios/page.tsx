@@ -21,7 +21,7 @@ export default async function Formularios() {
     <>
       <CabecalhoPagina
         titulo="Formulários"
-        descricao="Perguntas da Avaliação (notas de 1 a 5) e do Feedback (notas de Nunca a Sempre e perguntas abertas). Editar cria um rascunho; ao publicar, ele vira uma nova versão. Cada rodada usa a versão em vigor quando foi aberta, e as respostas antigas não mudam."
+        descricao="Perguntas da Avaliação (notas de 1 a 10, em seções) e do Feedback (notas de Nunca a Sempre e perguntas abertas). Editar cria um rascunho; ao publicar, ele vira uma nova versão. Cada rodada usa a versão em vigor quando foi aberta, e as respostas antigas não mudam."
       />
       <div className="grid gap-6 lg:grid-cols-2">
         {tipos.map(({ tipo, publicadas, rascunho }) => {

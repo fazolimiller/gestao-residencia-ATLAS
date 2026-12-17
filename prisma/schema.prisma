@@ -856,15 +856,16 @@ model FormVersion {
   @@map("form_version")
 }
 
-// Tipo de pergunta: nota (escala de 1 a 5) ou aberta (texto livre; só no Feedback).
+// Tipo de pergunta: nota (Avaliação de 1 a 10; Feedback de 1 a 5) ou aberta (texto livre; só no Feedback).
 enum QuestionKind {
   SCALE
   TEXT
 }
 
-// Pergunta do formulário. Nota: escala de 1 a 5 (rótulos de cada tipo em
+// Pergunta do formulário. Nota: escala de 1 a 10 na Avaliação e de 1 a 5 no Feedback (rótulos em
 // `src/lib/desempenho/formularios.ts`); no Feedback, também "N/A Não observei". Aberta: texto livre,
-// opcional. A descrição aparece como subtítulo.
+// opcional. A descrição aparece como subtítulo. `section`: título da seção (perguntas seguidas com a
+// mesma seção aparecem juntas sob esse título).
 model FormQuestion {
   id          String       @id @default(cuid())
   versionId   String
@@ -873,6 +874,7 @@ model FormQuestion {
   kind        QuestionKind @default(SCALE)
   title       String
   description String?
+  section     String?
 
   answers FormAnswer[]
 
@@ -959,7 +961,8 @@ model FormResponse {
   @@map("form_response")
 }
 
-// Resposta a uma pergunta: nota de 1 a 5 (`score`; nulo = "N/A Não observei" no Feedback) ou o
+// Resposta a uma pergunta: nota (`score`: 1 a 10 na Avaliação, 1 a 5 no Feedback; nulo = "N/A Não
+// observei" no Feedback) ou o
 // texto de uma pergunta aberta (`text`). Pergunta aberta deixada em branco não gera linha.
 model FormAnswer {
   responseId String

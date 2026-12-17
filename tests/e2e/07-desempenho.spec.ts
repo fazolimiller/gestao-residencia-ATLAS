@@ -167,20 +167,28 @@ test("formulários versionados: coordenação edita o rascunho, publica a versã
   await avaliacao.getByRole("link", { name: /Editar/ }).click();
   await expect(admin.getByRole("heading", { name: "Editar Avaliação", level: 1 })).toBeVisible();
 
-  // Pré-visualização mostra os seis pontos e o aviso fixo.
+  // Pré-visualização mostra as duas seções, cada pergunta com o "o que observar" e o aviso fixo.
   const previa = admin.getByRole("region", { name: /Pré-visualização/ });
-  await expect(previa.getByRole("group", { name: "6. Comportamento ético e integração com a equipe" })).toBeVisible();
+  await expect(previa.getByRole("heading", { name: "Avaliação psicomotora" })).toBeVisible();
+  const comportamental = previa.getByRole("region", { name: "Avaliação comportamental" });
+  await expect(comportamental.getByRole("group", { name: "6. Ética e profissionalismo" })).toBeVisible();
+  await expect(comportamental.getByRole("group", { name: "6. Ética e profissionalismo" })).toContainText(
+    "Respeita o Código de Ética",
+  );
+  await expect(comportamental.getByRole("group", { name: "6. Ética e profissionalismo" }).getByRole("radio")).toHaveCount(10);
   await expect(previa.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
 
   // Título repetido é recusado.
   await admin.getByRole("button", { name: "Adicionar pergunta" }).click();
-  await admin.getByLabel("Título da pergunta 7", { exact: true }).fill("Responsabilidade");
+  await admin.getByLabel("Título da pergunta 9", { exact: true }).fill("Postura de aprendizado");
   await admin.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(admin.getByText("Há perguntas com o mesmo título.")).toBeVisible();
 
-  await admin.getByLabel("Título da pergunta 7", { exact: true }).fill("Postura no centro cirúrgico");
-  await admin.getByLabel("Descrição da pergunta 7 (opcional)").fill("Organização da sala.\nCuidado com o paciente.");
-  await expect(previa.getByRole("group", { name: "7. Postura no centro cirúrgico" })).toBeVisible();
+  await admin.getByLabel("Título da pergunta 9", { exact: true }).fill("Postura no centro cirúrgico");
+  await admin.getByLabel("Descrição da pergunta 9 (opcional)").fill("Organização da sala.\nCuidado com o paciente.");
+  // A pergunta nova começa na seção da última.
+  await expect(admin.getByLabel("Seção da pergunta 9 (opcional)")).toHaveValue("Avaliação comportamental");
+  await expect(comportamental.getByRole("group", { name: "9. Postura no centro cirúrgico" })).toBeVisible();
   await admin.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(admin.getByText("Rascunho da versão 2 salvo.")).toBeVisible();
 
@@ -236,12 +244,12 @@ async function abrirParaResponder(page: Page, rotulo: string) {
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(rotulo.replace(" · ", " de ")) })).toBeVisible();
 }
 
-/** Marca a mesma nota (1 a 5) em todas as perguntas do formulário. */
+/** Marca a mesma nota em todas as perguntas do formulário (1 a 10 na Avaliação, 1 a 5 no Feedback). */
 async function marcarTodas(page: Page, nota: number) {
   const grupos = page.getByRole("main").getByRole("group");
   const total = await grupos.count();
   for (let i = 0; i < total; i++) {
-    await grupos.nth(i).getByRole("radio", { name: new RegExp(`^${nota}`) }).check();
+    await grupos.nth(i).getByRole("radio", { name: new RegExp(`^${nota}(\\D|$)`) }).check();
   }
 }
 
@@ -269,7 +277,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await minhas.getByRole("link", { name: /Residente R2 2/ }).click();
   await expect(preceptor.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
   await expect(preceptor.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
-  await marcarTodas(preceptor, 4);
+  await marcarTodas(preceptor, 8);
   await preceptor.getByLabel("Comentário (opcional)").fill("Muito pontual.");
   await preceptor.getByRole("button", { name: "Salvar avaliação" }).click();
   await expect(preceptor.getByText("Avaliação salva.")).toBeVisible();
@@ -288,7 +296,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await abrirParaResponder(admin, rotuloAtual);
   await admin.getByRole("main").getByRole("link", { name: /Residente R2 2/ }).click();
   await expect(admin.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
-  await marcarTodas(admin, 5);
+  await marcarTodas(admin, 9);
   await admin.getByRole("button", { name: "Salvar avaliação" }).click();
   await expect(admin.getByText("Avaliação salva.")).toBeVisible();
 
@@ -299,9 +307,9 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
   await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
 
-  // (4 × 1 + 5 × 10) / 11 = 4,909 → normalizada: (4,909 − 1) × 2,5 = 9,77.
+  // Nota = média ponderada das notas de 1 a 10: (8 × 1 + 9 × 10) / 11 = 8,909 → 8,91.
   const linha = admin.getByRole("row", { name: /Residente R2 2/ });
-  await expect(linha).toContainText("9,77");
+  await expect(linha).toContainText("8,91");
   // Ajuste exige justificativa.
   await admin.getByLabel("Nota final de Residente R2 2").fill("9,5");
   await admin.getByLabel("Justificativa do ajuste de Residente R2 2").fill("Participação excepcional no plantão.");

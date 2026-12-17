@@ -14,7 +14,7 @@ import {
   respostasAguardandoJulgamento,
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
-import { lerComentario, lerNotasLikert, lerRespostas, motivoParaNaoFinalizarFeedback } from "@/lib/desempenho/rodadas";
+import { lerComentario, lerNotasAvaliacao, lerRespostas, motivoParaNaoFinalizarFeedback } from "@/lib/desempenho/rodadas";
 import {
   anosOferecidos,
   formatarNota,
@@ -179,8 +179,8 @@ export async function salvarAvaliacao(
   if ("erro" in r) return r;
   const { rodada } = r;
 
-  const notas = lerNotasLikert(rodada.perguntas.length, (i) => dados.get(`q-${i}`));
-  if ("faltando" in notas) return { erro: `Dê uma nota de 1 a 5 na pergunta ${notas.faltando}.` };
+  const notas = lerNotasAvaliacao(rodada.perguntas.length, (i) => dados.get(`q-${i}`));
+  if ("faltando" in notas) return { erro: `Dê uma nota de 1 a 10 na pergunta ${notas.faltando}.` };
   const comentario = rodada.conteudo.permiteComentario ? lerComentario(dados.get("q-comentario")) : null;
   if (comentario && typeof comentario === "object") return comentario;
 

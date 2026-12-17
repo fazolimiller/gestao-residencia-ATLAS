@@ -18,8 +18,9 @@ import { FormularioLikert } from "@/components/desempenho/formulario-likert";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { Erro } from "@/components/ui/campos";
 
-type PerguntaEditavel = { chave: number; tipo: TipoPergunta; titulo: string; descricao: string };
+type PerguntaEditavel = { chave: number; tipo: TipoPergunta; titulo: string; descricao: string; secao: string };
 
+/** Só o Feedback tem perguntas abertas (e a escala de 1 a 5); a Avaliação vai de 1 a 10. */
 const ROTULO_TIPO_PERGUNTA: Record<TipoPergunta, string> = {
   nota: "Nota de 1 a 5",
   aberta: "Aberta (texto)",
@@ -32,7 +33,13 @@ let contador = 0;
 const novaChave = () => ++contador;
 
 function paraEditaveis(c: ConteudoFormulario): PerguntaEditavel[] {
-  return c.perguntas.map((p) => ({ chave: novaChave(), tipo: p.tipo, titulo: p.titulo, descricao: p.descricao ?? "" }));
+  return c.perguntas.map((p) => ({
+    chave: novaChave(),
+    tipo: p.tipo,
+    titulo: p.titulo,
+    descricao: p.descricao ?? "",
+    secao: p.secao ?? "",
+  }));
 }
 
 export function EditorFormulario({
@@ -67,7 +74,7 @@ export function EditorFormulario({
   }
   const mudarPerguntas = mudar(setPerguntas);
 
-  function atualizarPergunta(chave: number, campo: "titulo" | "descricao" | "tipo", valor: string) {
+  function atualizarPergunta(chave: number, campo: "titulo" | "descricao" | "tipo" | "secao", valor: string) {
     mudarPerguntas(perguntas.map((p) => (p.chave === chave ? { ...p, [campo]: valor } : p)));
   }
   function mover(indice: number, delta: -1 | 1) {
@@ -100,7 +107,12 @@ export function EditorFormulario({
         titulo,
         instrucoes,
         permiteComentario,
-        perguntas: perguntas.map(({ tipo: tp, titulo: t, descricao: d }) => ({ tipo: tp, titulo: t, descricao: d })),
+        perguntas: perguntas.map(({ tipo: tp, titulo: t, descricao: d, secao: sc }) => ({
+          tipo: tp,
+          titulo: t,
+          descricao: d,
+          secao: sc,
+        })),
       });
       setResultado(r);
       if (!r.erro) setAlterado(false);
@@ -111,7 +123,12 @@ export function EditorFormulario({
     titulo: titulo.trim() || "(sem título)",
     instrucoes: instrucoes.trim() || null,
     permiteComentario,
-    perguntas: perguntas.map((p) => ({ tipo: p.tipo, titulo: p.titulo.trim() || "(sem título)", descricao: p.descricao })),
+    perguntas: perguntas.map((p) => ({
+      tipo: p.tipo,
+      titulo: p.titulo.trim() || "(sem título)",
+      descricao: p.descricao,
+      secao: p.secao.trim() || null,
+    })),
   };
 
   return (
@@ -150,10 +167,11 @@ export function EditorFormulario({
 
           <div>
             <h3 className="text-sm font-semibold text-navy">
-              {comAbertas ? "Perguntas (nota de 1 a 5 ou abertas)" : "Perguntas (nota de 1 a 5)"}
+              {comAbertas ? "Perguntas (nota de 1 a 5 ou abertas)" : "Perguntas (nota de 1 a 10)"}
             </h3>
             <p className="text-xs text-ink-muted">
-              Na descrição, a primeira linha aparece como texto e as seguintes, como itens.
+              Na descrição, a primeira linha aparece como texto e as seguintes, como itens. Perguntas seguidas com a
+              mesma seção aparecem juntas sob o título da seção.
               {comAbertas &&
                 " As perguntas de nota vão de Nunca a Sempre, com a opção N/A (Não observei); as abertas são opcionais para quem responde."}
             </p>
@@ -217,6 +235,16 @@ export function EditorFormulario({
                       </div>
                     </fieldset>
                   )}
+                  <label htmlFor={`p-secao-${p.chave}`} className="mt-3 block text-sm font-medium text-navy">
+                    Seção da pergunta {i + 1} (opcional)
+                  </label>
+                  <input
+                    id={`p-secao-${p.chave}`}
+                    value={p.secao}
+                    maxLength={LIMITES.secao.max}
+                    onChange={(e) => atualizarPergunta(p.chave, "secao", e.target.value)}
+                    className={CLASSE_CAMPO}
+                  />
                   <label htmlFor={`p-titulo-${p.chave}`} className="mt-3 block text-sm font-medium text-navy">
                     Título da pergunta {i + 1}
                   </label>
@@ -244,7 +272,13 @@ export function EditorFormulario({
             {perguntas.length < LIMITES.perguntas.max && (
               <button
                 type="button"
-                onClick={() => mudarPerguntas([...perguntas, { chave: novaChave(), tipo: "nota", titulo: "", descricao: "" }])}
+                onClick={() =>
+                  mudarPerguntas([
+                    ...perguntas,
+                    // A nova pergunta começa na seção da última.
+                    { chave: novaChave(), tipo: "nota", titulo: "", descricao: "", secao: perguntas.at(-1)?.secao ?? "" },
+                  ])
+                }
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-secondary hover:border-petrol hover:text-petrol-text"
               >
                 <Plus size={16} aria-hidden="true" />
