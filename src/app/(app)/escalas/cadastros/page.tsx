@@ -4,7 +4,7 @@ import { exigirPermissao } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
 import { hojeBrasil, SEMANA_CURTA } from "@/lib/datas";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
-import { origemFeriado } from "@/lib/escala/feriados";
+import { agruparFeriados, origemFeriado } from "@/lib/escala/feriados";
 import { diaIso } from "@/lib/escala/servico";
 import { LinhaServico } from "./linha-servico";
 import { PainelServico } from "./painel-servico";
@@ -66,6 +66,7 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
   const feriadosLista = feriados.map((f) => ({ id: f.id, dia: diaIso(f.date), nome: f.name, origem: origemFeriado(diaIso(f.date)) }));
   const porDia = new Map(feriadosLista.map((f) => [f.dia, f]));
   const locais = feriadosLista.filter((f) => f.origem === "LOCAL").length;
+  const gruposFeriados = agruparFeriados(feriadosLista);
   const href = (a: string, y = ano) => `/escalas/cadastros?aba=${a}${y !== anoAtual ? `&ano=${y}` : ""}`;
 
   return (
@@ -209,15 +210,18 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
                 <p className="px-4 py-5 text-sm text-ink-muted">Nenhum feriado cadastrado em {ano}. Importe os nacionais abaixo.</p>
               ) : (
                 <ul>
-                  {feriadosLista.map((f) => {
-                    const sem = new Date(`${f.dia}T00:00:00Z`).getUTCDay();
+                  {gruposFeriados.map((f) => {
+                    const sem = new Date(`${f.inicio}T00:00:00Z`).getUTCDay();
+                    const periodo = f.ids.length > 1;
                     return (
-                      <li key={f.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-2.5 last:border-0">
+                      <li key={f.ids[0]} className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-2.5 last:border-0">
                         <span>
                           <span className="block text-[15px] font-semibold leading-tight tabular-nums text-navy">
-                            {f.dia.slice(8)}/{f.dia.slice(5, 7)}
+                            {f.inicio.slice(8)}/{f.inicio.slice(5, 7)}
                           </span>
-                          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">{SEMANA[sem]}</span>
+                          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                            {SEMANA[sem]}
+                          </span>
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate text-[13px] font-semibold text-navy">{f.nome}</span>
@@ -229,14 +233,19 @@ export default async function Cadastros({ searchParams }: PageProps<"/escalas/ca
                             >
                               {f.origem === "NACIONAL" ? "Nacional" : "Local"}
                             </span>
-                            {(sem === 0 || sem === 6) && (
+                            {periodo && (
+                              <span className="rounded bg-bg px-1.5 text-[10.5px] font-semibold text-navy ring-1 ring-inset ring-line">
+                                até {f.fim.slice(8)}/{f.fim.slice(5, 7)} · {f.ids.length} dias
+                              </span>
+                            )}
+                            {!periodo && (sem === 0 || sem === 6) && (
                               <span className="rounded bg-bg px-1.5 text-[10.5px] font-semibold text-ink-muted ring-1 ring-inset ring-line">
                                 fim de semana
                               </span>
                             )}
                           </span>
                         </span>
-                        <BotaoExcluirFeriado id={f.id} nome={f.nome} />
+                        <BotaoExcluirFeriado ids={f.ids} nome={f.nome} />
                       </li>
                     );
                   })}

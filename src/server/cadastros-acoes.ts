@@ -5,13 +5,15 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { paraDiaCalendario } from "@/lib/datas";
-import { feriadosNacionais } from "@/lib/escala/feriados";
+import { isoParaBr, paraDiaCalendario } from "@/lib/datas";
+import { diasDoPeriodo, feriadosNacionais } from "@/lib/escala/feriados";
 import { CHAVES_COR } from "@/lib/escala/cores";
 
 export type EstadoCadastro = { erro?: string; ok?: string };
 
 const CAMINHO = "/escalas/cadastros";
+/** Trava contra erro de digitação no período de um feriado (não é regra da residência). */
+const MAX_DIAS_FERIADO = 31;
 
 const esquemaServico = z.object({
   nome: z.string().trim().min(2, "Informe o nome do serviço.").max(80),
@@ -143,42 +145,67 @@ export async function excluirServico(id: string): Promise<EstadoCadastro> {
 
 const esquemaFeriado = z.object({
   data: z.string().refine((d) => paraDiaCalendario(d) !== null, "Informe uma data válida."),
+  ate: z
+    .string()
+    .refine((d) => d === "" || paraDiaCalendario(d) !== null, "Informe uma data final válida."),
   nome: z.string().trim().min(2, "Informe o nome do feriado.").max(80),
 });
 
+/** Cadastra um feriado local de um dia ou de um período (um registro por dia, com o mesmo nome). */
 export async function criarFeriado(_: EstadoCadastro, dados: FormData): Promise<EstadoCadastro> {
   const ator = await exigirPermissao("cadastros.gerenciar");
-  const lido = esquemaFeriado.safeParse({ data: dados.get("data"), nome: dados.get("nome") });
+  const lido = esquemaFeriado.safeParse({
+    data: dados.get("data"),
+    ate: dados.get("ate") ?? "",
+    nome: dados.get("nome"),
+  });
   if (!lido.success) return { erro: lido.error.issues[0].message };
 
-  const data = paraDiaCalendario(lido.data.data)!;
-  if (await db.holiday.findUnique({ where: { date: data }, select: { id: true } })) {
-    return { erro: "Já existe um feriado nesta data." };
+  const dias = diasDoPeriodo(lido.data.data, lido.data.ate, MAX_DIAS_FERIADO);
+  if (!dias) {
+    return lido.data.ate < lido.data.data
+      ? { erro: "A data final deve ser igual ou posterior à inicial." }
+      : { erro: `O período pode ter no máximo ${MAX_DIAS_FERIADO} dias.` };
   }
-  const criado = await db.holiday.create({ data: { date: data, name: lido.data.nome } });
+  const datas = dias.map((d) => paraDiaCalendario(d)!);
+  const existentes = await db.holiday.findMany({ where: { date: { in: datas } }, select: { date: true } });
+  if (existentes.length > 0) {
+    const lista = existentes.map((e) => isoParaBr(e.date.toISOString().slice(0, 10))).join(", ");
+    return {
+      erro: existentes.length === 1 ? `Já existe um feriado em ${lista}.` : `Já existem feriados em ${lista}.`,
+    };
+  }
+
+  const criados = await db.$transaction(
+    datas.map((date) => db.holiday.create({ data: { date, name: lido.data.nome }, select: { id: true } })),
+  );
   await registrarAuditoria({
     atorId: ator.id,
     acao: "feriado.criado",
     entidade: "holiday",
-    entidadeId: criado.id,
-    resumo: { data: lido.data.data },
+    entidadeId: criados[0].id,
+    resumo: { inicio: dias[0], fim: dias.at(-1), dias: dias.length },
   });
   revalidatePath(CAMINHO);
-  return { ok: "Feriado cadastrado." };
+  return { ok: dias.length === 1 ? "Feriado cadastrado." : `Feriado cadastrado em ${dias.length} dias.` };
 }
 
-export async function excluirFeriado(id: string): Promise<EstadoCadastro> {
+/** Exclui um feriado ou todos os dias de um período (lista de ids). */
+export async function excluirFeriado(ids: string[]): Promise<EstadoCadastro> {
   const ator = await exigirPermissao("cadastros.gerenciar");
-  const existente = await db.holiday.findUnique({ where: { id }, select: { date: true } });
-  if (!existente) return { erro: "Feriado não encontrado." };
+  const lidos = z.array(z.string().min(1)).min(1).max(MAX_DIAS_FERIADO).safeParse(ids);
+  if (!lidos.success) return { erro: "Feriado não encontrado." };
+  const existentes = await db.holiday.findMany({ where: { id: { in: lidos.data } }, select: { id: true, date: true } });
+  if (existentes.length === 0) return { erro: "Feriado não encontrado." };
 
-  await db.holiday.delete({ where: { id } });
+  await db.holiday.deleteMany({ where: { id: { in: existentes.map((e) => e.id) } } });
+  const datas = existentes.map((e) => e.date.toISOString().slice(0, 10)).sort();
   await registrarAuditoria({
     atorId: ator.id,
     acao: "feriado.excluido",
     entidade: "holiday",
-    entidadeId: id,
-    resumo: { data: existente.date.toISOString().slice(0, 10) },
+    entidadeId: existentes[0].id,
+    resumo: { inicio: datas[0], fim: datas.at(-1), dias: datas.length },
   });
   revalidatePath(CAMINHO);
   return { ok: "Feriado excluído." };
