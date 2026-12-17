@@ -476,8 +476,8 @@ async function semearAvaliacao() {
             : {
                 create: versao.questions.map((q, j) => ({
                   questionId: q.id,
-                  // 2 a 5, variando por residente, avaliador e pergunta (fictício).
-                  score: 2 + ((i * 2 + j + a.email.length) % 4),
+                  // 5 a 10, variando por residente, avaliador e pergunta (fictício).
+                  score: 5 + ((i * 2 + j + a.email.length) % 6),
                 })),
               },
         },

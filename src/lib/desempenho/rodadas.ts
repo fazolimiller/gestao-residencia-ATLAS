@@ -23,8 +23,8 @@ export function situacaoRodada(
 }
 
 /**
- * Normaliza uma média da escala de 1 a 5 para a escala de 0 a 10 (linear):
- * 1 → 0; 2 → 2,5; 3 (Regular) → 5; 4 → 7,5; 5 → 10. Arredonda para duas casas.
+ * Normaliza uma média da escala de 1 a 5 (Feedback) para a escala de 0 a 10 (linear):
+ * 1 → 0; 2 → 2,5; 3 → 5; 4 → 7,5; 5 → 10. Arredonda para duas casas.
  */
 export function likertParaNota(media: number): number {
   return arredondar((media - 1) * 2.5);
@@ -32,9 +32,9 @@ export function likertParaNota(media: number): number {
 
 /**
  * Nota Ético-profissional (0 a 10) a partir das avaliações de um residente.
- * A nota de cada avaliador é a média dos pontos (1 a 5); a do residente é a média ponderada entre
- * os avaliadores (peso da coordenação e peso do preceptor nos parâmetros), normalizada para 0 a 10.
- * Sem nenhuma avaliação, não há nota.
+ * A nota de cada avaliador é a média dos pontos (1 a 10); a do residente é a média ponderada entre
+ * os avaliadores (peso da coordenação e peso do preceptor nos parâmetros), sem conversão: a nota é a
+ * própria média (arredondada para duas casas). Sem nenhuma avaliação, não há nota.
  */
 export function notaEticaPonderada(
   avaliacoes: { papel: PapelAvaliador; notas: number[] }[],
@@ -52,7 +52,7 @@ export function notaEticaPonderada(
     quantidade++;
   }
   if (somaPesos === 0) return { nota: null, avaliacoes: 0 };
-  return { nota: likertParaNota(soma / somaPesos), avaliacoes: quantidade };
+  return { nota: arredondar(soma / somaPesos), avaliacoes: quantidade };
 }
 
 /**
@@ -81,15 +81,15 @@ export function progressoRodada(
   return { esperadas, feitas, completa: esperadas > 0 && feitas === esperadas, faltamPorRespondente };
 }
 
-/** Lê as notas (1 a 5) de todas as perguntas; devolve a primeira pergunta sem nota válida (1, 2, 3...). */
-export function lerNotasLikert(
+/** Lê as notas (1 a 10) da Avaliação; devolve a primeira pergunta sem nota válida (1, 2, 3...). */
+export function lerNotasAvaliacao(
   quantidade: number,
   valor: (posicao: number) => unknown,
 ): { ok: number[] } | { faltando: number } {
   const notas: number[] = [];
   for (let i = 1; i <= quantidade; i++) {
     const v = valor(i);
-    const n = typeof v === "string" && /^[1-5]$/.test(v) ? Number(v) : NaN;
+    const n = typeof v === "string" && /^(?:[1-9]|10)$/.test(v) ? Number(v) : NaN;
     if (!Number.isInteger(n)) return { faltando: i };
     notas.push(n);
   }

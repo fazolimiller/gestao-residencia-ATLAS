@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   AVISOS_FIXOS,
   ESCALA_FREQUENCIA,
-  ESCALA_LIKERT,
+  ESCALA_AVALIACAO,
   aceitaNaoObservei,
   aceitaPerguntaAberta,
+  gruposPorSecao,
   mesmoConteudo,
   partesDaDescricao,
   tipoDoSlug,
@@ -30,8 +31,13 @@ describe("validação do formulário", () => {
         instrucoes: "Avalie de 1 a 5.",
         permiteComentario: true,
         perguntas: [
-          { tipo: "nota", titulo: "Supervisão e acessibilidade", descricao: "Envolvimento do staff.\nEstá disponível." },
-          { tipo: "nota", titulo: "Profissionalismo e ética", descricao: null },
+          {
+            tipo: "nota",
+            titulo: "Supervisão e acessibilidade",
+            descricao: "Envolvimento do staff.\nEstá disponível.",
+            secao: null,
+          },
+          { tipo: "nota", titulo: "Profissionalismo e ética", descricao: null, secao: null },
         ],
       },
     });
@@ -92,13 +98,38 @@ describe("descrição da pergunta", () => {
 });
 
 describe("demais regras", () => {
-  it("escala de 1 a 5 com os rótulos combinados", () => {
-    expect(ESCALA_LIKERT.map((e) => `${e.valor} ${e.rotulo}`)).toEqual([
-      "1 Muito insatisfatório",
-      "2 Insatisfatório",
-      "3 Regular",
-      "4 Bom",
-      "5 Excelente",
+  it("Avaliação de 1 a 10, com rótulo só nas pontas", () => {
+    expect(ESCALA_AVALIACAO.map((e) => e.valor)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(ESCALA_AVALIACAO[0].rotulo).toBe("Muito insatisfatório");
+    expect(ESCALA_AVALIACAO[9].rotulo).toBe("Excelente");
+    expect(ESCALA_AVALIACAO.slice(1, 9).every((e) => e.rotulo === "")).toBe(true);
+  });
+
+  it("seção: limpa espaços, vazia vira nula e tem limite de tamanho", () => {
+    const r = validarFormulario({
+      ...base,
+      perguntas: [
+        { titulo: "Aa", descricao: "", secao: "  Avaliação   psicomotora " },
+        { titulo: "Bb", descricao: "", secao: "   " },
+      ],
+    });
+    expect("ok" in r && r.ok.perguntas.map((p) => p.secao)).toEqual(["Avaliação psicomotora", null]);
+    expect(
+      validarFormulario({ ...base, perguntas: [{ titulo: "Abc", descricao: "", secao: "x".repeat(121) }] }),
+    ).toHaveProperty("erro");
+  });
+
+  it("agrupa perguntas seguidas da mesma seção, mantendo a posição de cada uma", () => {
+    const grupos = gruposPorSecao([
+      { t: "a", secao: "Psicomotora" },
+      { t: "b", secao: "Psicomotora" },
+      { t: "c", secao: "Comportamental" },
+      { t: "d", secao: null },
+    ]);
+    expect(grupos.map((g) => [g.secao, g.perguntas.map((p) => `${p.pergunta.t}${p.indice}`)])).toEqual([
+      ["Psicomotora", ["a0", "b1"]],
+      ["Comportamental", ["c2"]],
+      [null, ["d3"]],
     ]);
   });
 
@@ -109,11 +140,12 @@ describe("demais regras", () => {
   });
 
   it("compara conteúdos", () => {
-    const a: ConteudoFormulario = { titulo: "T", instrucoes: null, permiteComentario: true, perguntas: [{ tipo: "nota", titulo: "P", descricao: null }] };
+    const a: ConteudoFormulario = { titulo: "T", instrucoes: null, permiteComentario: true, perguntas: [{ tipo: "nota", titulo: "P", descricao: null, secao: null }] };
     expect(mesmoConteudo(a, { ...a })).toBe(true);
     expect(mesmoConteudo(a, { ...a, permiteComentario: false })).toBe(false);
-    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "nota", titulo: "P", descricao: "x" }] })).toBe(false);
-    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "aberta", titulo: "P", descricao: null }] })).toBe(false);
+    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "nota", titulo: "P", descricao: "x", secao: null }] })).toBe(false);
+    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "aberta", titulo: "P", descricao: null, secao: null }] })).toBe(false);
+    expect(mesmoConteudo(a, { ...a, perguntas: [{ tipo: "nota", titulo: "P", descricao: null, secao: "S" }] })).toBe(false);
   });
 });
 

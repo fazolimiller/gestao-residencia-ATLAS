@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   lerComentario,
-  lerNotasLikert,
+  lerNotasAvaliacao,
   notaEticaPonderada,
   progressoRodada,
   likertParaNota,
@@ -18,35 +18,35 @@ import {
 const PESOS = { pesoCoordenador: 10, pesoPreceptor: 1 };
 
 describe("nota Ético-profissional", () => {
-  it("normaliza a escala de 1 a 5 para 0 a 10 (1 → 0; 3 → 5; 5 → 10)", () => {
+  it("o Feedback normaliza a escala de 1 a 5 para 0 a 10 (1 → 0; 3 → 5; 5 → 10)", () => {
     expect([1, 2, 3, 4, 5].map(likertParaNota)).toEqual([0, 2.5, 5, 7.5, 10]);
   });
 
-  it("média dos pontos de cada avaliador, normalizada para 0 a 10", () => {
-    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [5, 5, 5] }], PESOS)).toEqual({ nota: 10, avaliacoes: 1 });
-    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [1, 1] }], PESOS)).toEqual({ nota: 0, avaliacoes: 1 });
-    // Média 3,6667 → (3,6667 − 1) × 2,5 = 6,67.
-    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [4, 3, 4, 4, 3, 4] }], PESOS).nota).toBe(6.67);
+  it("a nota é a média dos pontos (1 a 10), sem conversão", () => {
+    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [10, 10, 10] }], PESOS)).toEqual({ nota: 10, avaliacoes: 1 });
+    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [1, 1] }], PESOS)).toEqual({ nota: 1, avaliacoes: 1 });
+    // Média 7,6667 → 7,67.
+    expect(notaEticaPonderada([{ papel: "PRECEPTOR", notas: [8, 7, 8, 8, 7, 8] }], PESOS).nota).toBe(7.67);
   });
 
   it("avaliação da coordenação pesa 10 vezes a de um preceptor", () => {
-    // Coordenador dá média 5 e dois preceptores dão média 3: (5×10 + 3 + 3) / 12 = 4,6667 → 9,17.
+    // Coordenador dá média 9 e dois preceptores dão média 6: (9×10 + 6 + 6) / 12 = 8,5.
     const r = notaEticaPonderada(
       [
-        { papel: "COORDINATOR", notas: [5, 5] },
-        { papel: "PRECEPTOR", notas: [3, 3] },
-        { papel: "PRECEPTOR", notas: [3, 3] },
+        { papel: "COORDINATOR", notas: [9, 9] },
+        { papel: "PRECEPTOR", notas: [6, 6] },
+        { papel: "PRECEPTOR", notas: [6, 6] },
       ],
       PESOS,
     );
-    expect(r).toEqual({ nota: 9.17, avaliacoes: 3 });
+    expect(r).toEqual({ nota: 8.5, avaliacoes: 3 });
   });
 
   it("usa os pesos configurados", () => {
     const r = notaEticaPonderada(
       [
-        { papel: "COORDINATOR", notas: [5] },
-        { papel: "PRECEPTOR", notas: [3] },
+        { papel: "COORDINATOR", notas: [10] },
+        { papel: "PRECEPTOR", notas: [5] },
       ],
       { pesoCoordenador: 1, pesoPreceptor: 1 },
     );
@@ -93,11 +93,13 @@ describe("progresso da rodada", () => {
 });
 
 describe("leitura das respostas", () => {
-  it("exige nota de 1 a 5 em todas as perguntas", () => {
-    const valores: Record<number, string> = { 1: "5", 2: "3", 3: "1" };
-    expect(lerNotasLikert(3, (i) => valores[i])).toEqual({ ok: [5, 3, 1] });
-    expect(lerNotasLikert(3, (i) => (i === 2 ? null : "4"))).toEqual({ faltando: 2 });
-    expect(lerNotasLikert(1, () => "6")).toEqual({ faltando: 1 });
+  it("exige nota de 1 a 10 em todas as perguntas da Avaliação", () => {
+    const valores: Record<number, string> = { 1: "10", 2: "6", 3: "1" };
+    expect(lerNotasAvaliacao(3, (i) => valores[i])).toEqual({ ok: [10, 6, 1] });
+    expect(lerNotasAvaliacao(3, (i) => (i === 2 ? null : "4"))).toEqual({ faltando: 2 });
+    expect(lerNotasAvaliacao(1, () => "11")).toEqual({ faltando: 1 });
+    expect(lerNotasAvaliacao(1, () => "0")).toEqual({ faltando: 1 });
+    expect(lerNotasAvaliacao(1, () => "7.5")).toEqual({ faltando: 1 });
   });
 
   it("comentário opcional", () => {

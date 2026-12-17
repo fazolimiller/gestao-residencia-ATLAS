@@ -271,6 +271,7 @@ const esquemaConteudo = z.object({
         tipo: z.enum(["nota", "aberta"]).optional(),
         titulo: z.string().max(1000),
         descricao: z.string().max(5000),
+        secao: z.string().max(1000).optional(),
       }),
     )
     .max(100),
@@ -308,6 +309,7 @@ export async function salvarRascunhoFormulario(
       kind: p.tipo === "aberta" ? ("TEXT" as const) : ("SCALE" as const),
       title: p.titulo,
       description: p.descricao,
+      section: p.secao,
     }));
     if (rascunho) {
       await tx.formQuestion.deleteMany({ where: { versionId: rascunho.id } });
