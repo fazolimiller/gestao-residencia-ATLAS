@@ -2,17 +2,15 @@
 
 import Link from "next/link";
 import { useFormulario } from "@/lib/use-formulario";
-import { naoAvaliarResidente, salvarAvaliacao } from "@/server/rodadas-acoes";
+import { salvarAvaliacao } from "@/server/rodadas-acoes";
 import type { ConteudoFormulario } from "@/lib/desempenho/formularios";
 import { FormularioLikert, type RespostaAnterior } from "@/components/desempenho/formulario-likert";
-import { BotaoAcao } from "@/components/ui/botao-acao";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { Erro } from "@/components/ui/campos";
 
 export function RespostaAvaliacao({
   rodadaId,
   residenteId,
-  nomeResidente,
   conteudo,
   respostas,
   comentario,
@@ -21,7 +19,6 @@ export function RespostaAvaliacao({
 }: {
   rodadaId: string;
   residenteId: string;
-  nomeResidente: string;
   conteudo: ConteudoFormulario;
   respostas?: RespostaAnterior[];
   comentario: string | null;
@@ -76,14 +73,6 @@ export function RespostaAvaliacao({
         >
           Salvar avaliação
         </button>
-        <BotaoAcao
-          acao={naoAvaliarResidente.bind(null, rodadaId, residenteId)}
-          rotulo="Não avaliar este residente"
-          variante="discreto"
-          mostrarSucesso
-          tituloConfirmacao="Não avaliar este residente?"
-          confirmacao={`Você não dará notas a ${nomeResidente} neste quadrimestre. Enquanto a rodada estiver aberta, você pode voltar e avaliar.`}
-        />
       </div>
     </form>
   );

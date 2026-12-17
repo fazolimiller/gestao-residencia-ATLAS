@@ -80,7 +80,6 @@ export default async function AvaliarResidente({
         <RespostaAvaliacao
           rodadaId={rodada.id}
           residenteId={residente.id}
-          nomeResidente={residente.nome}
           conteudo={rodada.conteudo}
           key={residente.id}
           respostas={minha && !minha.pulou && !minha.mantida ? minha.itens : undefined}
