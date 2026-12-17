@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { domingoDePascoa, feriadosNacionais } from "@/lib/escala/feriados";
+import { agruparFeriados, diasDoPeriodo, domingoDePascoa, feriadosNacionais } from "@/lib/escala/feriados";
 
 describe("domingoDePascoa", () => {
   it("calcula datas conhecidas", () => {
@@ -30,5 +30,41 @@ describe("feriadosNacionais", () => {
     const datas = lista.map((f) => f.data);
     expect([...datas].sort()).toEqual(datas);
     expect(new Set(datas).size).toBe(datas.length);
+  });
+});
+
+describe("diasDoPeriodo", () => {
+  it("devolve um dia só quando não há fim", () => {
+    expect(diasDoPeriodo("2026-07-09", "")).toEqual(["2026-07-09"]);
+    expect(diasDoPeriodo("2026-07-09", "2026-07-09")).toEqual(["2026-07-09"]);
+  });
+  it("inclui início e fim e atravessa a virada de mês", () => {
+    expect(diasDoPeriodo("2026-06-29", "2026-07-02")).toEqual(["2026-06-29", "2026-06-30", "2026-07-01", "2026-07-02"]);
+  });
+  it("recusa fim antes do início e período longo demais", () => {
+    expect(diasDoPeriodo("2026-07-09", "2026-07-08")).toBeNull();
+    expect(diasDoPeriodo("2026-01-01", "2026-03-01")).toBeNull();
+    expect(diasDoPeriodo("2026-01-01", "2026-01-31")).toHaveLength(31);
+  });
+});
+
+describe("agruparFeriados", () => {
+  it("junta dias locais seguidos de mesmo nome e mantém os nacionais separados", () => {
+    const grupos = agruparFeriados([
+      { id: "a", dia: "2026-02-16", nome: "Carnaval (segunda-feira)", origem: "NACIONAL" },
+      { id: "b", dia: "2026-02-17", nome: "Carnaval (terça-feira)", origem: "NACIONAL" },
+      { id: "c", dia: "2026-07-08", nome: "Festa da cidade", origem: "LOCAL" },
+      { id: "d", dia: "2026-07-09", nome: "Festa da cidade", origem: "LOCAL" },
+      { id: "e", dia: "2026-07-10", nome: "Festa da cidade", origem: "LOCAL" },
+      { id: "f", dia: "2026-07-12", nome: "Festa da cidade", origem: "LOCAL" },
+      { id: "g", dia: "2026-07-13", nome: "Outro", origem: "LOCAL" },
+    ]);
+    expect(grupos.map((g) => [g.ids, g.inicio, g.fim])).toEqual([
+      [["a"], "2026-02-16", "2026-02-16"],
+      [["b"], "2026-02-17", "2026-02-17"],
+      [["c", "d", "e"], "2026-07-08", "2026-07-10"],
+      [["f"], "2026-07-12", "2026-07-12"],
+      [["g"], "2026-07-13", "2026-07-13"],
+    ]);
   });
 });

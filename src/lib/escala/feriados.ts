@@ -63,3 +63,44 @@ export function origemFeriado(dataIso: string): "NACIONAL" | "LOCAL" {
   const ano = Number(dataIso.slice(0, 4));
   return feriadosNacionais(ano).some((f) => f.data === dataIso) ? "NACIONAL" : "LOCAL";
 }
+
+/**
+ * Dias de um período de feriado, de `inicio` a `fim` (aaaa-mm-dd, ambos inclusos). `fim` vazio ou
+ * igual a `inicio` = um dia só. Devolve `null` se o fim vier antes do início ou se o período passar
+ * de `maxDias` (trava contra erro de digitação, não é regra da residência).
+ */
+export function diasDoPeriodo(inicio: string, fim: string | null | undefined, maxDias = 31): string[] | null {
+  const a = Date.parse(`${inicio}T00:00:00Z`);
+  const b = Date.parse(`${fim || inicio}T00:00:00Z`);
+  if (Number.isNaN(a) || Number.isNaN(b) || b < a) return null;
+  const total = Math.round((b - a) / 86_400_000) + 1;
+  if (total > maxDias) return null;
+  return Array.from({ length: total }, (_, i) => new Date(a + i * 86_400_000).toISOString().slice(0, 10));
+}
+
+export type FeriadoDoDia = { id: string; dia: string; nome: string; origem: "NACIONAL" | "LOCAL" };
+export type GrupoFeriado = { ids: string[]; inicio: string; fim: string; nome: string; origem: "NACIONAL" | "LOCAL" };
+
+/**
+ * Junta em um período os feriados locais de dias seguidos com o mesmo nome (cadastrados juntos como
+ * período). Os nacionais ficam sempre um por dia. A lista deve vir em ordem de data.
+ */
+export function agruparFeriados(lista: FeriadoDoDia[]): GrupoFeriado[] {
+  const grupos: GrupoFeriado[] = [];
+  for (const f of lista) {
+    const ultimo = grupos.at(-1);
+    const seguinte =
+      ultimo &&
+      f.origem === "LOCAL" &&
+      ultimo.origem === "LOCAL" &&
+      ultimo.nome === f.nome &&
+      Date.parse(`${f.dia}T00:00:00Z`) - Date.parse(`${ultimo.fim}T00:00:00Z`) === 86_400_000;
+    if (seguinte) {
+      ultimo.ids.push(f.id);
+      ultimo.fim = f.dia;
+    } else {
+      grupos.push({ ids: [f.id], inicio: f.dia, fim: f.dia, nome: f.nome, origem: f.origem });
+    }
+  }
+  return grupos;
+}

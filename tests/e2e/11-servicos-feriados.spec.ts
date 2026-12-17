@@ -38,8 +38,8 @@ test("feriados: o calendário do ano separa nacional de local; o local entra e s
   await lista.getByRole("button", { name: "Importar nacionais de 2031" }).click();
   await expect(lista.getByRole("listitem").filter({ hasText: "Natal" })).toContainText("Nacional");
 
-  await page.getByLabel("Data").fill("09/07/2031");
-  await page.getByLabel("Nome do feriado").fill("Feriado municipal de teste");
+  await page.getByLabel("De", { exact: true }).fill("09/07/2031");
+  await page.getByLabel("Nome", { exact: true }).fill("Feriado municipal de teste");
   await page.getByRole("button", { name: "Adicionar" }).click();
   const local = lista.getByRole("listitem").filter({ hasText: "Feriado municipal de teste" });
   await expect(local).toContainText("Local");
@@ -47,6 +47,31 @@ test("feriados: o calendário do ano separa nacional de local; o local entra e s
   await local.getByRole("button", { name: "Excluir" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
   await expect(local).toHaveCount(0);
+});
+
+test("feriados: o local pode ser um período, listado em uma linha e excluído de uma vez", async ({ page }) => {
+  await entrarComoAdmin(page);
+  await irPara(page, "/escalas/cadastros?aba=feriados&ano=2031");
+
+  const lista = page.getByRole("region", { name: "Feriados" });
+  await page.getByLabel("De", { exact: true }).fill("14/08/2031");
+  await page.getByLabel(/^Até/).fill("16/08/2031");
+  await page.getByLabel("Nome", { exact: true }).fill("Festa da cidade de teste");
+  await page.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Feriado cadastrado em 3 dias." })).toBeVisible();
+  const periodo = lista.getByRole("listitem").filter({ hasText: "Festa da cidade de teste" });
+  await expect(periodo).toHaveCount(1);
+  await expect(periodo).toContainText("até 16/08 · 3 dias");
+
+  // Dia já ocupado por outro feriado: nada é gravado.
+  await page.getByLabel("De", { exact: true }).fill("15/08/2031");
+  await page.getByLabel("Nome", { exact: true }).fill("Outro feriado de teste");
+  await page.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Já existe um feriado em 15/08/2031." })).toBeVisible();
+
+  await periodo.getByRole("button", { name: "Excluir" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
+  await expect(periodo).toHaveCount(0);
 });
 
 test("residente não acessa Serviços e feriados", async ({ page }) => {
