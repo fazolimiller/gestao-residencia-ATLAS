@@ -14,12 +14,13 @@ export type TipoNotificacao =
   | "ATTENDANCE_PENDING"
   | "ATTENDANCE_REVIEWED"
   | "SCHEDULE_CHANGED"
-  | "SCHEDULE_EDIT_GRANTED";
+  | "SCHEDULE_EDIT_GRANTED"
+  | "FEEDBACK_FINALIZED";
 
 /** Cria a mesma notificação para vários usuários. */
 export async function notificar(
   destinatarios: string[],
-  n: { tipo: TipoNotificacao; mensagem: string; link?: string },
+  n: { tipo: TipoNotificacao; mensagem: string; link?: string; expiraEm?: Date },
 ) {
   let unicos = [...new Set(destinatarios)];
   if (unicos.length === 0) return;
@@ -31,8 +32,13 @@ export async function notificar(
     if (unicos.length === 0) return;
   }
   await db.notification.createMany({
-    data: unicos.map((userId) => ({ userId, type: n.tipo, message: n.mensagem, link: n.link })),
+    data: unicos.map((userId) => ({ userId, type: n.tipo, message: n.mensagem, link: n.link, expiresAt: n.expiraEm })),
   });
+}
+
+/** Filtro das notificações que ainda valem (sem validade ou com validade no futuro). */
+export function notificacaoVigente(agora: Date) {
+  return { OR: [{ expiresAt: null }, { expiresAt: { gt: agora } }] };
 }
 
 export async function idsPorPerfil(perfis: ("COORDINATOR" | "PRECEPTOR" | "RESIDENT")[]): Promise<string[]> {

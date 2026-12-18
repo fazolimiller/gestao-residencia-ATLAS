@@ -20,6 +20,8 @@ import {
   rotuloQuadrimestre,
   situacaoDoQuadrimestre,
   validarParametros,
+  fimDoAvisoFeedback,
+  MESES_AVISO_FEEDBACK,
 } from "@/lib/desempenho/regras";
 
 describe("quadrimestres do ano da residência (março a fevereiro)", () => {
@@ -159,5 +161,16 @@ describe("período da rodada (quadrimestre na Avaliação, semestre no Feedback)
     expect(lerChavePeriodo("FEEDBACK", "2026-2")).toEqual({ anoResidencia: 2026, numero: 2 });
     expect(lerChavePeriodo("FEEDBACK", "2026-0")).toBeNull();
     expect(lerChavePeriodo("FEEDBACK", "abc")).toBeNull();
+  });
+});
+
+describe("fimDoAvisoFeedback", () => {
+  it("dura 6 meses", () => {
+    expect(MESES_AVISO_FEEDBACK).toBe(6);
+    expect(fimDoAvisoFeedback(new Date("2026-12-18T11:00:00Z")).toISOString()).toBe("2027-06-18T11:00:00.000Z");
+  });
+
+  it("usa o último dia do mês quando o dia não existe", () => {
+    expect(fimDoAvisoFeedback(new Date("2026-08-31T15:00:00Z")).toISOString()).toBe("2027-02-28T15:00:00.000Z");
   });
 });

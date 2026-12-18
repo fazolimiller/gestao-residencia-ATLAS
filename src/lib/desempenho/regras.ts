@@ -240,3 +240,17 @@ export function validarParametros(entrada: {
   }
   return { ok: { notaMinima, pesoCoordenador: pesos[0], pesoPreceptor: pesos[1] } };
 }
+
+/** Por quantos meses o aviso "Feedback finalizado" fica no sino do staff (lido ou não). */
+export const MESES_AVISO_FEEDBACK = 6;
+
+/** Fim do aviso: o mesmo dia, `meses` depois (ou o último dia do mês, se ele não tiver esse dia). */
+export function fimDoAvisoFeedback(finalizadoEm: Date, meses = MESES_AVISO_FEEDBACK): Date {
+  const fim = new Date(finalizadoEm);
+  const dia = fim.getUTCDate();
+  fim.setUTCDate(1);
+  fim.setUTCMonth(fim.getUTCMonth() + meses);
+  const ultimoDia = new Date(Date.UTC(fim.getUTCFullYear(), fim.getUTCMonth() + 1, 0)).getUTCDate();
+  fim.setUTCDate(Math.min(dia, ultimoDia));
+  return fim;
+}
