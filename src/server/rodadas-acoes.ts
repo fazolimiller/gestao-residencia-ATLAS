@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { idsPorPerfil, notificar } from "@/lib/notificacoes";
 import type { Prisma } from "@/generated/prisma/client";
 import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import {
@@ -26,6 +27,7 @@ import {
 import { ANOS_RESIDENTE } from "@/lib/desempenho/notas";
 import {
   anosOferecidos,
+  fimDoAvisoFeedback,
   formatarNota,
   lerChavePeriodo,
   lerNota,
@@ -117,12 +119,32 @@ export async function abrirRodada(tipo: TipoFormulario, _: EstadoRodada, dados: 
 }
 
 /**
+ * Feedback finalizado: o staff (preceptores e coordenação, menos quem finalizou) recebe um aviso no
+ * sino de que o resultado já pode ser visto. O aviso some sozinho depois de 6 meses.
+ */
+async function avisarFeedbackFinalizado(id: string, finalizadorId: string) {
+  const rodada = await carregarRodada(id, hojeBrasil());
+  if (!rodada) return;
+  const staff = await idsPorPerfil(["COORDINATOR", "PRECEPTOR"]);
+  await notificar(
+    staff.filter((s) => s !== finalizadorId),
+    {
+      tipo: "FEEDBACK_FINALIZED",
+      mensagem: `O Feedback do ${rodada.rotulo} foi finalizado: o seu resultado já pode ser visto.`,
+      link: "/desempenho/feedback",
+      expiraEm: fimDoAvisoFeedback(new Date()),
+    },
+  );
+}
+
+/**
  * A coordenação finaliza a rodada. Na Avaliação, pode ser antes de todos responderem. No Feedback, só
  * depois de aprovar ou invalidar cada resposta recebida; ao finalizar, cada preceptor passa a ver o
  * próprio resultado.
  */
 export async function finalizarRodada(id: string): Promise<EstadoRodada> {
   const ator = await exigirPermissao("desempenho.gerenciar");
+  let ehFeedback = false;
   const erro = await db.$transaction(async (tx) => {
     const rodada = await tx.formRound.findUnique({ where: { id }, select: { kind: true, status: true } });
     if (!rodada) return "Rodada não encontrada.";
@@ -136,10 +158,12 @@ export async function finalizarRodada(id: string): Promise<EstadoRodada> {
       where: { id, status: "OPEN" },
       data: { status: "FINALIZED", finalizedAt: new Date(), finalizedById: ator.id },
     });
+    ehFeedback = rodada.kind === "FEEDBACK";
     return r.count === 0 ? "Esta rodada já está finalizada." : null;
   });
   if (erro) return { erro };
   await registrarAuditoria({ atorId: ator.id, acao: "rodada.finalizada", entidade: "form_round", entidadeId: id });
+  if (ehFeedback) await avisarFeedbackFinalizado(id, ator.id);
   revalidar();
   return { ok: "Rodada finalizada." };
 }

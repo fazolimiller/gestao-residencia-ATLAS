@@ -57,6 +57,8 @@ export async function excluirDadosVencidos(hoje: string): Promise<Record<string,
   contar("trocas", (await db.swapRequest.deleteMany({ where: { createdAt: { lt: limite } } })).count);
   contar("avisos", (await db.announcement.deleteMany({ where: { publishedAt: { lt: limite } } })).count);
   contar("notificacoes", (await db.notification.deleteMany({ where: { createdAt: { lt: limite } } })).count);
+  // Notificações com validade (ex.: Feedback finalizado, 6 meses) saem assim que vencem.
+  contar("notificacoesVencidas", (await db.notification.deleteMany({ where: { expiresAt: { lt: new Date() } } })).count);
 
   // Desempenho: notas, rodadas de Avaliação e Feedback (com as respostas), ocorrências e faltas.
   contar("notas", (await db.termGrade.deleteMany({ where: { updatedAt: { lt: limite } } })).count);

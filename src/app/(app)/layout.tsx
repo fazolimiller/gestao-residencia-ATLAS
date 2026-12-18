@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { exigirUsuario } from "@/lib/auth/sessao";
 import { db } from "@/lib/db";
+import { notificacaoVigente } from "@/lib/notificacoes";
 import { prazosVencidos } from "@/lib/cientifico/servidor";
 import { hojeBrasil } from "@/lib/datas";
 import { pendenciasDesempenho } from "@/lib/desempenho/pendencias";
@@ -33,14 +34,15 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   }
   const usuario = await exigirUsuario();
 
+  const vigente = notificacaoVigente(new Date());
   const [recentes, naoLidas, prazos, desempenho, faltasPendentes] = await Promise.all([
     db.notification.findMany({
-      where: { userId: usuario.id },
+      where: { userId: usuario.id, ...vigente },
       orderBy: { createdAt: "desc" },
       take: 15,
       select: { id: true, message: true, link: true, readAt: true, createdAt: true },
     }),
-    db.notification.count({ where: { userId: usuario.id, readAt: null } }),
+    db.notification.count({ where: { userId: usuario.id, readAt: null, ...vigente } }),
     prazosVencidos(usuario.id, usuario.perfil),
     pendenciasDesempenho(usuario.id, usuario.perfil, hojeBrasil()),
     podeFazer(usuario.perfil, "faltas.apreciar") ? contarPendentesFaltas() : Promise.resolve(0),
