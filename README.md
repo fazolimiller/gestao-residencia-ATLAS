@@ -125,4 +125,4 @@ Hospedagem: **Google Cloud Run** (app, publicado a cada push na `main` pelo `Doc
 
 ## Licença
 
-© 2026 Miller Fazoli Lambert. Todos os direitos reservados. Veja o arquivo [LICENSE](LICENSE).
+© 2026 Residência Médica - Santa Casa de São José dos Campos. Todos os direitos reservados. Veja o arquivo [LICENSE](LICENSE).
