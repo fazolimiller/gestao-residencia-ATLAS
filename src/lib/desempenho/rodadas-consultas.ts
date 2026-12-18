@@ -6,11 +6,13 @@ import { obterParametros, residentesDoQuadrimestre, type ResidenteLancamento } f
 import type { ConteudoFormulario, TipoPergunta } from "./formularios";
 import {
   avaliacaoAnterior,
+  avaliacaoParaResidente,
   notaEticaPonderada,
   progressoRodada,
   resultadoFeedback,
   resumoJulgamento,
   situacaoRodada,
+  type AvaliacaoDoResidente,
   type Julgamento,
   type PapelAvaliador,
   type RespostaPergunta,
@@ -292,6 +294,46 @@ export async function mediasAnteriores(
     }
   }
   return medias;
+}
+
+/**
+ * Avaliações recebidas por um residente, só das rodadas com notas publicadas e não arquivadas, da
+ * mais recente para a mais antiga. NUNCA devolve quem avaliou: só médias por pergunta e comentários.
+ */
+export async function avaliacoesRecebidas(
+  residenteId: string,
+  hoje: string,
+): Promise<{ rodada: RodadaResumo; perguntas: string[]; resultado: AvaliacaoDoResidente }[]> {
+  const rodadas = await db.formRound.findMany({
+    where: {
+      kind: "EVALUATION",
+      gradesPublishedAt: { not: null },
+      archivedAt: null,
+      responses: { some: { targetId: residenteId, skipped: false } },
+    },
+    select: { id: true },
+    orderBy: [{ academicYear: "desc" }, { period: "desc" }],
+  });
+  const lista = await Promise.all(
+    rodadas.map(async ({ id }) => {
+      const rodada = await carregarRodada(id, hoje);
+      if (!rodada) return null;
+      const respostas = await respostasDaRodada(rodada, { alvo: residenteId });
+      const indicesNota = rodada.perguntas.flatMap((p, i) => (p.tipo === "nota" ? [i] : []));
+      const resultado = avaliacaoParaResidente(
+        indicesNota.length,
+        respostas.map((r) => ({
+          pulou: r.pulou,
+          mantida: r.mantida !== null,
+          notasPorPergunta: indicesNota.map((i) => r.itens[i].nota),
+          comentario: r.comentario,
+        })),
+      );
+      const perguntas = indicesNota.map((i) => rodada.perguntas[i].titulo);
+      return { rodada: rodada as RodadaResumo, perguntas, resultado };
+    }),
+  );
+  return lista.filter((x) => x !== null);
 }
 
 // ---------------------------------------------------------------------------

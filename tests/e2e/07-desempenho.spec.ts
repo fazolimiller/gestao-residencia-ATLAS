@@ -176,7 +176,7 @@ test("formulários versionados: coordenação edita o rascunho, publica a versã
     "Respeita o Código de Ética",
   );
   await expect(comportamental.getByRole("group", { name: "6. Ética e profissionalismo" }).getByRole("radio")).toHaveCount(10);
-  await expect(previa.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
+  await expect(previa.getByText(/O residente avaliado vê só a média de cada pergunta/)).toBeVisible();
 
   // Título repetido é recusado.
   await admin.getByRole("button", { name: "Adicionar pergunta" }).click();
@@ -280,7 +280,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   const listaPreceptor = preceptor.url();
   await linhaResidente(preceptor, "Residente R2 2").getByRole("link", { name: "Avaliar Residente R2 2" }).click();
   await expect(preceptor.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
-  await expect(preceptor.getByText("Só você e a coordenação veem a sua avaliação.")).toBeVisible();
+  await expect(preceptor.getByText(/O residente avaliado vê só a média de cada pergunta/)).toBeVisible();
   await marcarTodas(preceptor, 8);
   await preceptor.getByLabel("Comentário (opcional)").fill("Muito pontual.");
   await preceptor.getByRole("button", { name: "Salvar avaliação" }).click();
@@ -325,6 +325,15 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await expect(
     residente.getByRole("table").getByRole("row", { name: new RegExp(`^${atual.numero}º Quadrimestre`) }),
   ).toContainText("9,50");
+  // Também vê a média de cada pergunta (8 e 9 → 8,50) e o comentário na íntegra, sem saber quem avaliou.
+  const suas = residente.getByRole("region", { name: "Suas avaliações" });
+  await expect(suas).toContainText("2 avaliações recebidas");
+  await expect(suas).toContainText("8,50");
+  await expect(suas).toContainText("Muito pontual.");
+  await expect(suas).not.toContainText("Preceptor Três");
+  // E foi avisado no sino quando a coordenação publicou.
+  await residente.getByRole("button", { name: /Notificações/ }).first().click();
+  await expect(residente.getByText(/A Avaliação do .* foi concluída/)).toBeVisible();
   await residente.goto("/desempenho/avaliacao");
   await expect(residente).toHaveURL(/acesso=negado/);
 

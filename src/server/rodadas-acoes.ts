@@ -381,6 +381,19 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
     await tx.formRound.update({ where: { id: roundId }, data: { gradesPublishedAt: new Date() } });
   });
 
+  // Primeira publicação: cada residente com nota é avisado no sino (por 6 meses, como no Feedback).
+  if (rodada.notasPublicadasEm === null) {
+    await notificar(
+      gravar.map((g) => g.residenteId),
+      {
+        tipo: "EVALUATION_PUBLISHED",
+        mensagem: `A Avaliação do ${rodada.rotulo} foi concluída: veja no Histórico a sua nota, a média de cada pergunta e os comentários.`,
+        link: "/desempenho/historico",
+        expiraEm: fimDoAvisoFeedback(new Date()),
+      },
+    );
+  }
+
   await registrarAuditoria({
     atorId: ator.id,
     acao: "nota_etica.publicada",

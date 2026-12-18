@@ -16,6 +16,7 @@ import {
   resultadoFeedback,
   resumoJulgamento,
   situacaoRodada,
+  avaliacaoParaResidente,
 } from "@/lib/desempenho/rodadas";
 
 const PESOS = { pesoCoordenador: 10, pesoPreceptor: 1 };
@@ -275,5 +276,36 @@ describe("próximo residente pendente", () => {
   it("ignora o próprio atual e devolve null sem pendentes", () => {
     expect(proximoPendente(ordem, new Set(["b"]), "b")).toBeNull();
     expect(proximoPendente(ordem, new Set(), "a")).toBeNull();
+  });
+});
+
+describe("avaliacaoParaResidente", () => {
+  const r = (notasPorPergunta: (number | null)[], comentario: string | null = null, extra: { pulou?: boolean; mantida?: boolean } = {}) => ({
+    pulou: extra.pulou ?? false,
+    mantida: extra.mantida ?? false,
+    notasPorPergunta,
+    comentario,
+  });
+
+  it("faz a média simples de cada pergunta, sem N/A", () => {
+    const res = avaliacaoParaResidente(2, [r([8, null]), r([9, 7]), r([10, 6])]);
+    expect(res.medias).toEqual([9, 6.5]);
+    expect(res.avaliacoes).toBe(3);
+  });
+
+  it("ignora quem optou por não avaliar e a média mantida nas médias por pergunta", () => {
+    const res = avaliacaoParaResidente(1, [r([6]), r([], "não vi", { pulou: true }), r([], null, { mantida: true })]);
+    expect(res.medias).toEqual([6]);
+    expect(res.avaliacoes).toBe(2);
+    expect(res.comentarios).toEqual([]);
+  });
+
+  it("pergunta sem nenhuma nota fica sem média", () => {
+    expect(avaliacaoParaResidente(1, [r([null])]).medias).toEqual([null]);
+  });
+
+  it("devolve os comentários inteiros, sem vazios e em ordem alfabética", () => {
+    const res = avaliacaoParaResidente(1, [r([8], "  Pontual e cuidadoso.  "), r([9], "   "), r([7], "Atenção aos registros.")]);
+    expect(res.comentarios).toEqual(["Atenção aos registros.", "Pontual e cuidadoso."]);
   });
 });

@@ -15,7 +15,8 @@ export type TipoNotificacao =
   | "ATTENDANCE_REVIEWED"
   | "SCHEDULE_CHANGED"
   | "SCHEDULE_EDIT_GRANTED"
-  | "FEEDBACK_FINALIZED";
+  | "FEEDBACK_FINALIZED"
+  | "EVALUATION_PUBLISHED";
 
 /** Cria a mesma notificação para vários usuários. */
 export async function notificar(

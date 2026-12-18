@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AVISOS_FIXOS,
+  AVISO_COMENTARIO,
   ESCALA_FREQUENCIA,
   ESCALA_AVALIACAO,
   aceitaNaoObservei,
@@ -160,5 +161,8 @@ describe("escala e avisos do Feedback", () => {
 
   it("o aviso do Feedback diz só que o questionário é anônimo", () => {
     expect(AVISOS_FIXOS.FEEDBACK).toEqual(["Este questionário é anônimo."]);
+    expect(AVISO_COMENTARIO.EVALUATION).toMatch(/na íntegra/);
+    expect(AVISO_COMENTARIO.EVALUATION).toMatch(/anônimo/);
+    expect(AVISO_COMENTARIO.FEEDBACK).toBeUndefined();
   });
 });

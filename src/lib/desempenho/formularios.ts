@@ -69,8 +69,16 @@ export function aceitaPerguntaAberta(tipo: TipoFormulario): boolean {
  * transparência sobre quem vê as respostas (LGPD).
  */
 export const AVISOS_FIXOS: Record<TipoFormulario, string[]> = {
-  EVALUATION: ["Só você e a coordenação veem a sua avaliação."],
+  EVALUATION: [
+    "A coordenação vê a sua avaliação com o seu nome. O residente avaliado vê só a média de cada pergunta e os comentários, sem saber quem avaliou.",
+  ],
   FEEDBACK: ["Este questionário é anônimo."],
+};
+
+/** Aviso fixo junto ao campo de comentário (só na Avaliação; não editável pela coordenação). */
+export const AVISO_COMENTARIO: Partial<Record<TipoFormulario, string>> = {
+  EVALUATION:
+    "O residente avaliado terá acesso a este comentário na íntegra depois que as notas forem publicadas. Para ele, o comentário é anônimo; a coordenação vê quem escreveu.",
 };
 
 export const LIMITES = {

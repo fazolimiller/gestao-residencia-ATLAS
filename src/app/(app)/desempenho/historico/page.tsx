@@ -23,6 +23,8 @@ import { podeFazer } from "@/lib/rbac/permissoes";
 import { CabecalhoPagina } from "@/components/ui/cabecalho-pagina";
 import { EtiquetaAno } from "@/components/escala/etiqueta-ano";
 import { HistoricoNotas, Nota } from "@/components/desempenho/historico";
+import { AvaliacoesRecebidas } from "@/components/desempenho/avaliacao-recebida";
+import { avaliacoesRecebidas } from "@/lib/desempenho/rodadas-consultas";
 import { CartoesDimensao, GraficoResidencia, MiniLinha } from "@/components/desempenho/evolucao";
 
 export const metadata: Metadata = { title: "Histórico" };
@@ -77,7 +79,11 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
   if (!coordenacao) {
     const perfil = await db.residentProfile.findUnique({ where: { userId: usuario.id }, select: { year: true } });
     if (!perfil) redirect("/?acesso=negado");
-    const abas = montarHistorico(await lancamentosDoResidente(usuario.id));
+    const [lancamentos, recebidas] = await Promise.all([
+      lancamentosDoResidente(usuario.id),
+      avaliacoesRecebidas(usuario.id, hojeBrasil()),
+    ]);
+    const abas = montarHistorico(lancamentos);
     const aba = lerAba(filtros.aba) ?? abaInicial(abas, anoDaCasa(perfil.year) ?? "R1");
     return (
       <>
@@ -86,6 +92,9 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
           descricao="Suas notas em cada quadrimestre nas três dimensões avaliadas (Teórica, Prática e Ético-profissional) e a média anual de cada uma."
         />
         <DetalheResidente abas={abas} aba={aba} hrefAba={(a) => `/desempenho/historico?aba=${a}`} notaMinima={parametros.notaMinima} />
+        <div className="mt-6">
+          <AvaliacoesRecebidas itens={recebidas} notaMinima={parametros.notaMinima} />
+        </div>
       </>
     );
   }
