@@ -267,3 +267,40 @@ export function proximoPendente(ordem: string[], pendentes: Set<string>, atual: 
   const depois = [...ordem.slice(i + 1), ...ordem.slice(0, Math.max(i, 0))];
   return depois.find((id) => id !== atual && pendentes.has(id)) ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// O que o residente vê da própria Avaliação (depois que a coordenação publica as notas)
+// ---------------------------------------------------------------------------
+
+export type AvaliacaoDoResidente = {
+  /** Média simples de cada pergunta de nota, na ordem (nula = ninguém deu nota a ela). */
+  medias: (number | null)[];
+  /** Avaliações com nota (inclui a média mantida; não inclui quem optou por não avaliar). */
+  avaliacoes: number;
+  /** Comentários na íntegra, sem autor, em ordem alfabética (a ordem não revela quem escreveu). */
+  comentarios: string[];
+};
+
+/**
+ * Resumo da Avaliação para o residente avaliado, sem nada que identifique quem avaliou. A média de
+ * cada pergunta ignora N/A, quem optou por não avaliar e a média mantida (que não tem notas por
+ * pergunta); a nota Ético-profissional (ponderada) continua no Histórico.
+ */
+export function avaliacaoParaResidente(
+  quantidadePerguntas: number,
+  respostas: { pulou: boolean; mantida: boolean; notasPorPergunta: (number | null)[]; comentario: string | null }[],
+): AvaliacaoDoResidente {
+  const validas = respostas.filter((r) => !r.pulou);
+  const medias = Array.from({ length: quantidadePerguntas }, (_, i) => {
+    const notas = validas
+      .filter((r) => !r.mantida)
+      .map((r) => r.notasPorPergunta[i])
+      .filter((n): n is number => typeof n === "number");
+    return notas.length === 0 ? null : arredondar(notas.reduce((a, b) => a + b, 0) / notas.length);
+  });
+  const comentarios = validas
+    .map((r) => r.comentario?.trim() ?? "")
+    .filter((c) => c !== "")
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return { medias, avaliacoes: validas.length, comentarios };
+}

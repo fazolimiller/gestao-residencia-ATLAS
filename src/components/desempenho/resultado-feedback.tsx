@@ -3,7 +3,7 @@ import { abaixoDoMinimo, formatarNota } from "@/lib/desempenho/regras";
 import type { ResultadoAnonimo } from "@/lib/desempenho/rodadas-consultas";
 
 /** Nota de 0 a 10 com barra; abaixo da nota mínima fica em vermelho, como nas notas dos residentes. */
-function NotaComBarra({ valor, minima }: { valor: number | null; minima: number }) {
+export function NotaComBarra({ valor, minima }: { valor: number | null; minima: number }) {
   if (valor === null) return <span className="text-ink-muted">—</span>;
   const baixa = abaixoDoMinimo(valor, minima);
   return (
@@ -22,7 +22,7 @@ function NotaComBarra({ valor, minima }: { valor: number | null; minima: number 
   );
 }
 
-function plural(n: number, um: string, varios: string): string {
+export function plural(n: number, um: string, varios: string): string {
   return `${n} ${n === 1 ? um : varios}`;
 }
 

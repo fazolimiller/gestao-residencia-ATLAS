@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import {
   AVISOS_FIXOS,
+  AVISO_COMENTARIO,
   ESCALA_DO_TIPO,
   LIMITES,
   ROTULO_NA,
@@ -196,9 +197,19 @@ export function FormularioLikert({
           <label htmlFor={`${prefixo}-comentario`} className="block text-sm font-medium text-navy">
             Comentário (opcional)
           </label>
+          {AVISO_COMENTARIO[tipo] && (
+            <p
+              id={`${prefixo}-comentario-aviso`}
+              className="mt-1.5 flex items-start gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-ink-secondary"
+            >
+              <Info size={14} className="mt-0.5 shrink-0 text-petrol" aria-hidden="true" />
+              {AVISO_COMENTARIO[tipo]}
+            </p>
+          )}
           <textarea
             id={`${prefixo}-comentario`}
             name={`${prefixo}-comentario`}
+            aria-describedby={AVISO_COMENTARIO[tipo] ? `${prefixo}-comentario-aviso` : undefined}
             rows={3}
             maxLength={2000}
             disabled={previa}
