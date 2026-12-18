@@ -35,6 +35,7 @@ export function CelulaEscala({
   itens,
   residentes,
   editavel,
+  removivel = editavel,
   cobertura = 0,
   grande = false,
   nomeInteiro = false,
@@ -47,6 +48,12 @@ export function CelulaEscala({
   itens: ItemCelula[];
   residentes: Residente[];
   editavel: boolean;
+  /**
+   * Mostra o "x" para remover (padrão: igual a `editavel`). Serve para a célula de um dia em que a
+   * coluna deixou de valer (ex.: dia útil que virou feriado): quem já estava escalado pode sair, mas
+   * ninguém entra.
+   */
+  removivel?: boolean;
   /** Quantos residentes a célula precisa (0 = sem mínimo). */
   cobertura?: number;
   /** Versão do celular: nome inteiro, etiquetas e botões maiores (alvo de toque). */
@@ -121,7 +128,7 @@ export function CelulaEscala({
               )}
               <span className="sr-only">{item.nome}</span>
               {item.detalhe && !(soEtiqueta && !grande) && <span className="shrink-0 text-[10px] font-normal text-ink-muted">{item.detalhe}</span>}
-              {editavel && (
+              {removivel && (
                 <button
                   type="button"
                   disabled={pendente}
