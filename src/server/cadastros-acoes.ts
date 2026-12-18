@@ -6,7 +6,7 @@ import { exigirPermissao } from "@/lib/auth/sessao";
 import { registrarAuditoria } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isoParaBr, paraDiaCalendario } from "@/lib/datas";
-import { diasDoPeriodo, feriadosNacionais } from "@/lib/escala/feriados";
+import { avisoEscalaDiariaNoFeriado, diasDoPeriodo, feriadosNacionais } from "@/lib/escala/feriados";
 import { CHAVES_COR } from "@/lib/escala/cores";
 
 export type EstadoCadastro = { erro?: string; ok?: string };
@@ -14,6 +14,16 @@ export type EstadoCadastro = { erro?: string; ok?: string };
 const CAMINHO = "/escalas/cadastros";
 /** Trava contra erro de digitação no período de um feriado (não é regra da residência). */
 const MAX_DIAS_FERIADO = 31;
+
+/** Aviso de escala diária já lançada nos novos feriados (ela não vale em feriado). */
+async function avisoEscalaDiaria(datas: Date[]): Promise<string | null> {
+  if (datas.length === 0) return null;
+  const escaladas = await db.dailyAssignment.findMany({ where: { date: { in: datas } }, select: { date: true } });
+  return avisoEscalaDiariaNoFeriado(
+    escaladas.length,
+    escaladas.map((e) => e.date.toISOString().slice(0, 10)),
+  );
+}
 
 const esquemaServico = z.object({
   nome: z.string().trim().min(2, "Informe o nome do serviço.").max(80),
@@ -187,7 +197,10 @@ export async function criarFeriado(_: EstadoCadastro, dados: FormData): Promise<
     resumo: { inicio: dias[0], fim: dias.at(-1), dias: dias.length },
   });
   revalidatePath(CAMINHO);
-  return { ok: dias.length === 1 ? "Feriado cadastrado." : `Feriado cadastrado em ${dias.length} dias.` };
+  revalidatePath("/escalas/mes");
+  const aviso = await avisoEscalaDiaria(datas);
+  const ok = dias.length === 1 ? "Feriado cadastrado." : `Feriado cadastrado em ${dias.length} dias.`;
+  return { ok: aviso ? `${ok} ${aviso}` : ok };
 }
 
 /** Exclui um feriado ou todos os dias de um período (lista de ids). */
@@ -236,10 +249,9 @@ export async function importarFeriados(_: EstadoCadastro, dados: FormData): Prom
     resumo: { ano, novos: resultado.count },
   });
   revalidatePath(CAMINHO);
-  return {
-    ok:
-      resultado.count === 0
-        ? `Os feriados nacionais de ${ano} já estavam cadastrados.`
-        : `${resultado.count} feriado(s) de ${ano} cadastrado(s). Revise a lista e acrescente os estaduais e municipais.`,
-  };
+  revalidatePath("/escalas/mes");
+  if (resultado.count === 0) return { ok: `Os feriados nacionais de ${ano} já estavam cadastrados.` };
+  const aviso = await avisoEscalaDiaria(sugeridos.map((s) => s.date));
+  const ok = `${resultado.count} feriado(s) de ${ano} cadastrado(s). Revise a lista e acrescente os estaduais e municipais.`;
+  return { ok: aviso ? `${ok} ${aviso}` : ok };
 }

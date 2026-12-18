@@ -220,6 +220,7 @@ export default async function EscalaDoMes({ searchParams }: PageProps<"/escalas/
         itens={itensDaCelula(c, d)}
         residentes={c.tipo === "LOCAL" ? residentesDiaria : residentesLista}
         editavel={podeEditar && aplicavel}
+        removivel={podeEditar}
         cobertura={podeEditar && aplicavel ? coberturaDe(c) : 0}
         grande={grande}
         nomeInteiro={!compacta}

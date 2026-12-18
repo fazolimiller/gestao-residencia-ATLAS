@@ -1,3 +1,5 @@
+import { isoParaBr } from "@/lib/datas";
+
 /**
  * Feriados nacionais do Brasil (funções puras). A coordenação pode editar,
  * remover ou acrescentar feriados (estaduais, municipais) na tela de cadastros.
@@ -103,4 +105,15 @@ export function agruparFeriados(lista: FeriadoDoDia[]): GrupoFeriado[] {
     }
   }
   return grupos;
+}
+
+/**
+ * Aviso ao cadastrar feriado em dia que já tem escala diária (que não vale em feriado). A escala não
+ * é apagada sozinha: a coordenação retira os residentes na Escala do mês. `dias` em aaaa-mm-dd.
+ */
+export function avisoEscalaDiariaNoFeriado(residentes: number, dias: string[]): string | null {
+  if (residentes === 0 || dias.length === 0) return null;
+  const lista = [...new Set(dias)].sort().map(isoParaBr).join(", ");
+  const quem = residentes === 1 ? "Há 1 residente escalado" : `Há ${residentes} residentes escalados`;
+  return `${quem} na escala diária em ${lista}. Retire na Escala do mês.`;
 }

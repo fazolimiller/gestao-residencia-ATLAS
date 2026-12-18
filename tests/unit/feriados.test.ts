@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparFeriados, diasDoPeriodo, domingoDePascoa, feriadosNacionais } from "@/lib/escala/feriados";
+import { agruparFeriados, avisoEscalaDiariaNoFeriado, diasDoPeriodo, domingoDePascoa, feriadosNacionais } from "@/lib/escala/feriados";
 
 describe("domingoDePascoa", () => {
   it("calcula datas conhecidas", () => {
@@ -66,5 +66,23 @@ describe("agruparFeriados", () => {
       [["f"], "2026-07-12", "2026-07-12"],
       [["g"], "2026-07-13", "2026-07-13"],
     ]);
+  });
+});
+
+describe("avisoEscalaDiariaNoFeriado", () => {
+  it("não avisa quando não há ninguém escalado", () => {
+    expect(avisoEscalaDiariaNoFeriado(0, [])).toBeNull();
+  });
+
+  it("avisa com um residente", () => {
+    expect(avisoEscalaDiariaNoFeriado(1, ["2026-06-04"])).toBe(
+      "Há 1 residente escalado na escala diária em 04/06/2026. Retire na Escala do mês.",
+    );
+  });
+
+  it("lista os dias sem repetir e em ordem", () => {
+    expect(avisoEscalaDiariaNoFeriado(3, ["2026-06-05", "2026-06-04", "2026-06-05"])).toBe(
+      "Há 3 residentes escalados na escala diária em 04/06/2026, 05/06/2026. Retire na Escala do mês.",
+    );
   });
 });
