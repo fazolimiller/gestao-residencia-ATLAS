@@ -52,17 +52,19 @@ export function FormularioLikert({
         {conteudo.instrucoes && <p className="mt-1 text-sm text-ink-secondary">{conteudo.instrucoes}</p>}
       </div>
 
-      <ul className="flex flex-col gap-2">
-        {AVISOS_FIXOS[tipo].map((aviso) => (
-          <li
-            key={aviso}
-            className="flex items-start gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-ink-secondary"
-          >
-            <Info size={14} className="mt-0.5 shrink-0 text-petrol" aria-hidden="true" />
-            {aviso}
-          </li>
-        ))}
-      </ul>
+      {AVISOS_FIXOS[tipo].length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {AVISOS_FIXOS[tipo].map((aviso) => (
+            <li
+              key={aviso}
+              className="flex items-start gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-ink-secondary"
+            >
+              <Info size={14} className="mt-0.5 shrink-0 text-petrol" aria-hidden="true" />
+              {aviso}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {gruposPorSecao(conteudo.perguntas).map((grupo, g) => (
         <section

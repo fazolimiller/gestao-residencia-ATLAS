@@ -176,7 +176,7 @@ test("formulários versionados: coordenação edita o rascunho, publica a versã
     "Respeita o Código de Ética",
   );
   await expect(comportamental.getByRole("group", { name: "6. Ética e profissionalismo" }).getByRole("radio")).toHaveCount(10);
-  await expect(previa.getByText(/O residente avaliado vê só a média de cada pergunta/)).toBeVisible();
+  await expect(previa.getByText(/Atenção: o residente avaliado terá acesso a este comentário na íntegra/)).toBeVisible();
 
   // Título repetido é recusado.
   await admin.getByRole("button", { name: "Adicionar pergunta" }).click();
@@ -280,7 +280,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   const listaPreceptor = preceptor.url();
   await linhaResidente(preceptor, "Residente R2 2").getByRole("link", { name: "Avaliar Residente R2 2" }).click();
   await expect(preceptor.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
-  await expect(preceptor.getByText(/O residente avaliado vê só a média de cada pergunta/)).toBeVisible();
+  await expect(preceptor.getByText(/Atenção: o residente avaliado terá acesso a este comentário na íntegra/)).toBeVisible();
   await marcarTodas(preceptor, 8);
   await preceptor.getByLabel("Comentário (opcional)").fill("Muito pontual.");
   await preceptor.getByRole("button", { name: "Salvar avaliação" }).click();

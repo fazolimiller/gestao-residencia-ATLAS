@@ -45,57 +45,78 @@ export function TabelaDocumentos({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[42rem] border-collapse text-left text-[13px]">
+      {/* No celular, só o arquivo e as ações: quem enviou, a data e o tamanho vão para baixo do título. */}
+      <table className="w-full border-collapse text-left text-[13px] md:min-w-[42rem]">
         <caption className="sr-only">Documentos</caption>
         <thead className="bg-bg/60 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
           <tr>
-            <th scope="col" className="border-b border-line px-5 py-2.5 font-semibold">Arquivo</th>
-            <th scope="col" className="border-b border-line px-4 py-2.5 font-semibold">Enviado por</th>
-            <th scope="col" className="border-b border-line px-4 py-2.5 font-semibold">Atualizado</th>
-            <th scope="col" className="border-b border-line px-4 py-2.5 font-semibold">Tamanho</th>
-            <th scope="col" className="border-b border-line px-5 py-2.5"><span className="sr-only">Ações</span></th>
+            <th scope="col" className="border-b border-line px-3 py-2.5 font-semibold sm:px-5">Arquivo</th>
+            <th scope="col" className="hidden border-b border-line px-4 py-2.5 font-semibold md:table-cell">Enviado por</th>
+            <th scope="col" className="hidden border-b border-line px-4 py-2.5 font-semibold md:table-cell">Atualizado</th>
+            <th scope="col" className="hidden border-b border-line px-4 py-2.5 font-semibold md:table-cell">Tamanho</th>
+            <th scope="col" className="border-b border-line px-3 py-2.5 sm:px-5"><span className="sr-only">Ações</span></th>
           </tr>
         </thead>
         <tbody>
           {docs.map((d) => (
             <Fragment key={d.id}>
               <tr className="align-middle hover:bg-bg/40 [&>td]:border-b [&>td]:border-line">
-                <td className="px-5 py-3">
+                <td className="w-full px-3 py-3 sm:px-5 md:w-auto">
                   <span className="flex min-w-0 items-center gap-3">
                     <IconeTipo tipo={d.tipoVisual} />
                     <span className="min-w-0">
-                      <span className="block break-words text-[13.5px] font-semibold text-navy">{d.titulo}</span>
-                      <span className="block text-xs text-ink-muted">
+                      {d.tipo === "LINK" && d.url ? (
+                        <a
+                          href={d.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block break-words text-[13.5px] font-semibold text-navy underline-offset-2 hover:underline"
+                        >
+                          {d.titulo}
+                          <span className="sr-only"> (abre em nova aba)</span>
+                        </a>
+                      ) : (
+                        <span className="block break-words text-[13.5px] font-semibold text-navy">{d.titulo}</span>
+                      )}
+                      <span className="block break-words text-xs text-ink-muted">
                         {locais?.[d.id] ?? (d.tipo === "LINK" ? "Link externo" : (d.nomeArquivo ?? "Arquivo"))}
+                      </span>
+                      <span className="block text-xs text-ink-muted md:hidden">
+                        {d.responsavel} · {d.atualizado}
+                        {d.tamanho ? ` · ${d.tamanho}` : ""}
                       </span>
                       {d.descricao && <span className="mt-0.5 block text-xs text-ink-secondary">{d.descricao}</span>}
                     </span>
                   </span>
                 </td>
-                <td className="px-4 py-3 text-ink-secondary">{d.responsavel}</td>
-                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink-secondary">{d.atualizado}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{d.tamanho ?? "—"}</td>
-                <td className="whitespace-nowrap px-5 py-3">
+                <td className="hidden px-4 py-3 text-ink-secondary md:table-cell">{d.responsavel}</td>
+                <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-ink-secondary md:table-cell">{d.atualizado}</td>
+                <td className="hidden whitespace-nowrap px-4 py-3 text-ink-muted md:table-cell">{d.tamanho ?? "—"}</td>
+                <td className="whitespace-nowrap px-3 py-3 sm:px-5">
                   <span className="flex items-center justify-end gap-1.5">
                     {d.tipo === "LINK" && d.url ? (
                       <a
                         href={d.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-navy hover:border-ink-muted/40"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-navy hover:border-ink-muted/40"
                       >
                         <ExternalLink size={14} aria-hidden="true" />
-                        Abrir link
-                        <span className="sr-only"> de {d.titulo} (abre em nova aba)</span>
+                        <span className="hidden sm:inline">Abrir link</span>
+                        <span className="sr-only">
+                          <span className="sm:hidden">Abrir link</span> de {d.titulo} (abre em nova aba)
+                        </span>
                       </a>
                     ) : (
                       <a
                         href={`/cientifico/documentos/${d.id}/arquivo`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-navy hover:border-ink-muted/40"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-navy hover:border-ink-muted/40"
                       >
                         <Download size={14} aria-hidden="true" />
-                        Baixar
-                        <span className="sr-only"> {d.titulo}</span>
+                        <span className="hidden sm:inline">Baixar</span>
+                        <span className="sr-only">
+                          <span className="sm:hidden">Baixar</span> {d.titulo}
+                        </span>
                       </a>
                     )}
                     {(d.podeEditar || d.podeApagar) && (
@@ -120,7 +141,7 @@ export function TabelaDocumentos({
               </tr>
               {editando === d.id && (
                 <tr>
-                  <td colSpan={5} className="border-b border-line px-5 pb-4">
+                  <td colSpan={5} className="border-b border-line px-3 pb-4 sm:px-5">
                     <PainelDoDocumento doc={d} aoFechar={() => setEditando(null)} />
                   </td>
                 </tr>

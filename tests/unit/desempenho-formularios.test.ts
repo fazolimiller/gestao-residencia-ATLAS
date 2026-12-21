@@ -162,7 +162,7 @@ describe("escala e avisos do Feedback", () => {
   it("o aviso do Feedback diz só que o questionário é anônimo", () => {
     expect(AVISOS_FIXOS.FEEDBACK).toEqual(["Este questionário é anônimo."]);
     expect(AVISO_COMENTARIO.EVALUATION).toMatch(/na íntegra/);
-    expect(AVISO_COMENTARIO.EVALUATION).toMatch(/anônimo/);
+    expect(AVISOS_FIXOS.EVALUATION).toEqual([]);
     expect(AVISO_COMENTARIO.FEEDBACK).toBeUndefined();
   });
 });
