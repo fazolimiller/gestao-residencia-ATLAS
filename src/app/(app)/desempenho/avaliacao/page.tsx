@@ -62,7 +62,7 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
     <>
       <CabecalhoPagina
         titulo="Avaliação"
-        descricao="Preceptores e coordenação avaliam cada residente no quadrimestre. As avaliações dos preceptores passam pela aprovação da coordenação antes de entrar na nota Ético-profissional. Cada um vê só as avaliações que fez."
+        descricao="Área destinada para avaliação dos preceptores aos residentes, a média das notas é computada no boletim do MEC no quesito Ético-Profissional"
       />
 
       <div className="flex flex-col gap-8">

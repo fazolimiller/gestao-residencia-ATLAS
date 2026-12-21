@@ -1,6 +1,7 @@
 import { formatarData } from "@/lib/datas";
 import { abaixoDoMinimo, formatarNota } from "@/lib/desempenho/regras";
-import type { ResultadoAnonimo } from "@/lib/desempenho/rodadas-consultas";
+import type { DimensaoResultado, ResultadoAnonimo } from "@/lib/desempenho/rodadas-consultas";
+import { NotasPorPergunta } from "./notas-por-pergunta";
 
 /** Nota de 0 a 10 com barra; abaixo da nota mínima fica em vermelho, como nas notas dos residentes. */
 export function NotaComBarra({ valor, minima }: { valor: number | null; minima: number }) {
@@ -38,26 +39,19 @@ export function ResultadoFeedback({
   notaMinima,
   coordenacao = false,
 }: {
-  dimensoes: string[];
+  dimensoes: DimensaoResultado[];
   resultado: ResultadoAnonimo;
   notaMinima: number;
   coordenacao?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <table className="w-full text-sm">
-        <caption className="sr-only">Nota de cada pergunta, de 0 a 10</caption>
-        <tbody>
-          {dimensoes.map((d, i) => (
-            <tr key={d} className="border-b border-line">
-              <th scope="row" className="py-2 pr-3 text-left font-medium text-navy">
-                {d}
-              </th>
-              <td className="py-2 text-right">
-                <NotaComBarra valor={resultado.medias[i] ?? null} minima={notaMinima} />
-              </td>
-            </tr>
-          ))}
+      <NotasPorPergunta
+        perguntas={dimensoes}
+        medias={resultado.medias}
+        notaMinima={notaMinima}
+        legenda="Nota de cada pergunta, de 0 a 10"
+        rodape={
           <tr>
             <th scope="row" className="py-2 pr-3 text-left font-semibold text-navy">
               Nota geral
@@ -66,8 +60,8 @@ export function ResultadoFeedback({
               <NotaComBarra valor={resultado.geral} minima={notaMinima} />
             </td>
           </tr>
-        </tbody>
-      </table>
+        }
+      />
       <p className="text-xs text-ink-muted">
         {plural(resultado.respostas, "resposta considerada", "respostas consideradas")}
         {resultado.naoAvaliaram > 0 && ` · ${plural(resultado.naoAvaliaram, "optou", "optaram")} por não avaliar`}

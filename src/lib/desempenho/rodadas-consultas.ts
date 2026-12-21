@@ -322,7 +322,7 @@ export async function mediasAnteriores(
 export async function avaliacoesRecebidas(
   residenteId: string,
   hoje: string,
-): Promise<{ rodada: RodadaResumo; perguntas: string[]; resultado: AvaliacaoDoResidente }[]> {
+): Promise<{ rodada: RodadaResumo; perguntas: DimensaoResultado[]; resultado: AvaliacaoDoResidente }[]> {
   const rodadas = await db.formRound.findMany({
     where: {
       kind: "EVALUATION",
@@ -349,7 +349,7 @@ export async function avaliacoesRecebidas(
           comentario: r.comentario,
         })),
       );
-      const perguntas = indicesNota.map((i) => rodada.perguntas[i].titulo);
+      const perguntas = dimensoesDaRodada(rodada);
       return { rodada: rodada as RodadaResumo, perguntas, resultado };
     }),
   );
@@ -394,9 +394,14 @@ export type ResultadoAnonimo = {
   abertas: PerguntaAberta[];
 };
 
-/** Títulos das perguntas de nota, na ordem (as colunas do resultado). */
-export function dimensoesDaRodada(rodada: Pick<RodadaCompleta, "perguntas">): string[] {
-  return rodada.perguntas.filter((p) => p.tipo === "nota").map((p) => p.titulo);
+/** Pergunta de nota como aparece no resultado: título, descrição e seção, como no formulário. */
+export type DimensaoResultado = { titulo: string; descricao: string | null; secao: string | null };
+
+/** Perguntas de nota, na ordem (as colunas do resultado). */
+export function dimensoesDaRodada(rodada: Pick<RodadaCompleta, "perguntas">): DimensaoResultado[] {
+  return rodada.perguntas
+    .filter((p) => p.tipo === "nota")
+    .map((p) => ({ titulo: p.titulo, descricao: p.descricao, secao: p.secao }));
 }
 
 const SELECAO_ANONIMA = {

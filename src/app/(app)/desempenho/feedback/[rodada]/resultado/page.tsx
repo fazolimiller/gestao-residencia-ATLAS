@@ -246,9 +246,9 @@ export default async function ResultadoFeedbackPagina({ params, searchParams }: 
                 <thead className="border-b border-line text-xs text-ink-secondary">
                   <tr>
                     <th scope="col" className="py-2 pr-3 font-medium">Staff</th>
-                    {dimensoes.map((d) => (
-                      <th key={d} scope="col" className="px-2 py-2 text-right font-medium">
-                        {d}
+                    {dimensoes.map((d, i) => (
+                      <th key={`${i}-${d.titulo}`} scope="col" className="px-2 py-2 text-right font-medium">
+                        {d.titulo}
                       </th>
                     ))}
                     <th scope="col" className="px-2 py-2 text-right font-semibold text-navy">Geral</th>
@@ -266,7 +266,7 @@ export default async function ResultadoFeedbackPagina({ params, searchParams }: 
                         {dimensoes.map((d, i) => {
                           const m = r?.medias[i] ?? null;
                           return (
-                            <td key={d} className={`px-2 py-2 text-right tabular-nums ${m !== null && abaixoDoMinimo(m, parametros.notaMinima) ? "font-semibold text-danger" : ""}`}>
+                            <td key={`${i}-${d.titulo}`} className={`px-2 py-2 text-right tabular-nums ${m !== null && abaixoDoMinimo(m, parametros.notaMinima) ? "font-semibold text-danger" : ""}`}>
                               {m === null ? "—" : formatarNota(m)}
                             </td>
                           );

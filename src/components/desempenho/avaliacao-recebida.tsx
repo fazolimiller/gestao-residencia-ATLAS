@@ -1,7 +1,8 @@
 import { rotuloAnoResidencia } from "@/lib/desempenho/regras";
 import type { AvaliacaoDoResidente } from "@/lib/desempenho/rodadas";
-import type { RodadaResumo } from "@/lib/desempenho/rodadas-consultas";
-import { NotaComBarra, plural } from "./resultado-feedback";
+import type { DimensaoResultado, RodadaResumo } from "@/lib/desempenho/rodadas-consultas";
+import { NotasPorPergunta } from "./notas-por-pergunta";
+import { plural } from "./resultado-feedback";
 
 /**
  * O que o residente vê da própria Avaliação depois que a coordenação publica as notas: a média de
@@ -11,7 +12,7 @@ export function AvaliacoesRecebidas({
   itens,
   notaMinima,
 }: {
-  itens: { rodada: RodadaResumo; perguntas: string[]; resultado: AvaliacaoDoResidente }[];
+  itens: { rodada: RodadaResumo; perguntas: DimensaoResultado[]; resultado: AvaliacaoDoResidente }[];
   notaMinima: number;
 }) {
   return (
@@ -32,21 +33,12 @@ export function AvaliacoesRecebidas({
               <h3 className="text-sm font-semibold text-petrol-text">
                 {rodada.rotuloPeriodo} · {rotuloAnoResidencia(rodada.anoResidencia)}
               </h3>
-              <table className="w-full text-sm">
-                <caption className="sr-only">Média de cada pergunta, de 1 a 10</caption>
-                <tbody>
-                  {perguntas.map((p, i) => (
-                    <tr key={p} className="border-b border-line last:border-0">
-                      <th scope="row" className="py-2 pr-3 text-left font-medium text-navy">
-                        {p}
-                      </th>
-                      <td className="py-2 text-right">
-                        <NotaComBarra valor={resultado.medias[i] ?? null} minima={notaMinima} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <NotasPorPergunta
+                perguntas={perguntas}
+                medias={resultado.medias}
+                notaMinima={notaMinima}
+                legenda="Média de cada pergunta, de 1 a 10"
+              />
               <p className="text-xs text-ink-muted">
                 {plural(resultado.avaliacoes, "avaliação recebida", "avaliações recebidas")} · média simples das notas de 1 a
                 10 de cada pergunta (&quot;Não observei&quot; e média mantida de quadrimestre anterior não entram). A nota
