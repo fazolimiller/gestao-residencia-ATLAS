@@ -155,6 +155,7 @@ function notasDasPerguntas(perguntas: PerguntaDaRodada[], itens: RespostaPergunt
 }
 
 export type RespostaResumo = {
+  id: string;
   respondente: string;
   papel: PapelAvaliador | "RESIDENT";
   alvo: string;
@@ -166,6 +167,10 @@ export type RespostaResumo = {
   /** Resposta de cada pergunta, na ordem das perguntas. */
   itens: RespostaPergunta[];
   comentario: string | null;
+  /** Julgamento da coordenação (nulo em quem optou por não avaliar). */
+  julgamento: Julgamento | null;
+  /** Quando a resposta foi gravada ou alterada pela última vez. */
+  data: Date;
 };
 
 /** Respostas de uma rodada (na ordem das perguntas). O chamador garante quem pode ver. */
@@ -192,6 +197,7 @@ export async function respostasDaRodada(
               : null,
           };
     return {
+      id: r.id,
       respondente: r.respondentId,
       papel: r.respondentRole as RespostaResumo["papel"],
       alvo: r.targetId,
@@ -202,8 +208,15 @@ export async function respostasDaRodada(
         : notasDasPerguntas(rodada.perguntas, itens).filter((n): n is number => n !== null),
       itens,
       comentario: r.comment,
+      julgamento: r.skipped ? null : (r.review ?? "PENDING"),
+      data: r.updatedAt,
     };
   });
+}
+
+/** Só as respostas que entram na nota e no que o avaliado vê: aprovadas pela coordenação. */
+function aprovada(r: Pick<RespostaResumo, "pulou" | "julgamento">): boolean {
+  return !r.pulou && r.julgamento === "APPROVED";
 }
 
 /** Avaliação: residentes avaliados na rodada (os do quadrimestre) e avaliadores, com o progresso. */
@@ -221,7 +234,10 @@ export async function participantesDaAvaliacao(rodada: RodadaResumo, hoje: strin
   return { residentes, avaliadores, progresso };
 }
 
-/** Notas calculadas de cada residente da rodada (média ponderada normalizada para 0 a 10). */
+/**
+ * Notas calculadas de cada residente da rodada (média ponderada normalizada para 0 a 10), só com as
+ * avaliações aprovadas.
+ */
 export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) {
   const [{ residentes }, respostas, parametros] = await Promise.all([
     participantesDaAvaliacao(rodada, hoje),
@@ -229,7 +245,8 @@ export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) 
     obterParametros(),
   ]);
   return residentes.map((r) => {
-    const doResidente = respostas.filter((x) => x.alvo === r.id && !x.pulou && x.papel !== "RESIDENT");
+    // Só as avaliações aprovadas pela coordenação (as da própria coordenação já entram aprovadas).
+    const doResidente = respostas.filter((x) => x.alvo === r.id && aprovada(x) && x.papel !== "RESIDENT");
     const calculo = notaEticaPonderada(
       doResidente.map((x) => ({ papel: x.papel as "COORDINATOR" | "PRECEPTOR", notas: x.notas })),
       parametros,
@@ -255,6 +272,8 @@ export async function mediasAnteriores(
       respondentId: avaliadorId,
       targetId: { in: residenteIds },
       skipped: false,
+      // Avaliação invalidada pela coordenação não serve para o "Manter".
+      review: { not: "INVALIDATED" },
       round: {
         kind: "EVALUATION",
         OR: [
@@ -297,8 +316,8 @@ export async function mediasAnteriores(
 }
 
 /**
- * Avaliações recebidas por um residente, só das rodadas com notas publicadas e não arquivadas, da
- * mais recente para a mais antiga. NUNCA devolve quem avaliou: só médias por pergunta e comentários.
+ * Avaliações recebidas por um residente (só as aprovadas), só das rodadas com notas publicadas e não
+ * arquivadas, da mais recente para a mais antiga. NUNCA devolve quem avaliou: só médias por pergunta e comentários.
  */
 export async function avaliacoesRecebidas(
   residenteId: string,
@@ -309,7 +328,7 @@ export async function avaliacoesRecebidas(
       kind: "EVALUATION",
       gradesPublishedAt: { not: null },
       archivedAt: null,
-      responses: { some: { targetId: residenteId, skipped: false } },
+      responses: { some: { targetId: residenteId, skipped: false, review: "APPROVED" } },
     },
     select: { id: true },
     orderBy: [{ academicYear: "desc" }, { period: "desc" }],
@@ -318,7 +337,8 @@ export async function avaliacoesRecebidas(
     rodadas.map(async ({ id }) => {
       const rodada = await carregarRodada(id, hoje);
       if (!rodada) return null;
-      const respostas = await respostasDaRodada(rodada, { alvo: residenteId });
+      // Só as avaliações aprovadas pela coordenação.
+      const respostas = (await respostasDaRodada(rodada, { alvo: residenteId })).filter(aprovada);
       const indicesNota = rodada.perguntas.flatMap((p, i) => (p.tipo === "nota" ? [i] : []));
       const resultado = avaliacaoParaResidente(
         indicesNota.length,
@@ -473,7 +493,37 @@ export async function respostasParaJulgar(rodada: RodadaCompleta): Promise<Respo
   }));
 }
 
-/** Quantas respostas do Feedback ainda aguardam julgamento na rodada. */
+export type AvaliacaoParaJulgar = RespostaParaJulgar & {
+  /** Quem avaliou (a Avaliação não é anônima para a coordenação). */
+  autor: string;
+  papel: PapelAvaliador;
+  /** Média mantida da avaliação anterior ("Manter"), sem notas por pergunta. */
+  mantida: RespostaResumo["mantida"];
+};
+
+/**
+ * Avaliações da rodada para a coordenação julgar, com quem avaliou. Quem optou por não avaliar não
+ * entra (não há o que julgar). Da mais antiga para a mais recente.
+ */
+export async function avaliacoesParaJulgar(rodada: RodadaCompleta): Promise<AvaliacaoParaJulgar[]> {
+  const respostas = await respostasDaRodada(rodada);
+  return respostas
+    .filter((r) => !r.pulou && r.papel !== "RESIDENT")
+    .sort((a, b) => a.data.getTime() - b.data.getTime())
+    .map((r) => ({
+      id: r.id,
+      alvo: r.alvo,
+      autor: r.respondente,
+      papel: r.papel as PapelAvaliador,
+      julgamento: r.julgamento ?? "PENDING",
+      data: r.data,
+      itens: r.itens,
+      comentario: r.comentario,
+      mantida: r.mantida,
+    }));
+}
+
+/** Quantas respostas (Feedback ou Avaliação) ainda aguardam julgamento na rodada. */
 export async function respostasAguardandoJulgamento(roundId: string): Promise<number> {
   return db.formResponse.count({ where: { roundId, skipped: false, review: "PENDING" } });
 }

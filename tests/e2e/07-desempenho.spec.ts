@@ -306,8 +306,17 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await irPara(admin, "/desempenho/avaliacao");
   await cartao(admin, atual.numero).getByRole("link", { name: /^Acompanhar/ }).click();
   await expect(admin.getByRole("heading", { name: `Avaliação · ${atual.numero}º Quadrimestre de ${rotuloAnoResidencia(atual.anoInicio)}` })).toBeVisible();
+  // A avaliação da coordenação já entra aprovada; a do preceptor aguarda julgamento.
+  await expect(admin.getByRole("link", { name: "Aguardando (1)" })).toHaveAttribute("aria-current", "page");
+  const doPreceptor = admin.getByRole("article").filter({ hasText: "Muito pontual." });
+  await expect(doPreceptor).toContainText("Residente R2 2");
   await admin.getByRole("button", { name: "Finalizar agora" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Finalizar agora" }).click();
+  // Publicar só depois de julgar tudo.
+  await expect(admin.getByText(/Falta julgar 1 avaliação/)).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toHaveCount(0);
+  await admin.getByRole("button", { name: /^Aprovar 1 aguardando/ }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Aprovar 1 aguardando" }).click();
   await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
 
   // Nota = média ponderada das notas de 1 a 10: (8 × 1 + 9 × 10) / 11 = 8,909 → 8,91.
@@ -407,7 +416,10 @@ test("Avaliação: lista mostra a média anterior do avaliador; Manter copia só
   // A coordenação vê a média mantida no resultado.
   await irPara(admin, "/desempenho/avaliacao");
   await cartao(admin, atual.numero).getByRole("link", { name: /^Acompanhar/ }).click();
-  await expect(admin.getByRole("main")).toContainText("Média mantida 7,75 (2º Quadrimestre de 2026/2027)");
+  const mantida = admin.getByRole("article").filter({ hasText: "média mantida" });
+  await expect(mantida).toContainText("7,75");
+  await mantida.getByRole("button", { name: /^Avaliação de/ }).click();
+  await expect(mantida).toContainText("Manteve a média 7,75 da avaliação do 2º Quadrimestre de 2026/2027");
 
   // Limpa: exclui a rodada aberta para os testes seguintes.
   await admin.getByRole("button", { name: "Excluir Avaliação" }).click();
@@ -650,7 +662,7 @@ test("aviso automático da Avaliação: a coordenação edita no quadro de aviso
   await expect(preceptor.getByText(`Prazo vencido em ${isoParaBr(dataEm(-1))}`)).toHaveCount(0);
   await irPara(admin, "/");
   await expect(admin.getByRole("region", { name: /Prazos próximos/ })).toContainText(
-    `Avaliação do ${rotulo} finalizada: confira e publique as notas Ético-profissional.`,
+    `Avaliação do ${rotulo} finalizada: julgue as avaliações pendentes e publique as notas Ético-profissional.`,
   );
 
   await ctxAdmin.close();

@@ -18,10 +18,13 @@ import {
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
 import {
+  julgamentoAberto,
+  julgamentoAoSalvarAvaliacao,
   lerComentario,
   lerNotasAvaliacao,
   lerRespostas,
   motivoParaNaoFinalizarFeedback,
+  motivoParaNaoPublicarNotas,
   proximoPendente,
 } from "@/lib/desempenho/rodadas";
 import { ANOS_RESIDENTE } from "@/lib/desempenho/notas";
@@ -200,6 +203,17 @@ async function finalizarSeCompleta(rodada: RodadaCompleta) {
   return true;
 }
 
+/**
+ * Julgamento de uma resposta da Avaliação ao ser gravada ou alterada: a da coordenação já entra
+ * aprovada (por quem respondeu); a do preceptor volta a aguardar a coordenação.
+ */
+function julgamentoDaAvaliacao(avaliador: { id: string; perfil: string }) {
+  const review = julgamentoAoSalvarAvaliacao(avaliador.perfil);
+  return review === "APPROVED"
+    ? { review, reviewedAt: new Date(), reviewedById: avaliador.id }
+    : { review, reviewedAt: null, reviewedById: null };
+}
+
 export async function salvarAvaliacao(
   roundId: string,
   residenteId: string,
@@ -217,6 +231,7 @@ export async function salvarAvaliacao(
   const comentario = rodada.conteudo.permiteComentario ? lerComentario(dados.get("q-comentario")) : null;
   if (comentario && typeof comentario === "object") return comentario;
 
+  const julgamento = julgamentoDaAvaliacao(avaliador);
   await db.$transaction(async (tx) => {
     const resposta = await tx.formResponse.upsert({
       where: { roundId_respondentId_targetId: { roundId, respondentId: avaliador.id, targetId: residenteId } },
@@ -226,9 +241,17 @@ export async function salvarAvaliacao(
         respondentRole: avaliador.perfil,
         targetId: residenteId,
         comment: comentario,
+        ...julgamento,
       },
       // Responder o formulário substitui uma média mantida.
-      update: { respondentRole: avaliador.perfil, skipped: false, comment: comentario, keptScore: null, keptFromId: null },
+      update: {
+        respondentRole: avaliador.perfil,
+        skipped: false,
+        comment: comentario,
+        keptScore: null,
+        keptFromId: null,
+        ...julgamento,
+      },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
@@ -276,6 +299,7 @@ export async function manterMediaAnterior(roundId: string, residenteId: string):
   const anterior = (await mediasAnteriores(r.rodada, avaliador.id, [residenteId])).get(residenteId);
   if (!anterior) return { erro: "Não há avaliação anterior sua para este residente." };
 
+  const julgamento = julgamentoDaAvaliacao(avaliador);
   await db.$transaction(async (tx) => {
     const resposta = await tx.formResponse.upsert({
       where: { roundId_respondentId_targetId: { roundId, respondentId: avaliador.id, targetId: residenteId } },
@@ -286,6 +310,7 @@ export async function manterMediaAnterior(roundId: string, residenteId: string):
         targetId: residenteId,
         keptScore: anterior.media,
         keptFromId: anterior.rodadaId,
+        ...julgamento,
       },
       update: {
         respondentRole: avaliador.perfil,
@@ -293,6 +318,7 @@ export async function manterMediaAnterior(roundId: string, residenteId: string):
         comment: null,
         keptScore: anterior.media,
         keptFromId: anterior.rodadaId,
+        ...julgamento,
       },
       select: { id: true },
     });
@@ -316,8 +342,16 @@ export async function naoAvaliarResidente(roundId: string, residenteId: string):
   await db.$transaction(async (tx) => {
     const resposta = await tx.formResponse.upsert({
       where: { roundId_respondentId_targetId: { roundId, respondentId: avaliador.id, targetId: residenteId } },
-      create: { roundId, respondentId: avaliador.id, respondentRole: avaliador.perfil, targetId: residenteId, skipped: true },
-      update: { skipped: true, comment: null, keptScore: null, keptFromId: null },
+      // Optar por não avaliar não tem o que julgar.
+      create: {
+        roundId,
+        respondentId: avaliador.id,
+        respondentRole: avaliador.perfil,
+        targetId: residenteId,
+        skipped: true,
+        review: null,
+      },
+      update: { skipped: true, comment: null, keptScore: null, keptFromId: null, review: null, reviewedAt: null, reviewedById: null },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
@@ -340,6 +374,8 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
   const rodada = await carregarRodada(roundId, hojeBrasil());
   if (!rodada || rodada.tipo !== "EVALUATION") return { erro: "Avaliação não encontrada." };
   if (!rodada.finalizada) return { erro: "Finalize a avaliação antes de publicar as notas." };
+  const bloqueio = motivoParaNaoPublicarNotas(await respostasAguardandoJulgamento(roundId));
+  if (bloqueio) return { erro: bloqueio };
 
   const calculadas = await calcularNotasEticas(rodada, hojeBrasil());
   const gravar: { residenteId: string; anoResidente: "R1" | "R2" | "R3"; nota: number }[] = [];
@@ -502,30 +538,37 @@ export async function naoAvaliarStaff(roundId: string, alvoId: string): Promise<
 }
 
 /**
- * A coordenação aprova ou invalida uma resposta do Feedback (por exemplo, com comentário ofensivo).
- * A invalidada sai inteira da nota e o preceptor nunca a vê; ela continua guardada, marcada. Pode
- * mudar a decisão enquanto a rodada estiver aberta. Ninguém vê quem respondeu.
+ * A coordenação aprova ou invalida uma resposta, no Feedback ou na Avaliação (por exemplo, com
+ * comentário ofensivo). A invalidada sai inteira da nota e quem foi avaliado nunca a vê; ela continua
+ * guardada, marcada. A decisão pode mudar enquanto o julgamento estiver aberto (`julgamentoAberto`).
+ * No Feedback, ninguém vê quem respondeu.
  */
-export async function julgarRespostaFeedback(
-  respostaId: string,
-  julgamento: "APPROVED" | "INVALIDATED",
-): Promise<EstadoRodada> {
+export async function julgarResposta(respostaId: string, julgamento: "APPROVED" | "INVALIDATED"): Promise<EstadoRodada> {
   const ator = await exigirPermissao("desempenho.gerenciar");
   if (julgamento !== "APPROVED" && julgamento !== "INVALIDATED") return { erro: "Decisão inválida." };
   const resposta = await db.formResponse.findUnique({
     where: { id: respostaId },
-    select: { roundId: true, skipped: true, round: { select: { kind: true, status: true } } },
+    select: { roundId: true, skipped: true, round: { select: { kind: true, status: true, archivedAt: true } } },
   });
-  if (!resposta || resposta.round.kind !== "FEEDBACK" || resposta.skipped) return { erro: "Resposta não encontrada." };
-  if (resposta.round.status !== "OPEN") return { erro: "Este feedback já foi finalizado; o julgamento não muda mais." };
+  if (!resposta || resposta.skipped) return { erro: "Resposta não encontrada." };
+  const { kind, status, archivedAt } = resposta.round;
+  if (!julgamentoAberto({ tipo: kind, finalizada: status !== "OPEN", arquivada: archivedAt !== null })) {
+    return {
+      erro:
+        kind === "FEEDBACK"
+          ? "Este feedback já foi finalizado; o julgamento não muda mais."
+          : "Esta avaliação está arquivada; desarquive para mudar o julgamento.",
+    };
+  }
 
   await db.formResponse.update({
     where: { id: respostaId },
     data: { review: julgamento, reviewedAt: new Date(), reviewedById: ator.id },
   });
+  const prefixo = kind === "FEEDBACK" ? "feedback" : "avaliacao";
   await registrarAuditoria({
     atorId: ator.id,
-    acao: julgamento === "APPROVED" ? "feedback.resposta_aprovada" : "feedback.resposta_invalidada",
+    acao: `${prefixo}.${julgamento === "APPROVED" ? "resposta_aprovada" : "resposta_invalidada"}`,
     entidade: "form_response",
     entidadeId: respostaId,
     // Sem o conteúdo nem quem respondeu.
@@ -533,6 +576,36 @@ export async function julgarRespostaFeedback(
   });
   revalidar();
   return { ok: julgamento === "APPROVED" ? "Resposta aprovada." : "Resposta invalidada: não entra no resultado." };
+}
+
+/**
+ * Aprova de uma vez as respostas indicadas que ainda aguardam julgamento (a lista filtrada na tela,
+ * por exemplo, só as sem texto). Respostas de outra rodada, já julgadas ou de quem optou por não
+ * avaliar são ignoradas.
+ */
+export async function aprovarRespostasEmLote(roundId: string, ids: string[]): Promise<EstadoRodada> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  if (!Array.isArray(ids) || ids.length === 0) return { erro: "Nenhuma resposta para aprovar." };
+  if (ids.length > 2000 || ids.some((id) => typeof id !== "string")) return { erro: "Lista de respostas inválida." };
+  const rodada = await db.formRound.findUnique({ where: { id: roundId }, select: { kind: true, status: true, archivedAt: true } });
+  if (!rodada) return { erro: "Rodada não encontrada." };
+  if (!julgamentoAberto({ tipo: rodada.kind, finalizada: rodada.status !== "OPEN", arquivada: rodada.archivedAt !== null })) {
+    return { erro: "O julgamento desta rodada não muda mais." };
+  }
+  const r = await db.formResponse.updateMany({
+    where: { id: { in: ids }, roundId, skipped: false, review: "PENDING" },
+    data: { review: "APPROVED", reviewedAt: new Date(), reviewedById: ator.id },
+  });
+  if (r.count === 0) return { erro: "Nenhuma das respostas aguardava julgamento." };
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: `${rodada.kind === "FEEDBACK" ? "feedback" : "avaliacao"}.respostas_aprovadas_em_lote`,
+    entidade: "form_round",
+    entidadeId: roundId,
+    resumo: { aprovadas: r.count, aguardando: await respostasAguardandoJulgamento(roundId) },
+  });
+  revalidar();
+  return { ok: r.count === 1 ? "1 resposta aprovada." : `${r.count} respostas aprovadas.` };
 }
 
 // ---------------------------------------------------------------------------

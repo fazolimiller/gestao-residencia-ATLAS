@@ -77,6 +77,12 @@ export default async function AvaliarResidente({
             </span>
           )}
         </div>
+        {avaliador.perfil !== "COORDINATOR" && !rodada.finalizada && (
+          <p className="mb-4 text-xs text-ink-secondary">
+            Sua avaliação passa pela aprovação da coordenação antes de entrar na nota Ético-profissional. Ao alterá-la,
+            ela volta a aguardar aprovação.
+          </p>
+        )}
         <RespostaAvaliacao
           rodadaId={rodada.id}
           residenteId={residente.id}

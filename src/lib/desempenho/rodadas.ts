@@ -161,7 +161,7 @@ export function resultadoFeedback(
 
 export type Julgamento = "PENDING" | "APPROVED" | "INVALIDATED";
 
-/** Quantas respostas do Feedback aguardam julgamento, foram aprovadas e foram invalidadas. */
+/** Quantas respostas (Feedback ou Avaliação) aguardam julgamento, foram aprovadas e foram invalidadas. */
 export function resumoJulgamento(julgamentos: (Julgamento | null)[]): {
   aguardando: number;
   aprovadas: number;
@@ -172,6 +172,34 @@ export function resumoJulgamento(julgamentos: (Julgamento | null)[]): {
     aprovadas: julgamentos.filter((j) => j === "APPROVED").length,
     invalidadas: julgamentos.filter((j) => j === "INVALIDATED").length,
   };
+}
+
+/**
+ * Julgamento com que uma resposta da Avaliação é gravada (inclusive ao ser alterada): a da coordenação
+ * já nasce aprovada; a do preceptor aguarda a coordenação aprovar ou invalidar.
+ */
+export function julgamentoAoSalvarAvaliacao(papel: string): "APPROVED" | "PENDING" {
+  return papel === "COORDINATOR" ? "APPROVED" : "PENDING";
+}
+
+/**
+ * As notas Ético-profissional só podem ir ao Histórico quando nenhuma avaliação aguarda julgamento
+ * (só as aprovadas entram na nota).
+ */
+export function motivoParaNaoPublicarNotas(aguardando: number): string | null {
+  if (aguardando <= 0) return null;
+  return aguardando === 1
+    ? "Falta julgar 1 avaliação. Aprove ou invalide todas antes de publicar as notas."
+    : `Faltam julgar ${aguardando} avaliações. Aprove ou invalide todas antes de publicar as notas.`;
+}
+
+/**
+ * Se a coordenação ainda pode mudar o julgamento de uma resposta. Feedback: enquanto a rodada estiver
+ * aberta. Avaliação: enquanto a rodada não for arquivada (depois de publicar as notas, uma mudança só
+ * chega à nota do Histórico quando as notas forem publicadas de novo).
+ */
+export function julgamentoAberto(r: { tipo: "EVALUATION" | "FEEDBACK"; finalizada: boolean; arquivada: boolean }): boolean {
+  return r.tipo === "FEEDBACK" ? !r.finalizada : !r.arquivada;
 }
 
 /**

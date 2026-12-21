@@ -471,6 +471,8 @@ async function semearAvaliacao() {
           respondentRole: a.role,
           targetId: r.id,
           skipped: pulou,
+          // Notas já publicadas: todas as avaliações foram aprovadas pela coordenação.
+          ...(pulou ? {} : { review: "APPROVED" as const, reviewedAt: new Date("2026-11-03T12:00:00Z") }),
           answers: pulou
             ? undefined
             : {
