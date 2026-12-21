@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { exigirPermissao } from "@/lib/auth/sessao";
 import { hojeBrasil } from "@/lib/datas";
-import { participantesDaAvaliacao, rodadasDoTipo } from "@/lib/desempenho/rodadas-consultas";
+import { participantesDaAvaliacao, respostasAguardandoJulgamento, rodadasDoTipo } from "@/lib/desempenho/rodadas-consultas";
 import { escolherAno } from "@/lib/desempenho/rodadas";
 import { anosOferecidos, quadrimestreDaData } from "@/lib/desempenho/regras";
 import { podeFazer } from "@/lib/rbac/permissoes";
@@ -25,7 +25,12 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
 
   // Progresso de cada rodada: o meu (para "Para você responder") e o geral (cartões da coordenação).
   const comParticipantes = await Promise.all(
-    rodadas.map(async (r) => ({ rodada: r, ...(await participantesDaAvaliacao(r, hoje)) })),
+    rodadas.map(async (r) => ({
+      rodada: r,
+      ...(await participantesDaAvaliacao(r, hoje)),
+      // Avaliações de preceptores que ainda aguardam a coordenação aprovar ou invalidar.
+      aguardando: coordenacao && !r.arquivadaEm ? await respostasAguardandoJulgamento(r.id) : undefined,
+    })),
   );
 
   const paraResponder: ItemParaResponder[] = comParticipantes
@@ -42,8 +47,9 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
   const anos = anosOferecidos(hoje);
   const ano = escolherAno(filtros.ano, anos, anoAtual);
   // Na Avaliação, a coordenação vê quem ainda não terminou (no Feedback, anônimo, nunca).
-  const cartoes: RodadaComProgresso[] = comParticipantes.map(({ rodada, progresso, avaliadores }) => ({
+  const cartoes: RodadaComProgresso[] = comParticipantes.map(({ rodada, progresso, avaliadores, aguardando }) => ({
     ...rodada,
+    aguardando,
     feitas: progresso.feitas,
     esperadas: progresso.esperadas,
     pendentes: avaliadores
@@ -56,7 +62,7 @@ export default async function Avaliacao({ searchParams }: PageProps<"/desempenho
     <>
       <CabecalhoPagina
         titulo="Avaliação"
-        descricao="Preceptores e coordenação avaliam cada residente no quadrimestre. As avaliações geram a nota Ético-profissional. Cada um vê só as avaliações que fez."
+        descricao="Preceptores e coordenação avaliam cada residente no quadrimestre. As avaliações dos preceptores passam pela aprovação da coordenação antes de entrar na nota Ético-profissional. Cada um vê só as avaliações que fez."
       />
 
       <div className="flex flex-col gap-8">

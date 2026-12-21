@@ -14,7 +14,7 @@ import {
 import { obterParametros } from "@/lib/desempenho/consultas";
 import { abaixoDoMinimo, formatarNota } from "@/lib/desempenho/regras";
 import { motivoParaNaoFinalizarFeedback, resultadoFeedback, resumoJulgamento } from "@/lib/desempenho/rodadas";
-import { etapasDoFeedback, filtrarRespostas, lerFiltroJulgamento, type FiltroSituacao } from "@/lib/desempenho/julgamento";
+import { etapasDoFeedback, filtrarRespostas, hrefFiltro, lerFiltroJulgamento, type FiltroSituacao } from "@/lib/desempenho/julgamento";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
 import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
@@ -22,7 +22,7 @@ import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
 import { BotaoExcluirRodada } from "@/components/desempenho/acoes-cartao";
 import { ResultadoFeedback } from "@/components/desempenho/resultado-feedback";
-import { AcoesJulgamento, ConteudoResposta, textosDaResposta } from "@/components/desempenho/julgamento-feedback";
+import { AcoesJulgamento, AprovarEmLote, ConteudoResposta, textosDaResposta } from "@/components/desempenho/julgamento-feedback";
 import { EtapasFeedback, NumerosJulgamento } from "@/components/desempenho/etapas-feedback";
 import { FiltrosJulgamento } from "@/components/desempenho/filtros-julgamento";
 import { LinhaResposta } from "@/components/desempenho/linha-resposta";
@@ -67,6 +67,7 @@ export default async function ResultadoFeedbackPagina({ params, searchParams }: 
   const comRespostas = staff
     .filter((s) => linhas.some((l) => l.alvo === s.id))
     .map((s) => ({ id: s.id, nome: s.nome, aguardando: linhas.filter((l) => l.alvo === s.id && l.julgamento === "PENDING").length }));
+  // Anônimo: sem filtro por quem respondeu.
   const filtro = lerFiltroJulgamento(await searchParams, julgamento.aguardando, comRespostas.map((s) => s.id));
   const visiveis = filtrarRespostas(linhas, filtro);
   const contagem = Object.fromEntries(
@@ -81,6 +82,7 @@ export default async function ResultadoFeedbackPagina({ params, searchParams }: 
     prazoVencido: hoje > rodada.prazo,
   });
   const base = `/desempenho/feedback/${rodada.id}/resultado`;
+  const aguardandoVisiveis = visiveis.filter((l) => l.julgamento === "PENDING").map((l) => l.resposta.id);
 
   return (
     <>
@@ -156,50 +158,86 @@ export default async function ResultadoFeedbackPagina({ params, searchParams }: 
           aguardando={julgamento.aguardando}
           aprovadas={julgamento.aprovadas}
           invalidadas={julgamento.invalidadas}
-          residentesPendentes={pendentes.length}
+          extra={{ valor: pendentes.length, rotulo: pendentes.length === 1 ? "residente com pendência" : "residentes com pendência" }}
+          href={(situacao) => `${hrefFiltro(base, { ...filtro, situacao })}#julgamento`}
         />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          <Cartao titulo={rodada.finalizada ? "Respostas julgadas" : "Julgamento das respostas"}>
-            <p className="mb-3 text-xs text-ink-secondary">
-              Só as aprovadas entram no resultado. Invalidar descarta o formulário inteiro do resultado; ele fica guardado e
-              marcado, visível só para a coordenação. Clique numa resposta para ver tudo o que foi marcado e escrito.
-            </p>
-            {linhas.length === 0 ? (
-              <p className="text-sm text-ink-muted">Nenhuma resposta ainda.</p>
-            ) : (
-              <>
-                <FiltrosJulgamento base={base} filtro={filtro} contagem={contagem} staff={comRespostas} />
-                <p className="mb-2 mt-3 text-xs text-ink-muted" aria-live="polite">
-                  {visiveis.length} {visiveis.length === 1 ? "resposta" : "respostas"}
+          <section id="julgamento" aria-labelledby="titulo-julgamento" className="scroll-mt-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="titulo-julgamento" className="text-base font-semibold tracking-tight text-navy">
+                  {rodada.finalizada ? "Respostas julgadas" : "Julgamento das respostas"}
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">
+                  Só as aprovadas entram no resultado. Invalidar descarta o formulário inteiro; ele fica guardado e marcado,
+                  visível só para a coordenação. Abra uma resposta para ver tudo o que foi marcado e escrito.
                 </p>
+              </div>
+            </div>
+            {linhas.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-muted">
+                Nenhuma resposta ainda.
+              </p>
+            ) : (
+              <div className="mt-4">
+                <FiltrosJulgamento
+                  base={base}
+                  filtro={filtro}
+                  contagem={contagem}
+                  pessoas={comRespostas}
+                  rotuloPessoa="Pessoa avaliada"
+                  todasPessoas="Todo o staff"
+                />
+                <div className="mb-2 mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-ink-muted" aria-live="polite">
+                    {visiveis.length} {visiveis.length === 1 ? "resposta" : "respostas"}
+                  </p>
+                  {!rodada.finalizada && (
+                    <AprovarEmLote
+                      rodadaId={rodada.id}
+                      ids={aguardandoVisiveis}
+                      descricao="Serão aprovadas as respostas desta lista (com os filtros escolhidos) que aguardam julgamento."
+                    />
+                  )}
+                </div>
                 {visiveis.length === 0 ? (
-                  <p className="rounded-xl border border-line px-4 py-3 text-sm text-ink-secondary">
+                  <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-secondary">
                     {filtro.situacao === "PENDING" ? "Nada aguardando julgamento com esses filtros." : "Nenhuma resposta com esses filtros."}
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-2">
-                    {visiveis.map((l) => (
-                      <li key={l.resposta.id}>
-                        <LinhaResposta
-                          numero={l.numero}
-                          alvo={nomeDoStaff.get(l.alvo) ?? "Staff"}
-                          geral={l.geral === null ? null : formatarNota(l.geral)}
-                          trecho={l.trecho}
-                          pendente={l.julgamento === "PENDING"}
-                          lateral={<AcoesJulgamento resposta={l.resposta} numero={l.numero} aberta={!rodada.finalizada} />}
-                        >
-                          <ConteudoResposta resposta={l.resposta} perguntas={rodada.perguntas} />
-                        </LinhaResposta>
-                      </li>
-                    ))}
+                    {visiveis.map((l) => {
+                      const nome = nomeDoStaff.get(l.alvo) ?? "Staff";
+                      return (
+                        <li key={l.resposta.id}>
+                          <LinhaResposta
+                            id={l.resposta.id}
+                            rotulo={`Resposta ${l.numero}, sobre ${nome}`}
+                            marcador={l.numero}
+                            titulo={nome}
+                            subtitulo={`Resposta ${l.numero} · anônima`}
+                            nota={
+                              l.geral === null
+                                ? null
+                                : { texto: formatarNota(l.geral), legenda: "geral", baixa: abaixoDoMinimo(l.geral, parametros.notaMinima) }
+                            }
+                            trecho={l.trecho}
+                            julgamento={l.julgamento}
+                            lateral={<AcoesJulgamento resposta={l.resposta} rotulo={`a resposta ${l.numero}`} aberta={!rodada.finalizada} />}
+                          >
+                            <ConteudoResposta resposta={l.resposta} perguntas={rodada.perguntas} />
+                          </LinhaResposta>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
-              </>
+              </div>
             )}
-          </Cartao>
+          </section>
 
           <Cartao titulo={rodada.finalizada ? "Comparativo" : "Comparativo (prévia, só respostas aprovadas)"}>
             <div className="overflow-x-auto">

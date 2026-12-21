@@ -19,7 +19,7 @@ export type RodadaComProgresso = RodadaResumo & {
   esperadas: number;
   /** Só na Avaliação (no Feedback, anônimo, nunca há nomes): quem ainda não terminou e quanto falta. */
   pendentes?: { nome: string; faltam: number; voce: boolean }[];
-  /** Só no Feedback: respostas que ainda aguardam o julgamento da coordenação. */
+  /** Só para a coordenação: respostas que ainda aguardam o julgamento dela. */
   aguardando?: number;
 };
 
@@ -264,6 +264,12 @@ function CartaoRodada({
           {rodada?.finalizada && (
             <>
               <Progresso feitas={rodada.feitas} esperadas={rodada.esperadas} rotulo="Respostas recebidas" />
+              {rodada.aguardando !== undefined && rodada.aguardando > 0 && (
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
+                  <AlertTriangle size={14} aria-hidden="true" />
+                  {rodada.aguardando === 1 ? "1 avaliação aguarda julgamento" : `${rodada.aguardando} avaliações aguardam julgamento`}
+                </p>
+              )}
               {tipo === "EVALUATION" &&
                 (rodada.notasPublicadasEm ? (
                   <p className="flex items-center gap-1.5 text-xs text-success">
@@ -289,13 +295,17 @@ function CartaoRodada({
           {!rodada && <AbrirNoCartao tipo={tipo} chave={chavePeriodo(ano, numero)} rotuloPeriodo={rotulo} />}
           {rodada && !rodada.finalizada && (
             <LinkPrincipal href={`${base}/${rodada.id}/resultado`}>
-              {tipo === "FEEDBACK" ? "Acompanhar e julgar" : "Acompanhar"}
+              Acompanhar e julgar
               <span className="sr-only"> o {rotulo}</span>
             </LinkPrincipal>
           )}
           {rodada?.finalizada && (
             <LinkPrincipal href={`${base}/${rodada.id}/resultado`}>
-              {tipo === "EVALUATION" && !rodada.notasPublicadasEm ? "Conferir e publicar notas" : "Ver resultado"}
+              {tipo === "EVALUATION" && !rodada.notasPublicadasEm
+                ? rodada.aguardando
+                  ? "Julgar e publicar notas"
+                  : "Conferir e publicar notas"
+                : "Ver resultado"}
               <span className="sr-only"> do {rotulo}</span>
             </LinkPrincipal>
           )}

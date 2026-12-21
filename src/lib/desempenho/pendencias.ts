@@ -47,7 +47,7 @@ export const pendenciasDesempenho = cache(async function pendenciasDesempenho(
       if (ehAvaliacao && coordenacao && !rodada.notasPublicadasEm && !rodada.arquivadaEm) {
         abertas.push({
           chave: `desempenho-publicar-${rodada.id}`,
-          mensagem: `Avaliação do ${rotulo} finalizada: confira e publique as notas Ético-profissional.`,
+          mensagem: `Avaliação do ${rotulo} finalizada: julgue as avaliações pendentes e publique as notas Ético-profissional.`,
           link: `/desempenho/avaliacao/${rodada.id}/resultado`,
         });
       }

@@ -926,8 +926,10 @@ model FormRound {
   @@map("form_round")
 }
 
-// Julgamento de uma resposta do Feedback pela coordenação, antes de o preceptor ver o resultado.
-// Invalidada: sai da nota e o preceptor nunca a vê (fica guardada, marcada, para a coordenação).
+// Julgamento de uma resposta pela coordenação. Feedback: antes de o preceptor ver o resultado.
+// Avaliação: antes de entrar na nota Ético-profissional e no que o residente vê (a resposta da
+// coordenação já nasce aprovada). Invalidada: sai da nota e quem foi avaliado nunca a vê (fica
+// guardada, marcada, para a coordenação).
 enum ResponseReview {
   PENDING
   APPROVED
@@ -956,8 +958,8 @@ model FormResponse {
   keptFromId     String?
   keptFrom       FormRound?      @relation("KeptFrom", fields: [keptFromId], references: [id], onDelete: SetNull)
   comment        String?
-  // Só no Feedback (nulo na Avaliação e quando optou por não avaliar). Alterar a resposta volta a
-  // "aguardando julgamento".
+  // Nulo quando optou por não avaliar. Alterar a resposta volta a "aguardando julgamento" (na
+  // Avaliação, a resposta da coordenação volta já aprovada).
   review         ResponseReview?
   reviewedById   String?
   reviewedAt     DateTime?

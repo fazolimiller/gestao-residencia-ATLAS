@@ -17,6 +17,9 @@ import {
   resumoJulgamento,
   situacaoRodada,
   avaliacaoParaResidente,
+  julgamentoAberto,
+  julgamentoAoSalvarAvaliacao,
+  motivoParaNaoPublicarNotas,
 } from "@/lib/desempenho/rodadas";
 
 const PESOS = { pesoCoordenador: 10, pesoPreceptor: 1 };
@@ -307,5 +310,25 @@ describe("avaliacaoParaResidente", () => {
   it("devolve os comentários inteiros, sem vazios e em ordem alfabética", () => {
     const res = avaliacaoParaResidente(1, [r([8], "  Pontual e cuidadoso.  "), r([9], "   "), r([7], "Atenção aos registros.")]);
     expect(res.comentarios).toEqual(["Atenção aos registros.", "Pontual e cuidadoso."]);
+  });
+});
+
+describe("julgamento da Avaliação", () => {
+  it("a avaliação da coordenação já entra aprovada; a do preceptor aguarda", () => {
+    expect(julgamentoAoSalvarAvaliacao("COORDINATOR")).toBe("APPROVED");
+    expect(julgamentoAoSalvarAvaliacao("PRECEPTOR")).toBe("PENDING");
+  });
+
+  it("notas só são publicadas sem nada aguardando julgamento", () => {
+    expect(motivoParaNaoPublicarNotas(0)).toBeNull();
+    expect(motivoParaNaoPublicarNotas(1)).toBe("Falta julgar 1 avaliação. Aprove ou invalide todas antes de publicar as notas.");
+    expect(motivoParaNaoPublicarNotas(4)).toContain("Faltam julgar 4 avaliações");
+  });
+
+  it("Feedback julga enquanto aberto; Avaliação, enquanto não arquivada", () => {
+    expect(julgamentoAberto({ tipo: "FEEDBACK", finalizada: false, arquivada: false })).toBe(true);
+    expect(julgamentoAberto({ tipo: "FEEDBACK", finalizada: true, arquivada: false })).toBe(false);
+    expect(julgamentoAberto({ tipo: "EVALUATION", finalizada: true, arquivada: false })).toBe(true);
+    expect(julgamentoAberto({ tipo: "EVALUATION", finalizada: true, arquivada: true })).toBe(false);
   });
 });
