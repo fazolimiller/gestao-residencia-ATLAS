@@ -43,6 +43,7 @@ test("coordenação altera o ano e conclui a residência; o egresso só consulta
   await menu.getByRole("button", { name: "Científico" }).click();
   await expect(menu.getByRole("link", { name: "Trabalhos" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Biblioteca" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: /^TCIsim/ })).toBeVisible();
 
   // Páginas fora da consulta voltam ao Início, no servidor.
   await irPara(egresso, "/escalas/minha");

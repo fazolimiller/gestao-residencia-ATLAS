@@ -100,7 +100,7 @@ export function ConteudoAvaliacao({
       </p>
       {resposta.mantida ? (
         <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-sm text-ink">
-          Manteve a média <strong className="tabular-nums text-navy">{formatarNota(resposta.mantida.media)}</strong>
+          {resposta.mantida.pelaCoordenacao ? "A coordenação copiou a média" : "Manteve a média"} <strong className="tabular-nums text-navy">{formatarNota(resposta.mantida.media)}</strong>
           {resposta.mantida.rotulo ? ` da avaliação do ${resposta.mantida.rotulo}` : " da avaliação anterior"}, sem notas por
           pergunta.
         </p>

@@ -5,9 +5,11 @@ import { anoDaCasa } from "@/lib/virada-ano";
 import type { ConteudoFormulario, TipoFormulario } from "./formularios";
 import {
   anoDoResidenteEm,
+  SEM_RECUPERACAO,
   type AnoResidente,
   type LancamentoHistorico,
   type NotasDoQuadrimestre,
+  type Recuperacoes,
 } from "./notas";
 import {
   ehNumeroQuadrimestre,
@@ -62,6 +64,24 @@ function notasDoRegistro(r: {
   };
 }
 
+type Decimal = { toString(): string } | null;
+
+function recuperacoesDoRegistro(r: {
+  theoryRecovery: boolean;
+  theoryRecoveryGrade: Decimal;
+  practicalRecovery: boolean;
+  practicalRecoveryGrade: Decimal;
+  ethicalRecovery: boolean;
+  ethicalRecoveryGrade: Decimal;
+}): Recuperacoes {
+  const ler = (marcada: boolean, nota: Decimal) => (marcada ? { nota: paraNumero(nota) } : null);
+  return {
+    teorica: ler(r.theoryRecovery, r.theoryRecoveryGrade),
+    pratica: ler(r.practicalRecovery, r.practicalRecoveryGrade),
+    etica: ler(r.ethicalRecovery, r.ethicalRecoveryGrade),
+  };
+}
+
 /** Lançamentos de um residente, para montar o Histórico. O chamador garante quem pode ver. */
 export async function lancamentosDoResidente(residenteId: string): Promise<LancamentoHistorico[]> {
   const registros = await db.termGrade.findMany({
@@ -75,6 +95,7 @@ export async function lancamentosDoResidente(residenteId: string): Promise<Lanca
       anoResidencia: r.term.academicYear,
       quadrimestre: r.term.number as NumeroQuadrimestre,
       notas: notasDoRegistro(r),
+      recuperacoes: recuperacoesDoRegistro(r),
     }));
 }
 
@@ -84,6 +105,7 @@ export type ResidenteLancamento = {
   /** Ano do residente naquele quadrimestre. */
   anoResidente: AnoResidente;
   notas: NotasDoQuadrimestre | null;
+  recuperacoes: Recuperacoes;
 };
 
 /**
@@ -120,6 +142,7 @@ export async function residentesDoQuadrimestre(
       nome: p.user.name,
       anoResidente,
       notas: lancado ? notasDoRegistro(lancado) : null,
+      recuperacoes: lancado ? recuperacoesDoRegistro(lancado) : SEM_RECUPERACAO,
     });
   }
   return lista.sort(
@@ -196,6 +219,7 @@ export async function lancamentosDaTurma(anoResidencia: number): Promise<Map<str
       anoResidencia: r.term.academicYear,
       quadrimestre: r.term.number as NumeroQuadrimestre,
       notas: notasDoRegistro(r),
+      recuperacoes: recuperacoesDoRegistro(r),
     });
     porResidente.set(r.residentId, lista);
   }

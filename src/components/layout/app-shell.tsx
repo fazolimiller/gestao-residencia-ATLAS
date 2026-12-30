@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ChevronDown, ExternalLink, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { Logo, LogoSimbolo } from "./logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Sino, type ItemNotificacao, type PendenciaSino } from "./sino";
@@ -53,8 +53,8 @@ function ativo(pathname: string, href: string) {
 /** Só esconde itens na interface; o acesso real é barrado no servidor. */
 function filtrarMenu(perfil: Perfil): ItemMenu[] {
   if (perfil === "GRADUATE") {
-    // Egresso: Início, Científico › Trabalhos e Desempenho › Histórico.
-    return ITENS_MENU.map((i) => ({ ...i, subitens: i.subitens?.filter((s) => rotaPermitidaAoEgresso(s.href)) })).filter(
+    // Egresso: Início, Científico › Trabalhos (e o link externo TCIsim) e Desempenho › Histórico.
+    return ITENS_MENU.map((i) => ({ ...i, subitens: i.subitens?.filter((s) => s.externo || rotaPermitidaAoEgresso(s.href)) })).filter(
       (i) => (i.subitens ? i.subitens.length > 0 : rotaPermitidaAoEgresso(i.href)),
     );
   }
@@ -213,7 +213,7 @@ export function AppShell({
                   } ${recolhido ? "lg:hidden" : ""}`}
                 >
                   <ul className="ml-5 flex min-h-0 flex-col gap-0.5 overflow-hidden border-l border-line pl-3">
-                    {subitens.map(({ href: h, rotulo: r, icone: Sub, emBreve: subEmBreve }) => {
+                    {subitens.map(({ href: h, rotulo: r, icone: Sub, emBreve: subEmBreve, externo }) => {
                       const subAtual = ativo(pathname, h);
                       if (subEmBreve) {
                         return (
@@ -228,6 +228,25 @@ export function AppShell({
                                 Em breve
                               </span>
                             </span>
+                          </li>
+                        );
+                      }
+                      if (externo) {
+                        return (
+                          <li key={h} className="first:mt-1">
+                            <a
+                              href={h}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Simulador de anestesia alvo-controlada"
+                              onClick={() => setAbertoMobile(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-secondary hover:bg-bg hover:text-navy"
+                            >
+                              <Sub size={16} strokeWidth={1.5} aria-hidden="true" />
+                              {r}
+                              <ExternalLink size={13} className="ml-auto shrink-0 text-ink-muted" aria-hidden="true" />
+                              <span className="sr-only"> (abre em outra aba)</span>
+                            </a>
                           </li>
                         );
                       }

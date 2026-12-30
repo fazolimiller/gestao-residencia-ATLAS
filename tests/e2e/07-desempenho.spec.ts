@@ -139,6 +139,25 @@ test("coordenação lança notas; residente vê só as próprias, com destaque a
   await expect(linha).toContainText("6,50 (abaixo da nota mínima)");
   await expect(linha).toContainText("7,50");
   await expect(linha).toContainText("9,00");
+
+  // Recuperação da Teórica: primeiro só marcada (pendente), depois com a nota, que substitui a inicial.
+  await irPara(admin, "/desempenho/historico/lancar");
+  const recuperacao = admin.getByLabel("Recuperação em Teórica de Residente R1 4", { exact: true });
+  await recuperacao.check();
+  await admin.getByRole("button", { name: "Salvar notas" }).click();
+  await expect(admin.getByText("Notas de 1 residente salvas.")).toBeVisible();
+  await residente.reload();
+  await expect(linha).toContainText("recuperação pendente");
+  await irPara(admin, "/desempenho/historico/lancar");
+  await expect(recuperacao).toBeChecked();
+  await admin.getByLabel("Nota da recuperação em Teórica de Residente R1 4", { exact: true }).fill("8,25");
+  await admin.getByRole("button", { name: "Salvar notas" }).click();
+  await expect(admin.getByText("Notas de 1 residente salvas.")).toBeVisible();
+  await residente.reload();
+  // O residente vê as duas notas; vale a da recuperação.
+  await expect(linha).toContainText(/8,25\s*Inicial 6,50/);
+  await expect(linha).toContainText("Recuperação 8,25");
+
   await residente.goto("/desempenho/historico/lancar");
   await expect(residente).toHaveURL(/acesso=negado/);
 
@@ -420,6 +439,22 @@ test("Avaliação: lista mostra a média anterior do avaliador; Manter copia só
   await expect(mantida).toContainText("7,75");
   await mantida.getByRole("button", { name: /^Avaliação de/ }).click();
   await expect(mantida).toContainText("Manteve a média 7,75 da avaliação do 2º Quadrimestre de 2026/2027");
+
+  // A coordenação copia as médias anteriores no lugar do preceptor: uma só e depois as de todos.
+  const avaliadores = admin.locator("section").filter({ has: admin.getByRole("heading", { name: "Avaliadores" }) });
+  await avaliadores.locator("summary").filter({ hasText: "de Preceptor Um" }).click();
+  await avaliadores.getByRole("button", { name: /^Copiar a nota .* de Preceptor Um para Residente R1 3$/ }).click();
+  await expect(admin.getByRole("button", { name: /de Preceptor Um para Residente R1 3$/ })).toHaveCount(0);
+  await avaliadores.getByRole("button", { name: /^Copiar as notas anteriores de todos/ }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: /^Copiar de todos/ }).click();
+  await expect(avaliadores.getByRole("button", { name: /^Copiar/ })).toHaveCount(0);
+  // Nada foi sobrescrito, e as cópias não aguardam julgamento (só as duas respostas do próprio preceptor).
+  await expect(admin.getByRole("link", { name: "Aguardando (2)" })).toBeVisible();
+  await irPara(preceptor, lista);
+  await expect(linhaResidente(preceptor, "Residente R1 1")).toContainText("Média mantida 7,75");
+  await expect(linhaResidente(preceptor, "Residente R1 2")).toContainText("Avaliado");
+  await expect(linhaResidente(preceptor, "Residente R1 3")).toContainText("Média copiada pela coordenação");
+  await expect(linhaResidente(preceptor, "Residente R2 1")).toContainText("Pendente");
 
   // Limpa: exclui a rodada aberta para os testes seguintes.
   await admin.getByRole("button", { name: "Excluir Avaliação" }).click();

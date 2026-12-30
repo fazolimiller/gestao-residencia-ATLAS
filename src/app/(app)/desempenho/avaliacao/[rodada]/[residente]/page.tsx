@@ -72,7 +72,7 @@ export default async function AvaliarResidente({
               {minha.pulou
                 ? "Você optou por não avaliar este residente."
                 : minha.mantida
-                  ? `Você manteve a média ${formatarNota(minha.mantida.media)}${minha.mantida.rotulo ? ` (${minha.mantida.rotulo})` : ""}. Se responder o formulário, ele substitui a média mantida.`
+                  ? `${minha.mantida.pelaCoordenacao ? "A coordenação copiou a sua média" : "Você manteve a média"} ${formatarNota(minha.mantida.media)}${minha.mantida.rotulo ? ` (${minha.mantida.rotulo})` : ""}. Se responder o formulário, ele substitui essa média.`
                   : "Você já avaliou este residente."}
             </span>
           )}

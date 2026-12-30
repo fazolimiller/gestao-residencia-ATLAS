@@ -11,6 +11,7 @@ import { hojeBrasil, paraDiaCalendario } from "@/lib/datas";
 import {
   calcularNotasEticas,
   carregarRodada,
+  copiasPossiveis,
   mediasAnteriores,
   participantesDaAvaliacao,
   participantesDoFeedback,
@@ -250,6 +251,7 @@ export async function salvarAvaliacao(
         comment: comentario,
         keptScore: null,
         keptFromId: null,
+        keptById: null,
         ...julgamento,
       },
       select: { id: true },
@@ -318,6 +320,7 @@ export async function manterMediaAnterior(roundId: string, residenteId: string):
         comment: null,
         keptScore: anterior.media,
         keptFromId: anterior.rodadaId,
+        keptById: null,
         ...julgamento,
       },
       select: { id: true },
@@ -331,6 +334,59 @@ export async function manterMediaAnterior(roundId: string, residenteId: string):
     ok: terminou
       ? `Média ${media} mantida. Todos responderam e a rodada foi finalizada.`
       : `Média ${media} mantida (${anterior.rotulo}).`,
+  };
+}
+
+/**
+ * A coordenação copia, no lugar dos preceptores, a média da avaliação anterior de cada um: de todos, de
+ * um preceptor ou de um preceptor para um residente. Só preenche o que está pendente (nunca sobrescreve
+ * uma resposta). Já entra aprovada, por decisão de quem copiou; enquanto a rodada estiver aberta, o
+ * preceptor ainda pode responder o formulário, que substitui a cópia e volta a aguardar julgamento.
+ */
+export async function copiarMediasAnteriores(
+  roundId: string,
+  avaliadorId: string | null,
+  residenteId: string | null,
+): Promise<EstadoRodada> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  const hoje = hojeBrasil();
+  const rodada = await carregarRodada(roundId, hoje);
+  if (!rodada || rodada.tipo !== "EVALUATION") return { erro: "Avaliação não encontrada." };
+  if (rodada.finalizada) return { erro: "Esta avaliação já foi finalizada e não aceita mais respostas." };
+
+  const copias = (await copiasPossiveis(rodada, hoje)).filter(
+    (c) => (avaliadorId === null || c.avaliadorId === avaliadorId) && (residenteId === null || c.residenteId === residenteId),
+  );
+  if (copias.length === 0) return { erro: "Não há avaliação anterior para copiar: já respondida ou sem nota anterior." };
+
+  const agora = new Date();
+  const { count } = await db.formResponse.createMany({
+    data: copias.map((c) => ({
+      roundId,
+      respondentId: c.avaliadorId,
+      respondentRole: "PRECEPTOR" as const,
+      targetId: c.residenteId,
+      keptScore: c.anterior.media,
+      keptFromId: c.anterior.rodadaId,
+      keptById: ator.id,
+      review: "APPROVED" as const,
+      reviewedAt: agora,
+      reviewedById: ator.id,
+    })),
+    // O preceptor respondeu neste meio tempo: vale a resposta dele.
+    skipDuplicates: true,
+  });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "avaliacao.medias_copiadas",
+    entidade: "form_round",
+    entidadeId: roundId,
+    resumo: { copiadas: count, preceptores: [...new Set(copias.map((c) => c.avaliadorId))] },
+  });
+  const terminou = await finalizarSeCompleta(rodada);
+  revalidar();
+  return {
+    ok: `${count === 1 ? "1 média copiada" : `${count} médias copiadas`}.${terminou ? " Todos responderam e a rodada foi finalizada." : ""}`,
   };
 }
 
@@ -351,7 +407,7 @@ export async function naoAvaliarResidente(roundId: string, residenteId: string):
         skipped: true,
         review: null,
       },
-      update: { skipped: true, comment: null, keptScore: null, keptFromId: null, review: null, reviewedAt: null, reviewedById: null },
+      update: { skipped: true, comment: null, keptScore: null, keptFromId: null, keptById: null, review: null, reviewedAt: null, reviewedById: null },
       select: { id: true },
     });
     await tx.formAnswer.deleteMany({ where: { responseId: resposta.id } });
@@ -661,7 +717,7 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
     if (rodada.kind === "EVALUATION" && rodada.gradesPublishedAt && rodada.termId) {
       const r = await tx.termGrade.updateMany({
         where: { termId: rodada.termId, ethical: { not: null } },
-        data: { ethical: null, updatedById: ator.id },
+        data: { ethical: null, ethicalRecovery: false, ethicalRecoveryGrade: null, updatedById: ator.id },
       });
       apagadas = r.count;
       // Linhas que ficaram sem nenhuma nota deixam de existir.

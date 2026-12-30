@@ -5,6 +5,8 @@ import {
   ROTULO_DIMENSAO,
   type AbaHistorico,
   type AnoResidente,
+  type Dimensao,
+  type LinhaQuadrimestre,
 } from "@/lib/desempenho/notas";
 import { abaixoDoMinimo, formatarNota, rotuloAnoResidencia, rotuloQuadrimestre } from "@/lib/desempenho/regras";
 
@@ -26,6 +28,28 @@ export function Nota({ valor, minima, forte = false }: { valor: number | null; m
       {formatarNota(valor)}
       {abaixo && <span className="sr-only"> (abaixo da nota mínima)</span>}
     </span>
+  );
+}
+
+/** Nota de uma dimensão no quadrimestre; com recuperação, mostra as duas notas (vale a da recuperação). */
+function NotaDimensao({ linha, dimensao, minima }: { linha: LinhaQuadrimestre; dimensao: Dimensao; minima: number }) {
+  const recuperacao = linha.recuperacoes[dimensao];
+  return (
+    <>
+      <Nota valor={linha.dimensoes[dimensao]} minima={minima} forte />
+      {recuperacao && (
+        <div className="text-[11px] text-ink-secondary">
+          Inicial <Nota valor={linha.iniciais[dimensao]} minima={minima} /> ·{" "}
+          {recuperacao.nota === null ? (
+            "recuperação pendente"
+          ) : (
+            <>
+              Recuperação <Nota valor={recuperacao.nota} minima={minima} />
+            </>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -97,7 +121,7 @@ export function HistoricoNotas({
                     </LinhaNota>
                     {DIMENSOES.map((d) => (
                       <LinhaNota key={d} rotulo={ROTULO_DIMENSAO[d]}>
-                        <Nota valor={l.dimensoes[d]} minima={notaMinima} forte />
+                        <NotaDimensao linha={l} dimensao={d} minima={notaMinima} />
                       </LinhaNota>
                     ))}
                   </dl>
@@ -151,7 +175,7 @@ export function HistoricoNotas({
                     </td>
                     {DIMENSOES.map((d) => (
                       <td key={d} className="px-3 py-3 text-right">
-                        <Nota valor={l.dimensoes[d]} minima={notaMinima} forte />
+                        <NotaDimensao linha={l} dimensao={d} minima={notaMinima} />
                       </td>
                     ))}
                   </tr>
@@ -184,7 +208,8 @@ export function HistoricoNotas({
 
         <p className="mt-4 text-xs text-ink-muted">
           <span className="hidden md:inline">A Teórica é a média da Prova do Coordenador e da Prova da SBA. </span>Notas abaixo de {formatarNota(notaMinima)}{" "}
-          aparecem em <span className="font-semibold text-danger">vermelho</span>.
+          aparecem em <span className="font-semibold text-danger">vermelho</span>. Quando há recuperação, a nota dela substitui a
+          inicial.
         </p>
       </div>
     </section>

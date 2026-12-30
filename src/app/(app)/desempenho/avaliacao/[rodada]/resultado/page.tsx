@@ -9,6 +9,7 @@ import {
   avaliacoesParaJulgar,
   calcularNotasEticas,
   carregarRodada,
+  copiasPossiveis,
   participantesDaAvaliacao,
 } from "@/lib/desempenho/rodadas-consultas";
 import { abaixoDoMinimo, formatarNota } from "@/lib/desempenho/regras";
@@ -16,7 +17,7 @@ import { julgamentoAberto, mediaDaResposta, motivoParaNaoPublicarNotas, resumoJu
 import { etapasDaAvaliacao, filtrarRespostas, hrefFiltro, lerFiltroJulgamento, type FiltroSituacao } from "@/lib/desempenho/julgamento";
 import { iniciais } from "@/lib/nome-curto";
 import { ROTULO_PERFIL } from "@/lib/rbac/permissoes";
-import { arquivarRodada, finalizarRodada } from "@/server/rodadas-acoes";
+import { arquivarRodada, copiarMediasAnteriores, finalizarRodada } from "@/server/rodadas-acoes";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { BotaoAcao } from "@/components/ui/botao-acao";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
@@ -29,17 +30,21 @@ import { PublicarNotasEticas } from "./publicar";
 
 export const metadata: Metadata = { title: "Resultado da Avaliação" };
 
+const AVISO_COPIA =
+  "Se com isso não restar nenhuma pendência, a rodada é finalizada. Enquanto ela estiver aberta, o preceptor ainda pode responder o formulário, que substitui a cópia.";
+
 export default async function ResultadoAvaliacao({ params, searchParams }: PageProps<"/desempenho/avaliacao/[rodada]/resultado">) {
   await exigirPermissao("desempenho.gerenciar");
   const hoje = hojeBrasil();
   const rodada = await carregarRodada((await params).rodada, hoje);
   if (!rodada || rodada.tipo !== "EVALUATION") notFound();
 
-  const [{ avaliadores, residentes, progresso }, calculadas, paraJulgar, parametros] = await Promise.all([
+  const [{ avaliadores, residentes, progresso }, calculadas, paraJulgar, parametros, copias] = await Promise.all([
     participantesDaAvaliacao(rodada, hoje),
     calcularNotasEticas(rodada, hoje),
     avaliacoesParaJulgar(rodada),
     obterParametros(),
+    rodada.finalizada ? [] : copiasPossiveis(rodada, hoje),
   ]);
   const nomeAvaliador = new Map(avaliadores.map((a) => [a.id, a.nome]));
   const nomeResidente = new Map(residentes.map((r) => [r.id, `${r.nome} · ${r.anoResidente}`]));
@@ -222,7 +227,11 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
                             subtitulo={
                               <>
                                 por {autor} <span className="text-ink-muted">({ROTULO_PERFIL[l.resposta.papel]})</span>
-                                {l.resposta.mantida && <span className="text-ink-muted"> · média mantida</span>}
+                                {l.resposta.mantida && (
+                                  <span className="text-ink-muted">
+                                    {l.resposta.mantida.pelaCoordenacao ? " · média copiada pela coordenação" : " · média mantida"}
+                                  </span>
+                                )}
                               </>
                             }
                             nota={
@@ -337,12 +346,28 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
         </div>
 
         <Cartao titulo="Avaliadores">
+          {copias.length > 0 && (
+            <div className="mb-3 rounded-xl bg-bg px-3.5 py-3">
+              <p className="mb-2 text-xs leading-relaxed text-ink-secondary">
+                Copie a média que cada preceptor deu na avaliação anterior mais recente. Só preenche o que está pendente e já entra
+                aprovada.
+              </p>
+              <BotaoAcao
+                acao={copiarMediasAnteriores.bind(null, rodada.id, null, null)}
+                rotulo={`Copiar de todos (${copias.length})`}
+                rotuloAcessivel={`Copiar as notas anteriores de todos os preceptores (${copias.length})`}
+                tituloConfirmacao="Copiar as notas anteriores de todos os preceptores?"
+                confirmacao={`${copias.length === 1 ? "1 avaliação pendente recebe" : `${copias.length} avaliações pendentes recebem`} a média anterior do próprio preceptor. ${AVISO_COPIA}`}
+              />
+            </div>
+          )}
           <ul className="divide-y divide-line">
             {avaliadores.map((a) => {
               const faltam = progresso.faltamPorRespondente.get(a.id) ?? 0;
               const total = residentes.filter((r) => r.id !== a.id).length;
               const feitas = total - faltam;
               const aguardando = contarAguardando("autor", a.id);
+              const copiasDele = copias.filter((c) => c.avaliadorId === a.id);
               return (
                 <li key={a.id} className="flex flex-col gap-1.5 py-2.5">
                   <div className="flex items-center justify-between gap-3">
@@ -371,6 +396,38 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
                       {aguardando === 1 ? "1 avaliação aguarda julgamento" : `${aguardando} avaliações aguardam julgamento`}
                       <span className="sr-only"> de {a.nome}</span>
                     </Link>
+                  )}
+                  {copiasDele.length > 0 && (
+                    <details>
+                      <summary className="cursor-pointer text-xs font-medium text-petrol-text">
+                        Copiar notas anteriores ({copiasDele.length})<span className="sr-only"> de {a.nome}</span>
+                      </summary>
+                      <div className="mt-2 flex flex-col gap-2">
+                        <BotaoAcao
+                          acao={copiarMediasAnteriores.bind(null, rodada.id, a.id, null)}
+                          rotulo={`Copiar todas (${copiasDele.length})`}
+                          rotuloAcessivel={`Copiar todas as notas anteriores de ${a.nome}`}
+                          tituloConfirmacao={`Copiar as notas anteriores de ${a.nome}?`}
+                          confirmacao={`Os residentes que ${a.nome} ainda não avaliou recebem a média anterior dada por esse preceptor. ${AVISO_COPIA}`}
+                        />
+                        <ul className="flex flex-col gap-1.5">
+                          {copiasDele.map((c) => (
+                            <li key={c.residenteId} className="flex items-center justify-between gap-2 text-xs">
+                              <span className="min-w-0">
+                                <span className="font-medium text-navy">{c.residente}</span>
+                                <span className="block text-ink-muted">{c.anterior.rotulo}</span>
+                              </span>
+                              <BotaoAcao
+                                acao={copiarMediasAnteriores.bind(null, rodada.id, a.id, c.residenteId)}
+                                rotulo={`Copiar ${formatarNota(c.anterior.media)}`}
+                                rotuloAcessivel={`Copiar a nota ${formatarNota(c.anterior.media)} de ${a.nome} para ${c.residente}`}
+                                variante="discreto"
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </details>
                   )}
                 </li>
               );
