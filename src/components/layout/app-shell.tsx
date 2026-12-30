@@ -53,8 +53,8 @@ function ativo(pathname: string, href: string) {
 /** Só esconde itens na interface; o acesso real é barrado no servidor. */
 function filtrarMenu(perfil: Perfil): ItemMenu[] {
   if (perfil === "GRADUATE") {
-    // Egresso: Início, Científico › Trabalhos e Desempenho › Histórico.
-    return ITENS_MENU.map((i) => ({ ...i, subitens: i.subitens?.filter((s) => rotaPermitidaAoEgresso(s.href)) })).filter(
+    // Egresso: Início, Científico › Trabalhos (e o link externo TCIsim) e Desempenho › Histórico.
+    return ITENS_MENU.map((i) => ({ ...i, subitens: i.subitens?.filter((s) => s.externo || rotaPermitidaAoEgresso(s.href)) })).filter(
       (i) => (i.subitens ? i.subitens.length > 0 : rotaPermitidaAoEgresso(i.href)),
     );
   }
