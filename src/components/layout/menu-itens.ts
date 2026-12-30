@@ -1,5 +1,6 @@
 import type { Acao } from "@/lib/rbac/permissoes";
 import {
+  Activity,
   AlarmClock,
   BarChart3,
   FileWarning,
@@ -34,6 +35,8 @@ export type ItemMenu = {
   acoes?: Acao[];
   /** Módulo ainda não construído: aparece desabilitado. */
   emBreve?: boolean;
+  /** Endereço de fora do Atlas: abre em outra aba. */
+  externo?: boolean;
   subitens?: Omit<ItemMenu, "subitens">[];
 };
 
@@ -63,6 +66,8 @@ export const ITENS_MENU: ItemMenu[] = [
       { href: "/cientifico/trabalhos", rotulo: "Trabalhos", icone: FlaskConical },
       { href: "/cientifico/biblioteca", rotulo: "Biblioteca", icone: Library },
       { href: "/cientifico/relatorios", rotulo: "Relatórios", icone: BarChart3, admin: true },
+      // Simulador de anestesia alvo-controlada (projeto da coordenação, fora do Atlas).
+      { href: "https://fazolimiller.github.io/tivasimulator/", rotulo: "TCIsim", icone: Activity, externo: true },
     ],
   },
   {

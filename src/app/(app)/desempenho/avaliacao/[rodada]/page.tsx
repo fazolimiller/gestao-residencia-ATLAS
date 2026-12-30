@@ -29,7 +29,7 @@ export default async function AvaliarRodada({ params, searchParams }: PageProps<
     participantesDaAvaliacao(rodada, hoje),
     db.formResponse.findMany({
       where: { roundId: rodada.id, respondentId: avaliador.id },
-      select: { targetId: true, skipped: true, keptScore: true },
+      select: { targetId: true, skipped: true, keptScore: true, keptById: true },
     }),
   ]);
   const porAlvo = new Map(respostas.map((r) => [r.targetId, r]));
@@ -49,6 +49,7 @@ export default async function AvaliarRodada({ params, searchParams }: PageProps<
       ...r,
       situacao,
       mantida: resposta?.keptScore != null ? Number(resposta.keptScore) : null,
+      pelaCoordenacao: resposta?.keptById != null,
       anterior: anteriores.get(r.id) ?? null,
     };
   });
@@ -123,7 +124,7 @@ export default async function AvaliarRodada({ params, searchParams }: PageProps<
                         <p className="text-xs text-ink-secondary">
                           {r.mantida !== null ? (
                             <>
-                              Média mantida{" "}
+                              {r.pelaCoordenacao ? "Média copiada pela coordenação" : "Média mantida"}{" "}
                               <span className="font-semibold tabular-nums text-navy">{formatarNota(r.mantida)}</span>
                             </>
                           ) : r.anterior ? (

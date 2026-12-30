@@ -7,6 +7,9 @@ import {
   lerChaveQuadrimestre,
   quadrimestresLancaveis,
   lerNotasDigitadas,
+  lerRecuperacoes,
+  mesmasRecuperacoes,
+  SEM_RECUPERACAO,
   media,
   mesmasNotas,
   montarHistorico,
@@ -108,6 +111,46 @@ describe("montagem do Histórico em três abas", () => {
     expect(me2.linhas[0].dimensoes.pratica).toBe(6.5);
     expect(me2.linhas[1].notas).toBeNull();
     expect(me2.medias.pratica).toEqual({ media: 6.5, quantidade: 1 });
+  });
+});
+
+describe("recuperação", () => {
+  const sem = { marcada: false, nota: "" };
+  const base = notas({ provaCoordenador: 5, provaSba: 6, pratica: 8 });
+
+  it("lê as marcadas (com nota ou pendentes) e descarta a nota da desmarcada", () => {
+    expect(
+      lerRecuperacoes({ teorica: { marcada: true, nota: "8,5" }, pratica: { marcada: true, nota: " " }, etica: { marcada: false, nota: "9" } }, base),
+    ).toEqual({ ok: { teorica: { nota: 8.5 }, pratica: { nota: null }, etica: null } });
+  });
+
+  it("exige nota inicial (na Teórica, as duas provas) e nota válida", () => {
+    expect(lerRecuperacoes({ teorica: sem, pratica: sem, etica: { marcada: true, nota: "8" } }, base)).toHaveProperty("erro");
+    expect(
+      lerRecuperacoes({ teorica: { marcada: true, nota: "8" }, pratica: sem, etica: sem }, notas({ provaCoordenador: 5 })),
+    ).toHaveProperty("erro");
+    expect(lerRecuperacoes({ teorica: { marcada: true, nota: "11" }, pratica: sem, etica: sem }, base)).toHaveProperty("erro");
+  });
+
+  it("compara: marcar sem nota já é mudança", () => {
+    expect(mesmasRecuperacoes(SEM_RECUPERACAO, { ...SEM_RECUPERACAO })).toBe(true);
+    expect(mesmasRecuperacoes(SEM_RECUPERACAO, { ...SEM_RECUPERACAO, etica: { nota: null } })).toBe(false);
+    expect(mesmasRecuperacoes({ ...SEM_RECUPERACAO, etica: { nota: 7 } }, { ...SEM_RECUPERACAO, etica: { nota: 8 } })).toBe(false);
+  });
+
+  it("a nota da recuperação substitui a inicial (mesmo menor) na média e na atenção; pendente, vale a inicial", () => {
+    const montar = (recuperacoes: Parameters<typeof mesmasRecuperacoes>[0]) =>
+      montarHistorico([
+        { anoResidente: "R1", anoResidencia: 2026, quadrimestre: 1, notas: notas({ provaCoordenador: 5, provaSba: 6, pratica: 8, etica: 9 }), recuperacoes },
+      ])[0];
+    const feita = montar({ teorica: { nota: 8 }, pratica: { nota: 7 }, etica: null });
+    expect(feita.linhas[0].dimensoes).toEqual({ teorica: 8, pratica: 7, etica: 9 });
+    expect(feita.linhas[0].iniciais).toEqual({ teorica: 5.5, pratica: 8, etica: 9 });
+    expect(feita.medias.teorica.media).toBe(8);
+    expect(atencaoDoResidente(feita, 1, 7)).toBe("EM_DIA");
+    const pendente = montar({ ...SEM_RECUPERACAO, teorica: { nota: null } });
+    expect(pendente.linhas[0].dimensoes.teorica).toBe(5.5);
+    expect(atencaoDoResidente(pendente, 1, 7)).toBe("ABAIXO_DO_MINIMO");
   });
 });
 

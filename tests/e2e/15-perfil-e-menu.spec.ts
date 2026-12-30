@@ -86,3 +86,11 @@ test("serviços: Excluir aparece também no serviço já usado e explica por que
   await dialogo.getByRole("button", { name: "Excluir" }).click();
   await expect(page.getByText(/Para não perder o histórico, use Desativar/)).toBeVisible();
 });
+
+test("Científico tem o link do simulador TCIsim, que abre em outra aba", async ({ page }) => {
+  await entrarComoResidente(page, "r2.1@atlas.test");
+  await irPara(page, "/cientifico/trabalhos");
+  const link = page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /^TCIsim/ });
+  await expect(link).toHaveAttribute("href", "https://fazolimiller.github.io/tivasimulator/");
+  await expect(link).toHaveAttribute("target", "_blank");
+});

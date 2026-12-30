@@ -163,7 +163,7 @@ export type RespostaResumo = {
   /** Notas das perguntas de nota, na ordem (sem os N/A). Com média mantida, só essa média. */
   notas: number[];
   /** Avaliação: média mantida da avaliação anterior ("Manter"), sem notas por pergunta. */
-  mantida: { media: number; rotulo: string | null } | null;
+  mantida: { media: number; rotulo: string | null; pelaCoordenacao: boolean } | null;
   /** Resposta de cada pergunta, na ordem das perguntas. */
   itens: RespostaPergunta[];
   comentario: string | null;
@@ -192,6 +192,7 @@ export async function respostasDaRodada(
         ? null
         : {
             media: Number(r.keptScore),
+            pelaCoordenacao: r.keptById !== null,
             rotulo: r.keptFrom
               ? `${rotuloPeriodoDoTipo(r.keptFrom.kind, r.keptFrom.period)} de ${rotuloAnoResidencia(r.keptFrom.academicYear)}`
               : null,
@@ -266,10 +267,19 @@ export async function mediasAnteriores(
   avaliadorId: string,
   residenteIds: string[],
 ): Promise<Map<string, MediaAnterior>> {
-  if (residenteIds.length === 0) return new Map();
+  return (await mediasAnterioresPorAvaliador(rodada, [avaliadorId], residenteIds)).get(avaliadorId) ?? new Map();
+}
+
+/** O mesmo que `mediasAnteriores`, para vários avaliadores: avaliador → residente → média anterior. */
+async function mediasAnterioresPorAvaliador(
+  rodada: Pick<RodadaResumo, "anoResidencia" | "numero">,
+  avaliadorIds: string[],
+  residenteIds: string[],
+): Promise<Map<string, Map<string, MediaAnterior>>> {
+  if (avaliadorIds.length === 0 || residenteIds.length === 0) return new Map();
   const respostas = await db.formResponse.findMany({
     where: {
-      respondentId: avaliadorId,
+      respondentId: { in: avaliadorIds },
       targetId: { in: residenteIds },
       skipped: false,
       // Avaliação invalidada pela coordenação não serve para o "Manter".
@@ -283,17 +293,22 @@ export async function mediasAnteriores(
       },
     },
     select: {
+      respondentId: true,
       targetId: true,
       keptScore: true,
       answers: { select: { score: true } },
       round: { select: { id: true, kind: true, academicYear: true, period: true } },
     },
   });
-  const porResidente = new Map<string, typeof respostas>();
-  for (const r of respostas) porResidente.set(r.targetId, [...(porResidente.get(r.targetId) ?? []), r]);
+  const porPar = new Map<string, typeof respostas>();
+  for (const r of respostas) {
+    const par = `${r.respondentId}|${r.targetId}`;
+    porPar.set(par, [...(porPar.get(par) ?? []), r]);
+  }
 
-  const medias = new Map<string, MediaAnterior>();
-  for (const [residente, lista] of porResidente) {
+  const medias = new Map<string, Map<string, MediaAnterior>>();
+  for (const lista of porPar.values()) {
+    const { respondentId: avaliador, targetId: residente } = lista[0];
     const anterior = avaliacaoAnterior(
       lista.map((r) => ({
         anoResidencia: r.round.academicYear,
@@ -305,7 +320,8 @@ export async function mediasAnteriores(
       rodada,
     );
     if (anterior) {
-      medias.set(residente, {
+      if (!medias.has(avaliador)) medias.set(avaliador, new Map());
+      medias.get(avaliador)!.set(residente, {
         media: anterior.media,
         rodadaId: anterior.round.id,
         rotulo: `${rotuloPeriodoDoTipo(anterior.round.kind, anterior.round.period)} de ${rotuloAnoResidencia(anterior.round.academicYear)}`,
@@ -313,6 +329,34 @@ export async function mediasAnteriores(
     }
   }
   return medias;
+}
+
+export type CopiaPossivel = { avaliadorId: string; residenteId: string; residente: string; anterior: MediaAnterior };
+
+/**
+ * Médias que a coordenação pode copiar no lugar dos preceptores: um item por preceptor e residente
+ * ainda sem resposta nesta rodada e com avaliação anterior daquele preceptor. Quem já avaliou ou optou
+ * por não avaliar fica de fora, para nada ser sobrescrito.
+ */
+export async function copiasPossiveis(rodada: RodadaResumo, hoje: string): Promise<CopiaPossivel[]> {
+  const [{ residentes, avaliadores }, respostas] = await Promise.all([
+    participantesDaAvaliacao(rodada, hoje),
+    db.formResponse.findMany({ where: { roundId: rodada.id }, select: { respondentId: true, targetId: true } }),
+  ]);
+  const preceptores = avaliadores.filter((a) => a.papel === "PRECEPTOR");
+  const medias = await mediasAnterioresPorAvaliador(
+    rodada,
+    preceptores.map((p) => p.id),
+    residentes.map((r) => r.id),
+  );
+  const respondidas = new Set(respostas.map((r) => `${r.respondentId}|${r.targetId}`));
+  return preceptores.flatMap((p) =>
+    residentes.flatMap((r) => {
+      const anterior = medias.get(p.id)?.get(r.id);
+      if (!anterior || respondidas.has(`${p.id}|${r.id}`)) return [];
+      return [{ avaliadorId: p.id, residenteId: r.id, residente: r.nome, anterior }];
+    }),
+  );
 }
 
 /**

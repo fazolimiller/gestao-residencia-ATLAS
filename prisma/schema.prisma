@@ -807,21 +807,29 @@ model PerformanceSettings {
 // residente vê assim que são lançadas. Campo vazio = ainda não lançado.
 // Teórica = média da Prova do Coordenador e da Prova da SBA (calculada, não gravada).
 model TermGrade {
-  id              String          @id @default(cuid())
-  termId          String
-  term            AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Restrict)
-  residentId      String
-  resident        ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  id                     String          @id @default(cuid())
+  termId                 String
+  term                   AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Restrict)
+  residentId             String
+  resident               ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
   // Ano do residente naquele quadrimestre (as abas R1, R2 e R3 do Histórico usam este valor).
-  residentYear    ResidentYear
-  coordinatorExam Decimal?        @db.Decimal(4, 2)
-  sbaExam         Decimal?        @db.Decimal(4, 2)
-  practical       Decimal?        @db.Decimal(4, 2)
+  residentYear           ResidentYear
+  coordinatorExam        Decimal?        @db.Decimal(4, 2)
+  sbaExam                Decimal?        @db.Decimal(4, 2)
+  practical              Decimal?        @db.Decimal(4, 2)
   // Ético-profissional: digitada pela coordenação por enquanto; no passo 3.4 virá da Avaliação.
-  ethical         Decimal?        @db.Decimal(4, 2)
-  updatedById     String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  ethical                Decimal?        @db.Decimal(4, 2)
+  // Recuperação de cada dimensão: marcada ou não pela coordenação; nota vazia = ainda não lançada. A
+  // nota da recuperação substitui a inicial (acima), que continua guardada e visível.
+  theoryRecovery         Boolean         @default(false)
+  theoryRecoveryGrade    Decimal?        @db.Decimal(4, 2)
+  practicalRecovery      Boolean         @default(false)
+  practicalRecoveryGrade Decimal?        @db.Decimal(4, 2)
+  ethicalRecovery        Boolean         @default(false)
+  ethicalRecoveryGrade   Decimal?        @db.Decimal(4, 2)
+  updatedById            String?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
 
   @@unique([termId, residentId])
   @@index([residentId])
@@ -957,6 +965,8 @@ model FormResponse {
   // Rodada de onde veio a média mantida (nula se a rodada for excluída depois).
   keptFromId     String?
   keptFrom       FormRound?      @relation("KeptFrom", fields: [keptFromId], references: [id], onDelete: SetNull)
+  // Coordenador que copiou a média no lugar do preceptor (nulo = o próprio avaliador usou "Manter").
+  keptById       String?
   comment        String?
   // Nulo quando optou por não avaliar. Alterar a resposta volta a "aguardando julgamento" (na
   // Avaliação, a resposta da coordenação volta já aprovada).

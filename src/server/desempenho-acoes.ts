@@ -15,12 +15,16 @@ import {
 import { mesmoConteudo, validarFormulario, type TipoFormulario } from "@/lib/desempenho/formularios";
 import {
   lerNotasDigitadas,
+  lerRecuperacoes,
   mesmasNotas,
+  mesmasRecuperacoes,
   quadrimestresLancaveis,
   ROTULO_CAMPO,
   semNenhumaNota,
   type CampoNota,
+  type Dimensao,
   type NotasDoQuadrimestre,
+  type Recuperacoes,
 } from "@/lib/desempenho/notas";
 import {
   anosOferecidos,
@@ -191,7 +195,7 @@ export async function salvarNotasDoQuadrimestre(
 
   // A lista de residentes vem do servidor; campos de outras pessoas enviados no formulário são ignorados.
   const residentes = await residentesDoQuadrimestre(anoResidencia, numero, hoje);
-  const mudancas: { residente: ResidenteLancamento; notas: NotasDoQuadrimestre }[] = [];
+  const mudancas: { residente: ResidenteLancamento; notas: NotasDoQuadrimestre; recuperacoes: Recuperacoes }[] = [];
   for (const r of residentes) {
     const texto = (campo: CampoNota) => {
       const v = dados.get(`${r.id}:${campo}`);
@@ -206,9 +210,19 @@ export async function salvarNotasDoQuadrimestre(
     if ("erro" in lido) {
       return { erro: `${r.nome}: ${ROTULO_CAMPO[lido.erro]} deve ser uma nota de 0 a 10, com até duas casas decimais.` };
     }
+    const recuperacao = (d: Dimensao) => {
+      const v = dados.get(`${r.id}:recuperacao-nota:${d}`);
+      return { marcada: dados.get(`${r.id}:recuperacao:${d}`) === "sim", nota: typeof v === "string" ? v : "" };
+    };
+    const recuperacoes = lerRecuperacoes(
+      { teorica: recuperacao("teorica"), pratica: recuperacao("pratica"), etica: recuperacao("etica") },
+      lido.ok,
+    );
+    if ("erro" in recuperacoes) return { erro: `${r.nome}: ${recuperacoes.erro}` };
     const antes = r.notas;
-    if (antes ? mesmasNotas(antes, lido.ok) : semNenhumaNota(lido.ok)) continue;
-    mudancas.push({ residente: r, notas: lido.ok });
+    const iguais = antes ? mesmasNotas(antes, lido.ok) : semNenhumaNota(lido.ok);
+    if (iguais && mesmasRecuperacoes(r.recuperacoes, recuperacoes.ok)) continue;
+    mudancas.push({ residente: r, notas: lido.ok, recuperacoes: recuperacoes.ok });
   }
 
   if (mudancas.length === 0) return { ok: "Nenhuma alteração para salvar." };
@@ -220,7 +234,7 @@ export async function salvarNotasDoQuadrimestre(
       update: {},
       select: { id: true },
     });
-    for (const { residente, notas } of mudancas) {
+    for (const { residente, notas, recuperacoes } of mudancas) {
       const chave = { termId_residentId: { termId: termo.id, residentId: residente.id } };
       if (semNenhumaNota(notas)) {
         await tx.termGrade.deleteMany({ where: { termId: termo.id, residentId: residente.id } });
@@ -231,6 +245,12 @@ export async function salvarNotasDoQuadrimestre(
         sbaExam: notas.provaSba,
         practical: notas.pratica,
         ethical: notas.etica,
+        theoryRecovery: recuperacoes.teorica !== null,
+        theoryRecoveryGrade: recuperacoes.teorica?.nota ?? null,
+        practicalRecovery: recuperacoes.pratica !== null,
+        practicalRecoveryGrade: recuperacoes.pratica?.nota ?? null,
+        ethicalRecovery: recuperacoes.etica !== null,
+        ethicalRecoveryGrade: recuperacoes.etica?.nota ?? null,
         updatedById: ator.id,
       };
       await tx.termGrade.upsert({
@@ -246,7 +266,7 @@ export async function salvarNotasDoQuadrimestre(
     atorId: ator.id,
     acao: "notas.lancadas",
     entidade: "term_grade",
-    resumo: { ano: anoResidencia, numero, residentes: mudancas.map((m) => m.residente.id) },
+    resumo: { ano: anoResidencia, numero, residentes: mudancas.map((m) => m.residente.id), comRecuperacao: mudancas.filter((m) => Object.values(m.recuperacoes).some((x) => x !== null)).length },
   });
   revalidatePath("/desempenho", "layout");
   return {

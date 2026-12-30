@@ -3,6 +3,8 @@
  *
  * Três dimensões, conforme o MEC: Teórica, Prática e Ético-profissional, de 0 a 10.
  * A Teórica de cada quadrimestre é a média da Prova do Coordenador e da Prova da SBA.
+ * Em cada dimensão, a coordenação pode marcar recuperação: a nota da recuperação substitui a inicial
+ * (mesmo que seja menor), e as duas continuam visíveis.
  * A média anual de cada dimensão é a média dos quadrimestres lançados (não há nota final que junte
  * as dimensões).
  */
@@ -42,8 +44,44 @@ export function notaTeorica(provaCoordenador: number | null, provaSba: number | 
   return arredondar((provaCoordenador + provaSba) / 2);
 }
 
-/** Nota de cada dimensão no quadrimestre. */
-function notasPorDimensao(n: NotasDoQuadrimestre): Record<Dimensao, number | null> {
+/** Recuperação de uma dimensão: nula = sem recuperação; nota nula = marcada, ainda sem nota. */
+export type Recuperacoes = Record<Dimensao, { nota: number | null } | null>;
+export const SEM_RECUPERACAO: Recuperacoes = { teorica: null, pratica: null, etica: null };
+
+/** Nota que vale na dimensão: a da recuperação, quando lançada; senão, a inicial. */
+export function notaComRecuperacao(inicial: number | null, recuperacao: { nota: number | null } | null): number | null {
+  return recuperacao?.nota ?? inicial;
+}
+
+export function mesmasRecuperacoes(a: Recuperacoes, b: Recuperacoes): boolean {
+  return DIMENSOES.every((d) => (a[d] === null) === (b[d] === null) && a[d]?.nota === b[d]?.nota);
+}
+
+/**
+ * Lê as recuperações marcadas para um residente. Só há recuperação de dimensão que já tem nota
+ * inicial; desmarcada, a nota da recuperação é descartada. Nota vazia = recuperação ainda sem nota.
+ */
+export function lerRecuperacoes(
+  entrada: Record<Dimensao, { marcada: boolean; nota: string }>,
+  notas: NotasDoQuadrimestre,
+): { ok: Recuperacoes } | { erro: string } {
+  const iniciais = notasPorDimensao(notas);
+  const recuperacoes: Recuperacoes = { ...SEM_RECUPERACAO };
+  for (const d of DIMENSOES) {
+    if (!entrada[d].marcada) continue;
+    if (iniciais[d] === null) return { erro: `lance a nota inicial de ${ROTULO_DIMENSAO[d]} antes de marcar recuperação.` };
+    const texto = entrada[d].nota.trim();
+    const nota = texto === "" ? null : lerNota(texto);
+    if (texto !== "" && nota === null) {
+      return { erro: `a recuperação de ${ROTULO_DIMENSAO[d]} deve ser uma nota de 0 a 10, com até duas casas decimais.` };
+    }
+    recuperacoes[d] = { nota };
+  }
+  return { ok: recuperacoes };
+}
+
+/** Nota inicial de cada dimensão no quadrimestre (antes de qualquer recuperação). */
+export function notasPorDimensao(n: NotasDoQuadrimestre): Record<Dimensao, number | null> {
   return { teorica: notaTeorica(n.provaCoordenador, n.provaSba), pratica: n.pratica, etica: n.etica };
 }
 
@@ -135,12 +173,17 @@ export type LancamentoHistorico = {
   anoResidencia: number;
   quadrimestre: NumeroQuadrimestre;
   notas: NotasDoQuadrimestre;
+  recuperacoes?: Recuperacoes;
 };
 
 export type LinhaQuadrimestre = {
   quadrimestre: NumeroQuadrimestre;
   notas: NotasDoQuadrimestre | null;
+  /** Nota que vale em cada dimensão (a da recuperação, quando lançada). */
   dimensoes: Record<Dimensao, number | null>;
+  /** Nota inicial de cada dimensão, para mostrar ao lado da recuperação. */
+  iniciais: Record<Dimensao, number | null>;
+  recuperacoes: Recuperacoes;
 };
 
 export type AbaHistorico = {
@@ -162,9 +205,13 @@ export function montarHistorico(lancamentos: LancamentoHistorico[]): AbaHistoric
     const anoResidencia = doAno.length ? Math.max(...doAno.map((l) => l.anoResidencia)) : null;
     const linhas: LinhaQuadrimestre[] = ([1, 2, 3] as const).map((quadrimestre) => {
       const l = doAno.find((x) => x.anoResidencia === anoResidencia && x.quadrimestre === quadrimestre);
-      return l
-        ? { quadrimestre, notas: l.notas, dimensoes: notasPorDimensao(l.notas) }
-        : { quadrimestre, notas: null, dimensoes: SEM_NOTA };
+      if (!l) return { quadrimestre, notas: null, dimensoes: SEM_NOTA, iniciais: SEM_NOTA, recuperacoes: SEM_RECUPERACAO };
+      const iniciais = notasPorDimensao(l.notas);
+      const recuperacoes = l.recuperacoes ?? SEM_RECUPERACAO;
+      const dimensoes = Object.fromEntries(
+        DIMENSOES.map((d) => [d, notaComRecuperacao(iniciais[d], recuperacoes[d])]),
+      ) as LinhaQuadrimestre["dimensoes"];
+      return { quadrimestre, notas: l.notas, dimensoes, iniciais, recuperacoes };
     });
     const medias = Object.fromEntries(
       DIMENSOES.map((d) => [d, media(linhas.map((linha) => linha.dimensoes[d]))]),
