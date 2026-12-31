@@ -18,17 +18,21 @@ import {
   type ParametrosDesempenho,
 } from "./regras";
 
+/** Parâmetros digitados e a chave da Prática provisória (Avaliação gera também a nota Prática). */
+export type ParametrosGravados = ParametrosDesempenho & { praticaDaAvaliacao: boolean };
+
 /** Valores usados se a linha de parâmetros não existir (a migração já a cria com estes valores). */
-const PADRAO: ParametrosDesempenho = { notaMinima: 7, pesoCoordenador: 10, pesoPreceptor: 1 };
+const PADRAO: ParametrosGravados = { notaMinima: 7, pesoCoordenador: 10, pesoPreceptor: 1, praticaDaAvaliacao: true };
 
 /** Parâmetros do Desempenho (lidos uma vez por carregamento da página). */
-export const obterParametros = cache(async (): Promise<ParametrosDesempenho> => {
+export const obterParametros = cache(async (): Promise<ParametrosGravados> => {
   const linha = await db.performanceSettings.findUnique({ where: { id: "default" } });
   if (!linha) return PADRAO;
   return {
     notaMinima: Number(linha.passingGrade),
     pesoCoordenador: linha.coordinatorWeight,
     pesoPreceptor: linha.preceptorWeight,
+    praticaDaAvaliacao: linha.practicalFromEvaluation,
   };
 });
 
@@ -96,6 +100,7 @@ export async function lancamentosDoResidente(residenteId: string): Promise<Lanca
       quadrimestre: r.term.number as NumeroQuadrimestre,
       notas: notasDoRegistro(r),
       recuperacoes: recuperacoesDoRegistro(r),
+      praticaDaAvaliacao: r.practicalFromEvaluation,
     }));
 }
 
@@ -106,6 +111,8 @@ export type ResidenteLancamento = {
   anoResidente: AnoResidente;
   notas: NotasDoQuadrimestre | null;
   recuperacoes: Recuperacoes;
+  /** A Prática lançada veio da Avaliação (provisória). */
+  praticaDaAvaliacao: boolean;
 };
 
 /**
@@ -143,6 +150,7 @@ export async function residentesDoQuadrimestre(
       anoResidente,
       notas: lancado ? notasDoRegistro(lancado) : null,
       recuperacoes: lancado ? recuperacoesDoRegistro(lancado) : SEM_RECUPERACAO,
+      praticaDaAvaliacao: lancado?.practicalFromEvaluation ?? false,
     });
   }
   return lista.sort(
@@ -220,6 +228,7 @@ export async function lancamentosDaTurma(anoResidencia: number): Promise<Map<str
       quadrimestre: r.term.number as NumeroQuadrimestre,
       notas: notasDoRegistro(r),
       recuperacoes: recuperacoesDoRegistro(r),
+      praticaDaAvaliacao: r.practicalFromEvaluation,
     });
     porResidente.set(r.residentId, lista);
   }

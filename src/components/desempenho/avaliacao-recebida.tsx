@@ -1,8 +1,29 @@
-import { rotuloAnoResidencia } from "@/lib/desempenho/regras";
-import type { AvaliacaoDoResidente } from "@/lib/desempenho/rodadas";
+import { gruposPorSecao } from "@/lib/desempenho/formularios";
+import type { LancamentoHistorico } from "@/lib/desempenho/notas";
+import { formatarNota, rotuloAnoResidencia } from "@/lib/desempenho/regras";
+import { ehSecaoPsicomotora, type AvaliacaoDoResidente } from "@/lib/desempenho/rodadas";
 import type { DimensaoResultado, RodadaResumo } from "@/lib/desempenho/rodadas-consultas";
 import { NotasPorPergunta } from "./notas-por-pergunta";
 import { plural } from "./resultado-feedback";
+
+/**
+ * Notas geradas por cada parte do questionário, quando a rodada foi publicada dividida: a Prática
+ * (provisória) na seção psicomotora e a Ético-profissional na primeira das demais.
+ */
+function notasDasPartes(perguntas: DimensaoResultado[], rodada: RodadaResumo, lancamentos: LancamentoHistorico[]) {
+  const l = lancamentos.find((x) => x.anoResidencia === rodada.anoResidencia && x.quadrimestre === rodada.numero);
+  if (!rodada.notasDivididas || !l) return undefined;
+  const grupos = gruposPorSecao(perguntas);
+  const posicaoPratica = grupos.findIndex((g) => ehSecaoPsicomotora(g.secao));
+  const posicaoEtica = grupos.findIndex((g) => !ehSecaoPsicomotora(g.secao));
+  return (g: number) => {
+    if (g === posicaoPratica && l.praticaDaAvaliacao && l.notas.pratica !== null) {
+      return { rotulo: "Nota Prática (provisória)", valor: formatarNota(l.notas.pratica) };
+    }
+    if (g === posicaoEtica && l.notas.etica !== null) return { rotulo: "Nota Ético-profissional", valor: formatarNota(l.notas.etica) };
+    return null;
+  };
+}
 
 /**
  * O que o residente vê da própria Avaliação depois que a coordenação publica as notas: a média de
@@ -10,9 +31,11 @@ import { plural } from "./resultado-feedback";
  */
 export function AvaliacoesRecebidas({
   itens,
+  lancamentos,
   notaMinima,
 }: {
   itens: { rodada: RodadaResumo; perguntas: DimensaoResultado[]; resultado: AvaliacaoDoResidente }[];
+  lancamentos: LancamentoHistorico[];
   notaMinima: number;
 }) {
   return (
@@ -37,12 +60,15 @@ export function AvaliacoesRecebidas({
                 perguntas={perguntas}
                 medias={resultado.medias}
                 notaMinima={notaMinima}
+                notaDoGrupo={notasDasPartes(perguntas, rodada, lancamentos)}
                 legenda="Média de cada pergunta, de 1 a 10"
               />
               <p className="text-xs text-ink-muted">
                 {plural(resultado.avaliacoes, "avaliação recebida", "avaliações recebidas")} · média simples das notas de 1 a
-                10 de cada pergunta (&quot;Não observei&quot; e média mantida de quadrimestre anterior não entram). A nota
-                Ético-profissional, ponderada, está na tabela acima.
+                10 de cada pergunta (&quot;Não observei&quot; e média mantida de quadrimestre anterior não entram).{" "}
+                {rodada.notasDivididas
+                  ? "As notas Prática e Ético-profissional são ponderadas entre os avaliadores e, por isso, podem diferir da média simples das perguntas."
+                  : "A nota Ético-profissional, ponderada, está na tabela acima."}
               </p>
               <div>
                 <h4 className="text-sm font-semibold text-navy">Comentários</h4>

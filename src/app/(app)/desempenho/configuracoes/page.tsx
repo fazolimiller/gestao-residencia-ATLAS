@@ -20,6 +20,8 @@ import {
   type SituacaoFormulario,
   type SituacaoQuadrimestre,
 } from "@/lib/desempenho/regras";
+import { definirPraticaProvisoria } from "@/server/desempenho-acoes";
+import { BotaoAcao } from "@/components/ui/botao-acao";
 import { CabecalhoPagina, Cartao } from "@/components/ui/cabecalho-pagina";
 import { SeloSituacaoFormulario } from "@/components/desempenho/selos";
 import {
@@ -198,6 +200,25 @@ export default async function ConfiguracoesDesempenho() {
               ))}
             </dl>
             <FormularioParametros iniciais={parametros} />
+          </Cartao>
+          <Cartao titulo="Prática provisória">
+            <p className="text-sm font-semibold text-navy">{parametros.praticaDaAvaliacao ? "Ligada" : "Desligada"}</p>
+            <p className="mb-3 mt-1 text-xs leading-relaxed text-ink-secondary">
+              Até o checklist da Avaliação Prática ficar pronto: ligada, as perguntas da seção psicomotora da Avaliação geram a nota
+              Prática e as demais, a Ético-profissional. Desligada, todas as perguntas geram só a Ético-profissional e a Prática é
+              digitada em Lançar notas. As notas já publicadas não mudam, a menos que sejam publicadas de novo.
+            </p>
+            <BotaoAcao
+              acao={definirPraticaProvisoria.bind(null, !parametros.praticaDaAvaliacao)}
+              rotulo={parametros.praticaDaAvaliacao ? "Desligar" : "Ligar"}
+              rotuloAcessivel={`${parametros.praticaDaAvaliacao ? "Desligar" : "Ligar"} a Prática provisória`}
+              tituloConfirmacao={`${parametros.praticaDaAvaliacao ? "Desligar" : "Ligar"} a Prática provisória?`}
+              confirmacao={
+                parametros.praticaDaAvaliacao
+                  ? "Nas próximas publicações, todas as perguntas da Avaliação voltam a gerar só a nota Ético-profissional. As notas já publicadas ficam como estão."
+                  : "Nas próximas publicações, a Avaliação gera a nota Prática (perguntas psicomotoras) e a Ético-profissional (as demais). As notas já publicadas ficam como estão."
+              }
+            />
           </Cartao>
         </div>
       </div>

@@ -93,7 +93,7 @@ export default async function Historico({ searchParams }: PageProps<"/desempenho
         />
         <DetalheResidente abas={abas} aba={aba} hrefAba={(a) => `/desempenho/historico?aba=${a}`} notaMinima={parametros.notaMinima} />
         <div className="mt-6">
-          <AvaliacoesRecebidas itens={recebidas} notaMinima={parametros.notaMinima} />
+          <AvaliacoesRecebidas itens={recebidas} lancamentos={lancamentos} notaMinima={parametros.notaMinima} />
         </div>
       </>
     );

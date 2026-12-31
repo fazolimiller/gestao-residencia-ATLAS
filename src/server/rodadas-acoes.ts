@@ -19,6 +19,7 @@ import {
   type RodadaCompleta,
 } from "@/lib/desempenho/rodadas-consultas";
 import {
+  gravaPratica,
   julgamentoAberto,
   julgamentoAoSalvarAvaliacao,
   lerComentario,
@@ -422,7 +423,7 @@ export async function naoAvaliarResidente(roundId: string, residenteId: string):
 // ---------------------------------------------------------------------------
 
 /**
- * Publica a nota Ético-profissional de cada residente no Histórico. A coordenação pode ajustar a
+ * Publica no Histórico a nota Ético-profissional de cada residente (e a Prática, enquanto for provisória). A coordenação pode ajustar a
  * nota calculada; todo ajuste exige justificativa e fica na auditoria.
  */
 export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dados: FormData): Promise<EstadoRodada> {
@@ -433,28 +434,54 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
   const bloqueio = motivoParaNaoPublicarNotas(await respostasAguardandoJulgamento(roundId));
   if (bloqueio) return { erro: bloqueio };
 
-  const calculadas = await calcularNotasEticas(rodada, hojeBrasil());
-  const gravar: { residenteId: string; anoResidente: "R1" | "R2" | "R3"; nota: number }[] = [];
-  const ajustes: { residente: string; calculada: number | null; final: number; justificativa: string }[] = [];
+  const { dividida, linhas } = await calcularNotasEticas(rodada, hojeBrasil());
+  if (dividida !== (dados.get("dividida") === "sim")) {
+    return { erro: "A forma de calcular as notas mudou. Recarregue a página e confira antes de publicar." };
+  }
+  const gravar: { residenteId: string; anoResidente: "R1" | "R2" | "R3"; etica: number | null; pratica: number | null }[] = [];
+  const ajustes: { residente: string; dimensao: string; calculada: number | null; final: number; justificativa: string }[] = [];
+  let praticasMantidas = 0;
 
-  for (const c of calculadas) {
-    const texto = String(dados.get(`nota:${c.residente.id}`) ?? "").trim();
-    if (texto === "") {
-      if (c.nota !== null) gravar.push({ residenteId: c.residente.id, anoResidente: c.residente.anoResidente, nota: c.nota });
-      continue;
-    }
+  /** Nota final de uma dimensão: a calculada ou a digitada (que, se diferente, exige justificativa). */
+  const lerFinal = (
+    residente: { id: string; nome: string },
+    dimensao: "etica" | "pratica",
+    calculada: number | null,
+  ): { nota: number | null } | { erro: string } => {
+    const sufixo = dimensao === "pratica" ? "-pratica" : "";
+    const nome = dimensao === "pratica" ? "Prática" : "Ético-profissional";
+    const texto = String(dados.get(`nota${sufixo}:${residente.id}`) ?? "").trim();
+    if (texto === "") return { nota: calculada };
     const nota = lerNota(texto);
-    if (nota === null) return { erro: `${c.residente.nome}: informe uma nota de 0 a 10, com até duas casas decimais.` };
-    if (c.nota === null || Math.round(nota * 100) !== Math.round(c.nota * 100)) {
-      const justificativa = String(dados.get(`justificativa:${c.residente.id}`) ?? "").trim();
+    if (nota === null) return { erro: `${residente.nome} (${nome}): informe uma nota de 0 a 10, com até duas casas decimais.` };
+    if (calculada === null || Math.round(nota * 100) !== Math.round(calculada * 100)) {
+      const justificativa = String(dados.get(`justificativa${sufixo}:${residente.id}`) ?? "").trim();
       if (justificativa.length < 5) {
         return {
-          erro: `${c.residente.nome}: a nota ${formatarNota(nota)} difere da calculada; escreva a justificativa do ajuste.`,
+          erro: `${residente.nome} (${nome}): a nota ${formatarNota(nota)} difere da calculada; escreva a justificativa do ajuste.`,
         };
       }
-      ajustes.push({ residente: c.residente.id, calculada: c.nota, final: nota, justificativa: justificativa.slice(0, 500) });
+      ajustes.push({ residente: residente.id, dimensao, calculada, final: nota, justificativa: justificativa.slice(0, 500) });
     }
-    gravar.push({ residenteId: c.residente.id, anoResidente: c.residente.anoResidente, nota });
+    return { nota };
+  };
+
+  for (const c of linhas) {
+    const etica = lerFinal(c.residente, "etica", c.nota);
+    if ("erro" in etica) return etica;
+    let notaPratica: number | null = null;
+    if (dividida) {
+      const pratica = lerFinal(c.residente, "pratica", c.pratica);
+      if ("erro" in pratica) return pratica;
+      const atual = c.residente.notas?.pratica ?? null;
+      if (pratica.nota !== null) {
+        const substituir = dados.get(`substituir-pratica:${c.residente.id}`) === "sim";
+        if (gravaPratica(pratica.nota, atual, substituir)) notaPratica = pratica.nota;
+        else if (pratica.nota !== atual) praticasMantidas++;
+      }
+    }
+    if (etica.nota === null && notaPratica === null) continue;
+    gravar.push({ residenteId: c.residente.id, anoResidente: c.residente.anoResidente, etica: etica.nota, pratica: notaPratica });
   }
   if (gravar.length === 0) return { erro: "Não há notas para publicar: nenhum residente foi avaliado." };
 
@@ -464,13 +491,18 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
       select: { id: true },
     });
     for (const g of gravar) {
+      const valores = {
+        ...(g.etica !== null ? { ethical: g.etica } : {}),
+        ...(g.pratica !== null ? { practical: g.pratica, practicalFromEvaluation: true } : {}),
+        updatedById: ator.id,
+      };
       await tx.termGrade.upsert({
         where: { termId_residentId: { termId: termo.id, residentId: g.residenteId } },
-        create: { termId: termo.id, residentId: g.residenteId, residentYear: g.anoResidente, ethical: g.nota, updatedById: ator.id },
-        update: { ethical: g.nota, updatedById: ator.id },
+        create: { termId: termo.id, residentId: g.residenteId, residentYear: g.anoResidente, ...valores },
+        update: valores,
       });
     }
-    await tx.formRound.update({ where: { id: roundId }, data: { gradesPublishedAt: new Date() } });
+    await tx.formRound.update({ where: { id: roundId }, data: { gradesPublishedAt: new Date(), gradesSplit: dividida } });
   });
 
   // Primeira publicação: cada residente com nota é avisado no sino (por 6 meses, como no Feedback).
@@ -491,13 +523,13 @@ export async function publicarNotasEticas(roundId: string, _: EstadoRodada, dado
     acao: "nota_etica.publicada",
     entidade: "form_round",
     entidadeId: roundId,
-    resumo: { residentes: gravar.length, ajustes },
+    resumo: { residentes: gravar.length, ajustes, ...(dividida ? { praticasMantidas } : {}) },
   });
   revalidar();
   return {
-    ok: `Notas Ético-profissional de ${gravar.length} residente(s) publicadas no Histórico${
+    ok: `Notas ${dividida ? "Prática e Ético-profissional" : "Ético-profissional"} de ${gravar.length} residente(s) publicadas no Histórico${
       ajustes.length ? `, com ${ajustes.length} ajuste(s) registrado(s) na auditoria` : ""
-    }.`,
+    }.${praticasMantidas ? ` ${praticasMantidas} nota(s) Prática já lançada(s) foram mantidas.` : ""}`,
   };
 }
 
@@ -694,7 +726,7 @@ export async function arquivarRodada(id: string, arquivar: boolean): Promise<Est
 
 /**
  * Exclui uma rodada (Avaliação ou Feedback) de vez: a rodada, todas as respostas e comentários e,
- * na Avaliação com notas publicadas, a nota Ético-profissional que ela levou ao Histórico daquele
+ * na Avaliação com notas publicadas, as notas (Ético-profissional e Prática provisória) que ela levou ao Histórico daquele
  * quadrimestre. Não pode ser desfeito; fica registrado na auditoria (só contagens).
  */
 export async function excluirRodada(id: string): Promise<EstadoRodada> {
@@ -712,6 +744,7 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
   });
   if (!rodada) return { erro: "Rodada não encontrada." };
 
+  let praticasApagadas = 0;
   const notasApagadas = await db.$transaction(async (tx) => {
     let apagadas = 0;
     if (rodada.kind === "EVALUATION" && rodada.gradesPublishedAt && rodada.termId) {
@@ -720,6 +753,18 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
         data: { ethical: null, ethicalRecovery: false, ethicalRecoveryGrade: null, updatedById: ator.id },
       });
       apagadas = r.count;
+      // Só a Prática que veio da Avaliação; a digitada pela coordenação fica.
+      const p = await tx.termGrade.updateMany({
+        where: { termId: rodada.termId, practicalFromEvaluation: true },
+        data: {
+          practical: null,
+          practicalFromEvaluation: false,
+          practicalRecovery: false,
+          practicalRecoveryGrade: null,
+          updatedById: ator.id,
+        },
+      });
+      praticasApagadas = p.count;
       // Linhas que ficaram sem nenhuma nota deixam de existir.
       await tx.termGrade.deleteMany({
         where: { termId: rodada.termId, coordinatorExam: null, sbaExam: null, practical: null, ethical: null },
@@ -740,6 +785,7 @@ export async function excluirRodada(id: string): Promise<EstadoRodada> {
       numero: rodada.period,
       respostas: rodada._count.responses,
       notasEticasApagadas: notasApagadas,
+      notasPraticasApagadas: praticasApagadas,
     },
   });
   revalidar();

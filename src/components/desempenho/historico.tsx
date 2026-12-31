@@ -207,7 +207,14 @@ export function HistoricoNotas({
         )}
 
         <p className="mt-4 text-xs text-ink-muted">
-          <span className="hidden md:inline">A Teórica é a média da Prova do Coordenador e da Prova da SBA. </span>Notas abaixo de {formatarNota(notaMinima)}{" "}
+          <span className="hidden md:inline">A Teórica é a média da Prova do Coordenador e da Prova da SBA. </span>
+          {aba.linhas.some((l) => l.praticaDaAvaliacao) && (
+            <>
+              A Prática vem das perguntas psicomotoras da Avaliação (<strong>provisório</strong>, até o checklist da Avaliação
+              Prática) e a Ético-profissional, das demais perguntas.{" "}
+            </>
+          )}
+          Notas abaixo de {formatarNota(notaMinima)}{" "}
           aparecem em <span className="font-semibold text-danger">vermelho</span>. Quando há recuperação, a nota dela substitui a
           inicial.
         </p>

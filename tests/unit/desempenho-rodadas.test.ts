@@ -20,9 +20,50 @@ import {
   julgamentoAberto,
   julgamentoAoSalvarAvaliacao,
   motivoParaNaoPublicarNotas,
+  formularioDivisivel,
+  gravaPratica,
+  partesDaMantida,
+  separarPorParte,
 } from "@/lib/desempenho/rodadas";
 
 const PESOS = { pesoCoordenador: 10, pesoPreceptor: 1 };
+
+describe("Prática provisória (perguntas psicomotoras da Avaliação)", () => {
+  const psico = (nota: number | null) => ({ secao: "Avaliação psicomotora", nota });
+  const outra = (nota: number | null) => ({ secao: "Avaliação comportamental", nota });
+
+  it("separa as notas: psicomotora gera a Prática; as demais, a Ético-profissional", () => {
+    expect(separarPorParte([psico(8), psico(6), outra(9), { secao: null, nota: 10 }, outra(null)])).toEqual({ pratica: [8, 6], etica: [9, 10] });
+  });
+
+  it("só divide o formulário que tem perguntas de nota nas duas partes", () => {
+    const p = (secao: string | null, tipo: "nota" | "aberta" = "nota") => ({ secao, tipo });
+    expect(formularioDivisivel([p("Psicomotor"), p("Ético-profissional")])).toBe(true);
+    expect(formularioDivisivel([p("Avaliação comportamental"), p(null)])).toBe(false);
+    expect(formularioDivisivel([p("Avaliação psicomotora"), p("Outra", "aberta")])).toBe(false);
+  });
+
+  it("média mantida: usa as notas da avaliação original, mesmo mantida mais de uma vez", () => {
+    const rodadas: Record<string, { mantidaDe: string | null; itens: { secao: string; nota: number | null }[] }> = {
+      q2: { mantidaDe: "q1", itens: [] },
+      q1: { mantidaDe: null, itens: [psico(6), outra(9)] },
+    };
+    expect(partesDaMantida({ media: 7.5, rodadaId: "q2" }, (id) => rodadas[id])).toEqual({ pratica: [6], etica: [9] });
+  });
+
+  it("média mantida sem a original: a média geral vale para as duas", () => {
+    const geral = { pratica: [7.5], etica: [7.5] };
+    expect(partesDaMantida({ media: 7.5, rodadaId: null }, () => undefined)).toEqual(geral);
+    expect(partesDaMantida({ media: 7.5, rodadaId: "x" }, () => ({ mantidaDe: "x", itens: [] }))).toEqual(geral);
+  });
+
+  it("Prática já lançada só é substituída com confirmação", () => {
+    expect(gravaPratica(8, null, false)).toBe(true);
+    expect(gravaPratica(8, 6, false)).toBe(false);
+    expect(gravaPratica(8, 6, true)).toBe(true);
+    expect(gravaPratica(8, 8, true)).toBe(false);
+  });
+});
 
 describe("nota Ético-profissional", () => {
   it("o Feedback normaliza a escala de 1 a 5 para 0 a 10 (1 → 0; 3 → 5; 5 → 10)", () => {
