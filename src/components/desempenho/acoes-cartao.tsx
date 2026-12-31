@@ -72,7 +72,7 @@ export function AbrirNoCartao({
 /** Texto da confirmação de exclusão (o que é apagado em cada tipo). */
 function oQueApaga(tipo: TipoFormulario): string {
   return tipo === "EVALUATION"
-    ? "a rodada, todas as respostas e as notas Ético-profissional que ela publicou no Histórico"
+    ? "a rodada, todas as respostas e as notas (Ético-profissional e Prática provisória) que ela publicou no Histórico"
     : "a rodada e todas as respostas, inclusive as respostas abertas";
 }
 

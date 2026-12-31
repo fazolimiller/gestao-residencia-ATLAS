@@ -12,6 +12,7 @@ export function NotasPorPergunta({
   notaMinima,
   legenda,
   rodape,
+  notaDoGrupo,
 }: {
   perguntas: DimensaoResultado[];
   /** Nota de cada pergunta, na mesma ordem (nula = sem nota). */
@@ -21,12 +22,16 @@ export function NotasPorPergunta({
   legenda: string;
   /** Linhas extras no fim da tabela (ex.: a nota geral). */
   rodape?: React.ReactNode;
+  /** Nota gerada por um grupo de perguntas (posição do grupo), mostrada ao lado do título da seção. */
+  notaDoGrupo?: (grupo: number) => { rotulo: string; valor: string } | null;
 }) {
   return (
     <table className="w-full text-sm">
       <caption className="sr-only">{legenda}</caption>
-      {gruposPorSecao(perguntas).map((grupo, g) => (
-        <tbody key={`${g}-${grupo.secao ?? ""}`}>
+      {gruposPorSecao(perguntas).map((grupo, g) => {
+        const nota = notaDoGrupo?.(g);
+        return (
+          <tbody key={`${g}-${grupo.secao ?? ""}`}>
           {grupo.secao && (
             <tr>
               <th
@@ -34,7 +39,14 @@ export function NotasPorPergunta({
                 colSpan={2}
                 className={`border-b border-line pb-1.5 text-left text-[12px] font-semibold uppercase tracking-wider text-petrol-text ${g > 0 ? "pt-5" : "pt-1"}`}
               >
-                {grupo.secao}
+                <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+                  <span>{grupo.secao}</span>
+                  {nota && (
+                    <span className="whitespace-nowrap rounded-full bg-active px-2.5 py-1 normal-case tracking-normal">
+                      {nota.rotulo}: <strong className="tabular-nums">{nota.valor}</strong>
+                    </span>
+                  )}
+                </span>
               </th>
             </tr>
           )}
@@ -59,8 +71,9 @@ export function NotasPorPergunta({
               </tr>
             );
           })}
-        </tbody>
-      ))}
+          </tbody>
+        );
+      })}
       {rodape && <tbody>{rodape}</tbody>}
     </table>
   );

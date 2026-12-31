@@ -152,6 +152,7 @@ export function FormularioNotas({
       <p className="text-xs text-ink-muted">
         A Teórica é calculada (média das duas provas). A Ético-profissional normalmente vem da Avaliação
         (publicada pela tela de resultado da Avaliação); digite aqui só quando não houver Avaliação no quadrimestre.
+        Enquanto a Prática provisória estiver ligada (em Quadrimestres), a Prática também vem de lá.
       </p>
       <p className="text-xs text-ink-muted">
         Recuperação: marque na dimensão em que a nota inicial foi insuficiente. Sem nota, aparece como pendente; com nota, ela

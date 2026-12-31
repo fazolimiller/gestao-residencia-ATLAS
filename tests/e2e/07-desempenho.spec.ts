@@ -55,6 +55,14 @@ test("coordenação cria quadrimestres de anos seguintes, recusa duplicado e sal
   await page.getByLabel("Nota mínima de aprovação (0 a 10)").fill("7");
   await page.getByRole("button", { name: "Salvar parâmetros" }).click();
   await expect(page.getByText("Parâmetros salvos.")).toBeVisible();
+
+  // Prática provisória: começa ligada; desliga e liga de novo.
+  for (const acao of ["Desligar", "Ligar"]) {
+    await page.getByRole("button", { name: `${acao} a Prática provisória` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: acao }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await expect(page.getByRole("button", { name: "Desligar a Prática provisória" })).toBeVisible();
 });
 
 test("menu Desempenho por perfil; só a coordenação acessa os quadrimestres", async ({ browser }) => {
@@ -301,6 +309,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await expect(preceptor.getByRole("heading", { name: "Residente R2 2", level: 1 })).toBeVisible();
   await expect(preceptor.getByText(/Atenção: o residente avaliado terá acesso a este comentário na íntegra/)).toBeVisible();
   await marcarTodas(preceptor, 8);
+  await preceptor.getByRole("group", { name: /^1\. / }).getByRole("radio", { name: /^5(\D|$)/ }).check();
   await preceptor.getByLabel("Comentário (opcional)").fill("Muito pontual.");
   await preceptor.getByRole("button", { name: "Salvar avaliação" }).click();
   await expect(preceptor.getByText("Avaliação salva.")).toBeVisible();
@@ -339,8 +348,11 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await expect(admin.getByRole("button", { name: "Publicar no Histórico" })).toBeVisible();
 
   // Nota = média ponderada das notas de 1 a 10: (8 × 1 + 9 × 10) / 11 = 8,909 → 8,91.
-  const linha = admin.getByRole("row", { name: /Residente R2 2/ });
+  const linha = admin.getByRole("region", { name: "Ético-profissional", exact: true }).getByRole("row", { name: /Residente R2 2/ });
   await expect(linha).toContainText("8,91");
+  // Prática provisória, só as 4 perguntas psicomotoras: (7,25 × 1 + 9 × 10) / 11 = 8,84.
+  const linhaPratica = admin.getByRole("region", { name: /^Prática \(provisória/ }).getByRole("row", { name: /Residente R2 2/ });
+  await expect(linhaPratica).toContainText("8,84");
   // Ajuste exige justificativa.
   await admin.getByLabel("Nota final de Residente R2 2").fill("9,5");
   await admin.getByLabel("Justificativa do ajuste de Residente R2 2").fill("Participação excepcional no plantão.");
@@ -358,12 +370,36 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await expect(suas).toContainText("2 avaliações recebidas");
   await expect(suas).toContainText("8,50");
   await expect(suas).toContainText("Muito pontual.");
+  await expect(suas).toContainText("Nota Prática (provisória): 8,84");
+  await expect(suas).toContainText("Nota Ético-profissional: 9,50");
+  await expect(residente.getByText(/A Prática vem das perguntas psicomotoras/)).toBeVisible();
   await expect(suas).not.toContainText("Preceptor Três");
   // E foi avisado no sino quando a coordenação publicou.
   await residente.getByRole("button", { name: /Notificações/ }).first().click();
   await expect(residente.getByText(/A Avaliação do .* foi concluída/)).toBeVisible();
   await residente.goto("/desempenho/avaliacao");
   await expect(residente).toHaveURL(/acesso=negado/);
+
+  // Prática alterada à mão: publicar de novo a mantém, a menos que a coordenação marque para substituir.
+  const resultado = admin.url();
+  await irPara(admin, "/desempenho/historico/lancar");
+  await admin.getByLabel("Prática de Residente R2 2", { exact: true }).fill("6");
+  await admin.getByRole("button", { name: "Salvar notas" }).click();
+  await expect(admin.getByText("Notas de 1 residente salvas.")).toBeVisible();
+  await irPara(admin, resultado);
+  const substituir = admin.getByRole("checkbox", { name: /Substituir a Prática 6,00 já lançada de Residente R2 2/ });
+  await expect(substituir).not.toBeChecked();
+  await admin.getByRole("button", { name: "Publicar novamente no Histórico" }).click();
+  await expect(admin.getByText(/1 nota\(s\) Prática já lançada\(s\) foram mantidas/)).toBeVisible();
+  const linhaHistorico = residente.getByRole("table").getByRole("row", { name: new RegExp(`^${atual.numero}º Quadrimestre`) });
+  await irPara(residente, "/desempenho/historico?aba=R2");
+  await expect(linhaHistorico).toContainText("6,00");
+  await irPara(admin, resultado);
+  await substituir.check();
+  await admin.getByRole("button", { name: "Publicar novamente no Histórico" }).click();
+  await expect(admin.getByText(/^Notas Prática e Ético-profissional de .* publicadas/)).toBeVisible();
+  await irPara(residente, "/desempenho/historico?aba=R2");
+  await expect(linhaHistorico).toContainText("8,84");
 
   // Quadrimestres mostra a Avaliação finalizada.
   await irPara(admin, "/desempenho/configuracoes");
@@ -380,7 +416,7 @@ test("Avaliação: coordenação abre, staff avalia (ou não avalia), coordenaç
   await irPara(residente, "/desempenho/historico?aba=R2");
   await expect(
     residente.getByRole("table").getByRole("row", { name: new RegExp(`^${atual.numero}º Quadrimestre`) }),
-  ).not.toContainText("9,50");
+  ).not.toContainText(/9,50|8,84|8,91/);
   await irPara(admin, "/admin/auditoria");
   await expect(admin.getByText("rodada.excluida").first()).toBeVisible();
 
@@ -440,6 +476,12 @@ test("Avaliação: lista mostra a média anterior do avaliador; Manter copia só
   await mantida.getByRole("button", { name: /^Avaliação de/ }).click();
   await expect(mantida).toContainText("Manteve a média 7,75 da avaliação do 2º Quadrimestre de 2026/2027");
 
+  // Aprovada, a média mantida é separada pelas notas da avaliação original: 8, 9, 10, 5 e 6, 7, 8, 9.
+  await mantida.getByRole("button", { name: /^Aprovar/ }).click();
+  const previa = admin.getByRole("row", { name: /^Residente R1 1/ });
+  await expect(previa).toContainText("8,00");
+  await expect(previa).toContainText("7,50");
+
   // A coordenação copia as médias anteriores no lugar do preceptor: uma só e depois as de todos.
   const avaliadores = admin.locator("section").filter({ has: admin.getByRole("heading", { name: "Avaliadores" }) });
   await avaliadores.locator("summary").filter({ hasText: "de Preceptor Um" }).click();
@@ -448,8 +490,8 @@ test("Avaliação: lista mostra a média anterior do avaliador; Manter copia só
   await avaliadores.getByRole("button", { name: /^Copiar as notas anteriores de todos/ }).click();
   await admin.getByRole("dialog").getByRole("button", { name: /^Copiar de todos/ }).click();
   await expect(avaliadores.getByRole("button", { name: /^Copiar/ })).toHaveCount(0);
-  // Nada foi sobrescrito, e as cópias não aguardam julgamento (só as duas respostas do próprio preceptor).
-  await expect(admin.getByRole("link", { name: "Aguardando (2)" })).toBeVisible();
+  // Nada foi sobrescrito, e as cópias não aguardam julgamento (só a resposta do próprio preceptor).
+  await expect(admin.getByRole("link", { name: "Aguardando (1)" })).toBeVisible();
   await irPara(preceptor, lista);
   await expect(linhaResidente(preceptor, "Residente R1 1")).toContainText("Média mantida 7,75");
   await expect(linhaResidente(preceptor, "Residente R1 2")).toContainText("Avaliado");

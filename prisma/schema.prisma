@@ -792,13 +792,16 @@ model AcademicTerm {
 
 // Parâmetros do Desempenho, editáveis pela coordenação. Linha única (id = "default").
 model PerformanceSettings {
-  id                String   @id @default("default")
+  id                      String   @id @default("default")
   // Nota mínima de aprovação (0 a 10), vale para todas as dimensões, no quadrimestre e na média anual.
-  passingGrade      Decimal  @default(7) @db.Decimal(4, 2)
+  passingGrade            Decimal  @default(7) @db.Decimal(4, 2)
   // Peso da avaliação de cada coordenador e de cada preceptor na nota Ético-profissional.
-  coordinatorWeight Int      @default(10)
-  preceptorWeight   Int      @default(1)
-  updatedAt         DateTime @updatedAt
+  coordinatorWeight       Int      @default(10)
+  preceptorWeight         Int      @default(1)
+  // Provisório, até o checklist da Avaliação Prática: a Prática vem das perguntas psicomotoras da
+  // Avaliação e a Ético-profissional, das demais. Desligado: todas geram só a Ético-profissional.
+  practicalFromEvaluation Boolean  @default(true)
+  updatedAt               DateTime @updatedAt
 
   @@map("performance_settings")
 }
@@ -807,29 +810,31 @@ model PerformanceSettings {
 // residente vê assim que são lançadas. Campo vazio = ainda não lançado.
 // Teórica = média da Prova do Coordenador e da Prova da SBA (calculada, não gravada).
 model TermGrade {
-  id                     String          @id @default(cuid())
-  termId                 String
-  term                   AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Restrict)
-  residentId             String
-  resident               ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
+  id                      String          @id @default(cuid())
+  termId                  String
+  term                    AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Restrict)
+  residentId              String
+  resident                ResidentProfile @relation(fields: [residentId], references: [userId], onDelete: Cascade)
   // Ano do residente naquele quadrimestre (as abas R1, R2 e R3 do Histórico usam este valor).
-  residentYear           ResidentYear
-  coordinatorExam        Decimal?        @db.Decimal(4, 2)
-  sbaExam                Decimal?        @db.Decimal(4, 2)
-  practical              Decimal?        @db.Decimal(4, 2)
+  residentYear            ResidentYear
+  coordinatorExam         Decimal?        @db.Decimal(4, 2)
+  sbaExam                 Decimal?        @db.Decimal(4, 2)
+  practical               Decimal?        @db.Decimal(4, 2)
+  // A Prática gravada veio da Avaliação (provisória), e não da digitação da coordenação.
+  practicalFromEvaluation Boolean         @default(false)
   // Ético-profissional: digitada pela coordenação por enquanto; no passo 3.4 virá da Avaliação.
-  ethical                Decimal?        @db.Decimal(4, 2)
+  ethical                 Decimal?        @db.Decimal(4, 2)
   // Recuperação de cada dimensão: marcada ou não pela coordenação; nota vazia = ainda não lançada. A
   // nota da recuperação substitui a inicial (acima), que continua guardada e visível.
-  theoryRecovery         Boolean         @default(false)
-  theoryRecoveryGrade    Decimal?        @db.Decimal(4, 2)
-  practicalRecovery      Boolean         @default(false)
-  practicalRecoveryGrade Decimal?        @db.Decimal(4, 2)
-  ethicalRecovery        Boolean         @default(false)
-  ethicalRecoveryGrade   Decimal?        @db.Decimal(4, 2)
-  updatedById            String?
-  createdAt              DateTime        @default(now())
-  updatedAt              DateTime        @updatedAt
+  theoryRecovery          Boolean         @default(false)
+  theoryRecoveryGrade     Decimal?        @db.Decimal(4, 2)
+  practicalRecovery       Boolean         @default(false)
+  practicalRecoveryGrade  Decimal?        @db.Decimal(4, 2)
+  ethicalRecovery         Boolean         @default(false)
+  ethicalRecoveryGrade    Decimal?        @db.Decimal(4, 2)
+  updatedById             String?
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
 
   @@unique([termId, residentId])
   @@index([residentId])
@@ -922,6 +927,8 @@ model FormRound {
   finalizedAt       DateTime?
   // Avaliação: quando as notas Ético-profissional foram publicadas no Histórico.
   gradesPublishedAt DateTime?
+  // Notas publicadas divididas em Prática (perguntas psicomotoras) e Ético-profissional (as demais).
+  gradesSplit       Boolean       @default(false)
   // Arquivada pela coordenação: sai das listas padrão (continua consultável pelo filtro "Arquivados").
   archivedAt        DateTime?
   archivedById      String?

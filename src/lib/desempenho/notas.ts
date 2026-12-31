@@ -174,6 +174,8 @@ export type LancamentoHistorico = {
   quadrimestre: NumeroQuadrimestre;
   notas: NotasDoQuadrimestre;
   recuperacoes?: Recuperacoes;
+  /** A Prática veio da Avaliação (provisória). */
+  praticaDaAvaliacao?: boolean;
 };
 
 export type LinhaQuadrimestre = {
@@ -184,6 +186,7 @@ export type LinhaQuadrimestre = {
   /** Nota inicial de cada dimensão, para mostrar ao lado da recuperação. */
   iniciais: Record<Dimensao, number | null>;
   recuperacoes: Recuperacoes;
+  praticaDaAvaliacao: boolean;
 };
 
 export type AbaHistorico = {
@@ -205,13 +208,13 @@ export function montarHistorico(lancamentos: LancamentoHistorico[]): AbaHistoric
     const anoResidencia = doAno.length ? Math.max(...doAno.map((l) => l.anoResidencia)) : null;
     const linhas: LinhaQuadrimestre[] = ([1, 2, 3] as const).map((quadrimestre) => {
       const l = doAno.find((x) => x.anoResidencia === anoResidencia && x.quadrimestre === quadrimestre);
-      if (!l) return { quadrimestre, notas: null, dimensoes: SEM_NOTA, iniciais: SEM_NOTA, recuperacoes: SEM_RECUPERACAO };
+      if (!l) return { quadrimestre, notas: null, dimensoes: SEM_NOTA, iniciais: SEM_NOTA, recuperacoes: SEM_RECUPERACAO, praticaDaAvaliacao: false };
       const iniciais = notasPorDimensao(l.notas);
       const recuperacoes = l.recuperacoes ?? SEM_RECUPERACAO;
       const dimensoes = Object.fromEntries(
         DIMENSOES.map((d) => [d, notaComRecuperacao(iniciais[d], recuperacoes[d])]),
       ) as LinhaQuadrimestre["dimensoes"];
-      return { quadrimestre, notas: l.notas, dimensoes, iniciais, recuperacoes };
+      return { quadrimestre, notas: l.notas, dimensoes, iniciais, recuperacoes, praticaDaAvaliacao: l.praticaDaAvaliacao ?? false };
     });
     const medias = Object.fromEntries(
       DIMENSOES.map((d) => [d, media(linhas.map((linha) => linha.dimensoes[d]))]),

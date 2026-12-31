@@ -170,6 +170,28 @@ export async function salvarParametros(_: EstadoDesempenho, dados: FormData): Pr
   return { ok: "Parâmetros salvos." };
 }
 
+/**
+ * Liga ou desliga a Prática provisória: ligada, as perguntas psicomotoras da Avaliação geram a nota
+ * Prática e as demais, a Ético-profissional. Vale nas próximas publicações; as notas já publicadas não mudam.
+ */
+export async function definirPraticaProvisoria(ligar: boolean): Promise<EstadoDesempenho> {
+  const ator = await exigirPermissao("desempenho.gerenciar");
+  if (typeof ligar !== "boolean") return { erro: "Opção inválida." };
+  await db.performanceSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", practicalFromEvaluation: ligar },
+    update: { practicalFromEvaluation: ligar },
+  });
+  await registrarAuditoria({
+    atorId: ator.id,
+    acao: "parametros_desempenho.editados",
+    entidade: "performance_settings",
+    resumo: { praticaDaAvaliacao: ligar },
+  });
+  revalidatePath("/desempenho", "layout");
+  return { ok: ligar ? "Prática provisória ligada." : "Prática provisória desligada." };
+}
+
 // ---------------------------------------------------------------------------
 // Histórico: lançamento de notas pela coordenação
 // ---------------------------------------------------------------------------
@@ -244,6 +266,8 @@ export async function salvarNotasDoQuadrimestre(
         coordinatorExam: notas.provaCoordenador,
         sbaExam: notas.provaSba,
         practical: notas.pratica,
+        // Alterada à mão, deixa de ser a provisória da Avaliação.
+        practicalFromEvaluation: residente.praticaDaAvaliacao && residente.notas?.pratica === notas.pratica,
         ethical: notas.etica,
         theoryRecovery: recuperacoes.teorica !== null,
         theoryRecoveryGrade: recuperacoes.teorica?.nota ?? null,

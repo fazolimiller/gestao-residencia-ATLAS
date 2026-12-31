@@ -7,13 +7,17 @@ import type { ConteudoFormulario, TipoPergunta } from "./formularios";
 import {
   avaliacaoAnterior,
   avaliacaoParaResidente,
+  formularioDivisivel,
   notaEticaPonderada,
+  partesDaMantida,
+  separarPorParte,
   progressoRodada,
   resultadoFeedback,
   resumoJulgamento,
   situacaoRodada,
   type AvaliacaoDoResidente,
   type Julgamento,
+  type NotasPorParte,
   type PapelAvaliador,
   type RespostaPergunta,
 } from "./rodadas";
@@ -49,6 +53,8 @@ export type RodadaResumo = {
   prazo: string;
   finalizada: boolean;
   notasPublicadasEm: Date | null;
+  /** As notas publicadas saíram divididas em Prática e Ético-profissional. */
+  notasDivididas: boolean;
   arquivadaEm: Date | null;
   versao: number;
   situacao: SituacaoFormulario;
@@ -62,6 +68,7 @@ type RodadaBruta = {
   deadline: Date;
   status: "OPEN" | "FINALIZED";
   gradesPublishedAt: Date | null;
+  gradesSplit: boolean;
   archivedAt: Date | null;
   version: { version: number };
 };
@@ -80,6 +87,7 @@ function resumo(r: RodadaBruta, hoje: string): RodadaResumo {
     prazo,
     finalizada,
     notasPublicadasEm: r.gradesPublishedAt,
+    notasDivididas: r.gradesSplit,
     arquivadaEm: r.archivedAt,
     versao: r.version.version,
     situacao: situacaoRodada({ finalizada, prazo }, hoje),
@@ -163,7 +171,7 @@ export type RespostaResumo = {
   /** Notas das perguntas de nota, na ordem (sem os N/A). Com média mantida, só essa média. */
   notas: number[];
   /** Avaliação: média mantida da avaliação anterior ("Manter"), sem notas por pergunta. */
-  mantida: { media: number; rotulo: string | null; pelaCoordenacao: boolean } | null;
+  mantida: { media: number; rotulo: string | null; pelaCoordenacao: boolean; rodadaId: string | null } | null;
   /** Resposta de cada pergunta, na ordem das perguntas. */
   itens: RespostaPergunta[];
   comentario: string | null;
@@ -193,6 +201,7 @@ export async function respostasDaRodada(
         : {
             media: Number(r.keptScore),
             pelaCoordenacao: r.keptById !== null,
+            rodadaId: r.keptFromId,
             rotulo: r.keptFrom
               ? `${rotuloPeriodoDoTipo(r.keptFrom.kind, r.keptFrom.period)} de ${rotuloAnoResidencia(r.keptFrom.academicYear)}`
               : null,
@@ -235,9 +244,47 @@ export async function participantesDaAvaliacao(rodada: RodadaResumo, hoje: strin
   return { residentes, avaliadores, progresso };
 }
 
+/** Notas de cada avaliação separadas em Prática e Ético-profissional (resposta → partes). */
+async function partesDasRespostas(rodada: RodadaCompleta, respostas: RespostaResumo[]): Promise<Map<string, NotasPorParte>> {
+  const mantidas = respostas.filter((r) => r.mantida !== null);
+  // A média mantida não tem notas por pergunta: busca as avaliações originais dos mesmos avaliadores.
+  const originais = mantidas.length
+    ? await db.formResponse.findMany({
+        where: {
+          round: { kind: "EVALUATION" },
+          respondentId: { in: [...new Set(mantidas.map((r) => r.respondente))] },
+          targetId: { in: [...new Set(mantidas.map((r) => r.alvo))] },
+        },
+        select: {
+          roundId: true,
+          respondentId: true,
+          targetId: true,
+          keptFromId: true,
+          answers: { select: { score: true, question: { select: { section: true } } } },
+        },
+      })
+    : [];
+  const chave = (rodadaId: string, respondente: string, alvo: string) => `${rodadaId}|${respondente}|${alvo}`;
+  const porChave = new Map(
+    originais.map((o) => [
+      chave(o.roundId, o.respondentId, o.targetId),
+      { mantidaDe: o.keptFromId, itens: o.answers.map((a) => ({ secao: a.question.section, nota: a.score })) },
+    ]),
+  );
+  return new Map(
+    respostas.map((r) => [
+      r.id,
+      r.mantida
+        ? partesDaMantida(r.mantida, (id) => porChave.get(chave(id, r.respondente, r.alvo)))
+        : separarPorParte(rodada.perguntas.map((p, i) => ({ secao: p.secao, nota: p.tipo === "nota" ? r.itens[i].nota : null }))),
+    ]),
+  );
+}
+
 /**
- * Notas calculadas de cada residente da rodada (média ponderada normalizada para 0 a 10), só com as
- * avaliações aprovadas.
+ * Notas calculadas de cada residente da rodada (média ponderada, de 1 a 10), só com as avaliações
+ * aprovadas. Com a Prática provisória ligada e um formulário com as duas partes (`dividida`), as
+ * perguntas psicomotoras geram a `pratica` e as demais, a `nota` Ético-profissional.
  */
 export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) {
   const [{ residentes }, respostas, parametros] = await Promise.all([
@@ -245,15 +292,23 @@ export async function calcularNotasEticas(rodada: RodadaCompleta, hoje: string) 
     respostasDaRodada(rodada),
     obterParametros(),
   ]);
-  return residentes.map((r) => {
+  const dividida = parametros.praticaDaAvaliacao && formularioDivisivel(rodada.perguntas);
+  const partes = dividida ? await partesDasRespostas(rodada, respostas) : null;
+  const linhas = residentes.map((r) => {
     // Só as avaliações aprovadas pela coordenação (as da própria coordenação já entram aprovadas).
     const doResidente = respostas.filter((x) => x.alvo === r.id && aprovada(x) && x.papel !== "RESIDENT");
-    const calculo = notaEticaPonderada(
-      doResidente.map((x) => ({ papel: x.papel as "COORDINATOR" | "PRECEPTOR", notas: x.notas })),
-      parametros,
-    );
-    return { residente: r, ...calculo };
+    const calcular = (notas: (x: RespostaResumo) => number[]) =>
+      notaEticaPonderada(
+        doResidente.map((x) => ({ papel: x.papel as PapelAvaliador, notas: notas(x) })),
+        parametros,
+      );
+    return {
+      residente: r,
+      ...calcular((x) => partes?.get(x.id)?.etica ?? x.notas),
+      pratica: partes ? calcular((x) => partes.get(x.id)!.pratica).nota : null,
+    };
   });
+  return { dividida, linhas };
 }
 
 export type MediaAnterior = { media: number; rodadaId: string; rotulo: string };

@@ -55,6 +55,59 @@ export function notaEticaPonderada(
   return { nota: arredondar(soma / somaPesos), avaliacoes: quantidade };
 }
 
+/** Seção do formulário que gera a nota Prática provisória (ex.: "Avaliação psicomotora"). */
+export function ehSecaoPsicomotora(secao: string | null): boolean {
+  return secao !== null && /psicomot/i.test(secao);
+}
+
+export type NotasPorParte = { pratica: number[]; etica: number[] };
+
+/**
+ * Prática provisória: separa as notas de uma avaliação em Prática (seção psicomotora) e
+ * Ético-profissional (as demais perguntas de nota).
+ */
+export function separarPorParte(itens: { secao: string | null; nota: number | null }[]): NotasPorParte {
+  const da = (psicomotora: boolean) =>
+    itens.filter((i) => ehSecaoPsicomotora(i.secao) === psicomotora && i.nota !== null).map((i) => i.nota!);
+  return { pratica: da(true), etica: da(false) };
+}
+
+/** O formulário só gera as duas notas se tiver perguntas de nota nas duas partes. */
+export function formularioDivisivel(perguntas: { tipo: "nota" | "aberta"; secao: string | null }[]): boolean {
+  const notas = perguntas.filter((p) => p.tipo === "nota");
+  return notas.some((p) => ehSecaoPsicomotora(p.secao)) && notas.some((p) => !ehSecaoPsicomotora(p.secao));
+}
+
+/**
+ * Partes de uma média mantida ou copiada: segue até a avaliação original (que pode ser de várias
+ * rodadas antes) e separa as notas dela. Sem original com as duas partes, a média geral vale para as duas.
+ */
+export function partesDaMantida(
+  mantida: { media: number; rodadaId: string | null },
+  buscar: (rodadaId: string) => { mantidaDe: string | null; itens: { secao: string | null; nota: number | null }[] } | undefined,
+): NotasPorParte {
+  const vistas = new Set<string>();
+  let id = mantida.rodadaId;
+  while (id !== null && !vistas.has(id)) {
+    vistas.add(id);
+    const origem = buscar(id);
+    if (!origem) break;
+    const partes = separarPorParte(origem.itens);
+    if (partes.pratica.length > 0 && partes.etica.length > 0) return partes;
+    id = origem.mantidaDe;
+  }
+  return { pratica: [mantida.media], etica: [mantida.media] };
+}
+
+/**
+ * O que fazer com a Prática vinda da Avaliação quando o Histórico já tem uma: igual, nada muda;
+ * diferente, só substitui com a confirmação da coordenação.
+ */
+export function gravaPratica(nova: number, atual: number | null, substituir: boolean): boolean {
+  if (atual === null) return true;
+  return Math.round(nova * 100) !== Math.round(atual * 100) && substituir;
+}
+
 /**
  * Progresso da rodada: cada respondente deve responder (ou optar por não avaliar) cada alvo,
  * exceto a si mesmo. Devolve quantas respostas faltam por respondente.

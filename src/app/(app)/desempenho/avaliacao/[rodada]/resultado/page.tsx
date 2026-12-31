@@ -39,7 +39,7 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
   const rodada = await carregarRodada((await params).rodada, hoje);
   if (!rodada || rodada.tipo !== "EVALUATION") notFound();
 
-  const [{ avaliadores, residentes, progresso }, calculadas, paraJulgar, parametros, copias] = await Promise.all([
+  const [{ avaliadores, residentes, progresso }, { dividida, linhas: calculadas }, paraJulgar, parametros, copias] = await Promise.all([
     participantesDaAvaliacao(rodada, hoje),
     calcularNotasEticas(rodada, hoje),
     avaliacoesParaJulgar(rodada),
@@ -108,7 +108,7 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
       </Link>
       <CabecalhoPagina
         titulo={`Avaliação · ${rodada.rotulo}`}
-        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. Aprove ou invalide cada avaliação dos preceptores; as da coordenação já entram aprovadas. Nota Ético-profissional = média ponderada das avaliações aprovadas (coordenação ×${parametros.pesoCoordenador}, preceptor ×${parametros.pesoPreceptor}), de 1 a 10.`}
+        descricao={`Prazo ${isoParaBr(rodada.prazo)} · formulário versão ${rodada.versao}. Aprove ou invalide cada avaliação dos preceptores; as da coordenação já entram aprovadas. ${dividida ? "Prática (provisória) = perguntas psicomotoras; Ético-profissional = as demais; cada nota é a" : "Nota Ético-profissional ="} média ponderada das avaliações aprovadas (coordenação ×${parametros.pesoCoordenador}, preceptor ×${parametros.pesoPreceptor}), de 1 a 10.`}
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -119,7 +119,7 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
             rotulo="Finalizar agora"
             variante="secundario"
             tituloConfirmacao="Finalizar a Avaliação?"
-            confirmacao="Ninguém mais poderá responder. O julgamento continua aberto; depois de julgar tudo, você confere e publica as notas Ético-profissional no Histórico."
+            confirmacao="Ninguém mais poderá responder. O julgamento continua aberto; depois de julgar tudo, você confere e publica as notas no Histórico."
           />
         )}
         {rodada.finalizada && (
@@ -177,7 +177,7 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
               Julgamento das avaliações
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary">
-              Só as aprovadas entram na nota Ético-profissional e no que o residente vê (médias por pergunta e comentários, sem
+              Só as aprovadas entram {dividida ? "nas notas" : "na nota Ético-profissional"} e no que o residente vê (médias por pergunta e comentários, sem
               autor). Invalidar descarta a avaliação inteira; ela fica guardada e marcada, visível só para a coordenação. Se o
               preceptor alterar a avaliação, ela volta a aguardar.
             </p>
@@ -261,11 +261,18 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
             )}
           </section>
 
-          <Cartao titulo="Notas Ético-profissional">
+          <Cartao titulo={dividida ? "Notas Prática (provisória) e Ético-profissional" : "Notas Ético-profissional"}>
+            {parametros.praticaDaAvaliacao && !dividida && (
+              <p className="mb-4 rounded-xl bg-bg px-3.5 py-2.5 text-[13px] text-ink-secondary">
+                A Prática provisória está ligada, mas o formulário desta Avaliação não tem uma seção psicomotora e outra parte. Por
+                isso, todas as perguntas geram só a nota Ético-profissional.
+              </p>
+            )}
             {rodada.finalizada && !bloqueioPublicar ? (
               <>
                 <PublicarNotasEticas
                   rodadaId={rodada.id}
+                  dividida={dividida}
                   jaPublicadas={rodada.notasPublicadasEm !== null}
                   notaMinima={parametros.notaMinima}
                   linhas={calculadas.map((c) => ({
@@ -274,6 +281,9 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
                     anoResidente: c.residente.anoResidente,
                     avaliacoes: c.avaliacoes,
                     nota: c.nota,
+                    pratica: c.pratica,
+                    praticaAtual: c.residente.notas?.pratica ?? null,
+                    praticaAtualDaAvaliacao: c.residente.praticaDaAvaliacao,
                   }))}
                 />
                 {rodada.notasPublicadasEm && (
@@ -295,13 +305,14 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[480px] text-left text-sm">
-                    <caption className="sr-only">Prévia da nota Ético-profissional de cada residente</caption>
+                    <caption className="sr-only">Prévia das notas de cada residente</caption>
                     <thead className="border-b border-line text-xs text-ink-secondary">
                       <tr>
                         <th scope="col" className="py-2 pr-3 font-medium">Residente</th>
                         <th scope="col" className="px-2 py-2 text-right font-medium">Aprovadas</th>
                         <th scope="col" className="px-2 py-2 text-right font-medium">Aguardando</th>
-                        <th scope="col" className="px-2 py-2 text-right font-medium">Nota prévia</th>
+                        {dividida && <th scope="col" className="px-2 py-2 text-right font-medium">Prática prévia</th>}
+                        <th scope="col" className="px-2 py-2 text-right font-medium">{dividida ? "Ético-profissional prévia" : "Nota prévia"}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -327,6 +338,15 @@ export default async function ResultadoAvaliacao({ params, searchParams }: PageP
                                 <span className="text-ink-muted">0</span>
                               )}
                             </td>
+                            {dividida && (
+                              <td
+                                className={`px-2 py-2 text-right font-semibold tabular-nums ${
+                                  c.pratica !== null && abaixoDoMinimo(c.pratica, parametros.notaMinima) ? "text-danger" : "text-navy"
+                                }`}
+                              >
+                                {c.pratica === null ? <span className="font-normal text-ink-muted">sem nota</span> : formatarNota(c.pratica)}
+                              </td>
+                            )}
                             <td
                               className={`px-2 py-2 text-right font-semibold tabular-nums ${
                                 c.nota !== null && abaixoDoMinimo(c.nota, parametros.notaMinima) ? "text-danger" : "text-navy"
